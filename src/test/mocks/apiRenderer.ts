@@ -125,6 +125,8 @@ export function createMockAPI(): Window["API_RENDERER"] {
 
       getMonitors: vi.fn().mockResolvedValue([]),
 
+      getThemes: vi.fn().mockResolvedValue([]),
+
       getConfig: vi.fn().mockImplementation(async () => cloneConfig(liveUnifiedConfig)),
       updateConfig: vi.fn().mockResolvedValue(null),
       updateConfigSection: vi

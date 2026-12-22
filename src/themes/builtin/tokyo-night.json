@@ -1,0 +1,27 @@
+{
+  "displayName": "Tokyo Night",
+  "category": "dark",
+  "sourceUrl": "https://github.com/folke/tokyonight.nvim",
+  "tokens": {
+    "color-base-100": "#1a1b26",
+    "color-base-200": "#16161e",
+    "color-base-300": "#292e42",
+    "color-base-content": "#c0caf5",
+    "color-primary": "#7aa2f7",
+    "color-primary-content": "#1a1b26",
+    "color-secondary": "#bb9af7",
+    "color-secondary-content": "#1a1b26",
+    "color-accent": "#7dcfff",
+    "color-accent-content": "#1a1b26",
+    "color-neutral": "#414868",
+    "color-neutral-content": "#c0caf5",
+    "color-info": "#2ac3de",
+    "color-info-content": "#1a1b26",
+    "color-success": "#9ece6a",
+    "color-success-content": "#1a1b26",
+    "color-warning": "#ff9e64",
+    "color-warning-content": "#1a1b26",
+    "color-error": "#f7768e",
+    "color-error-content": "#c0caf5"
+  }
+}

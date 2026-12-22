@@ -38,6 +38,8 @@ waypaper-daemon config set app '{"theme":"nord"}'
 
 The picker also lists DaisyUI's stock themes (Light, Dark, Cupcake, Bumblebee, Emerald, Synthwave, Retro, Halloween, Forest, Lo-fi, Pastel, Wireframe, Black, Dracula, CMYK, Autumn, Business, Acid, Lemonade, Night, Dim). The palettes above win on name clashes.
 
+The **Omarchy** group has the colour schemes [Omarchy](https://omarchy.org) ships, plus Everforest, Gruvbox and Nord variants, using the same values as the desktop themes. Their names start with `omarchy-`, like `omarchy-tokyo-night`.
+
 ## Fonts
 
 **Settings → General → Typography** has four presets:
@@ -61,6 +63,39 @@ font_family_mono = "\"Fira Code\", monospace"
 
 ## Your own themes
 
-::: warning Not working yet
-User themes in `~/.config/waypaper-engine/themes/` don't load or switch in packaged builds yet.
-:::
+Save a JSON file in `~/.config/waypaper-engine/themes/`. It shows up under **Yours** in the picker, and edits apply while the app is open. The file name is the theme name, so `my-theme.json` is `my-theme`. A file named like a built-in theme replaces it.
+
+```json
+{
+  "displayName": "My Theme",
+  "category": "dark",
+  "palette": {
+    "background": "#2e3440",
+    "lighter_background": "#3b4252",
+    "selection": "#434c5e",
+    "foreground": "#d8dee9",
+    "muted": "#4c566a",
+    "accent": "#81a1c1",
+    "red": "#bf616a",
+    "yellow": "#ebcb8b",
+    "green": "#a3be8c",
+    "cyan": "#88c0d0",
+    "blue": "#81a1c1",
+    "magenta": "#b48ead"
+  }
+}
+```
+
+The palette uses the names from Omarchy's `colors.toml`, needs all twelve colours, and takes `#rrggbb` values. Text on coloured buttons is picked for contrast.
+
+Add `tokens` to set any [DaisyUI theme variable](https://daisyui.com/docs/themes/) directly, without the leading `--`:
+
+```json
+"tokens": {
+  "color-primary": "#88c0d0",
+  "radius-box": "1rem",
+  "border": "2px"
+}
+```
+
+`tokens` win over `palette`. A theme can leave out `palette` if it sets every colour token.

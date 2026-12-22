@@ -1,0 +1,18 @@
+{
+  "displayName": "Solitude",
+  "category": "dark",
+  "palette": {
+    "background": "#101315",
+    "lighter_background": "#101315",
+    "selection": "#343d41",
+    "foreground": "#cacccc",
+    "muted": "#4b4e55",
+    "accent": "#798186",
+    "red": "#565d60",
+    "yellow": "#d9dbdc",
+    "green": "#9fa5a9",
+    "cyan": "#707070",
+    "blue": "#798186",
+    "magenta": "#aeaeae"
+  }
+}

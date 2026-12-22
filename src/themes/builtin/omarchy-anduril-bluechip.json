@@ -1,0 +1,18 @@
+{
+  "displayName": "Anduril Bluechip",
+  "category": "dark",
+  "palette": {
+    "background": "#0a0b0c",
+    "lighter_background": "#1a1c1e",
+    "selection": "#12254d",
+    "foreground": "#d6d4cd",
+    "muted": "#4d4f52",
+    "accent": "#3d7bff",
+    "red": "#d8414f",
+    "yellow": "#ba9f80",
+    "green": "#8fa67a",
+    "cyan": "#3fa9d6",
+    "blue": "#3d7bff",
+    "magenta": "#8f8fc4"
+  }
+}

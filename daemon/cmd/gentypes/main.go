@@ -22,6 +22,7 @@ import (
 	"waypaper-engine/daemon/internal/handler/wallpaperhandler"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/themes"
 )
 
 var apiTypes = []namedType{
@@ -68,6 +69,8 @@ var apiTypes = []namedType{
 	{"MpvpaperConfig", reflect.TypeFor[mpvpaper.Config]()},
 	{"SwaybgConfig", reflect.TypeFor[swaybg.Config]()},
 	{"WalQtConfig", reflect.TypeFor[walqt.Config]()},
+
+	{"UserTheme", reflect.TypeFor[themes.Theme]()},
 }
 
 func main() {

@@ -1,0 +1,18 @@
+{
+  "displayName": "Gruvbox Material Light Soft",
+  "category": "light",
+  "palette": {
+    "background": "#f2e5bc",
+    "lighter_background": "#eddeb5",
+    "selection": "#e6d5ae",
+    "foreground": "#654735",
+    "muted": "#928374",
+    "accent": "#6c782e",
+    "red": "#c14a4a",
+    "yellow": "#b47109",
+    "green": "#6c782e",
+    "cyan": "#4c7a5d",
+    "blue": "#45707a",
+    "magenta": "#945e80"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "displayName": "Gruvbox Light",
+  "category": "light",
+  "sourceUrl": "https://github.com/morhetz/gruvbox",
+  "tokens": {
+    "color-base-100": "#fbf1c7",
+    "color-base-200": "#ebdbb2",
+    "color-base-300": "#d5c4a1",
+    "color-base-content": "#3c3836",
+    "color-primary": "#b57614",
+    "color-primary-content": "#fbf1c7",
+    "color-secondary": "#8f3f71",
+    "color-secondary-content": "#fbf1c7",
+    "color-accent": "#427b58",
+    "color-accent-content": "#fbf1c7",
+    "color-neutral": "#7c6f64",
+    "color-neutral-content": "#fbf1c7",
+    "color-info": "#076678",
+    "color-info-content": "#fbf1c7",
+    "color-success": "#79740e",
+    "color-success-content": "#fbf1c7",
+    "color-warning": "#d79921",
+    "color-warning-content": "#3c3836",
+    "color-error": "#cc241d",
+    "color-error-content": "#fbf1c7"
+  }
+}

@@ -1,9 +1,13 @@
-import type { BackendInfo, UnifiedConfig } from "../daemon-go-types";
+import type { BackendInfo, UnifiedConfig, UserTheme } from "../daemon-go-types";
 import type { HttpTransport } from "./httpTransport";
 
 /** Config + named backends + activation — mirrors daemon `internal/control` HTTP surface. */
 export class ControlPlaneClient {
   constructor(private readonly t: HttpTransport) {}
+
+  async getThemes(): Promise<UserTheme[]> {
+    return this.t.request<UserTheme[]>("GET", "/api/themes");
+  }
 
   async getConfig(): Promise<UnifiedConfig> {
     return this.t.request<UnifiedConfig>("GET", "/config");

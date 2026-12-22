@@ -12,6 +12,7 @@ import type {
   ActivePlaylistInstance,
   Monitor,
   UnifiedConfig,
+  UserTheme,
   BackendInfo,
   MonitorMode,
   Folder,
@@ -86,6 +87,8 @@ type DaemonOps = {
   };
 
   get_monitors: { req: {}; res: Monitor[] };
+
+  get_themes: { req: {}; res: UserTheme[] };
 
   get_config: { req: {}; res: UnifiedConfig };
   update_config: { req: { config: Partial<UnifiedConfig> }; res: UnifiedConfig };

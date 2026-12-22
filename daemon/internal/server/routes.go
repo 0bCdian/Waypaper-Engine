@@ -140,12 +140,11 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		r.With(gated).Post("/history/previous", h.Wallpaper.HistoryPrevious)
 	})
 
-	// User themes (drop-in CSS palettes from ~/.config/waypaper-engine/themes/).
+	// User themes (drop-in JSON files from ~/.config/waypaper-engine/themes/).
 	// Register on the root mux: under a nested Route, chi matches GET "/api/themes/" for
 	// r.Get("/") but not GET "/api/themes" (no trailing slash), which yields 404 for the renderer.
 	if h.Themes != nil {
 		r.Get("/api/themes", h.Themes.List)
-		r.Get("/api/themes/{name}.css", h.Themes.Get)
 	}
 
 	return r

@@ -1,0 +1,18 @@
+{
+  "displayName": "Gruvbox Mix Light Soft",
+  "category": "light",
+  "palette": {
+    "background": "#f2e5bc",
+    "lighter_background": "#eddeb5",
+    "selection": "#e6d5ae",
+    "foreground": "#514036",
+    "muted": "#928374",
+    "accent": "#72761e",
+    "red": "#af2528",
+    "yellow": "#b4730e",
+    "green": "#72761e",
+    "cyan": "#477a5b",
+    "blue": "#266b79",
+    "magenta": "#924f79"
+  }
+}

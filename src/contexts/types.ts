@@ -1,8 +1,8 @@
-import type { ThemeMeta } from "../themes/types";
+import type { Theme } from "../themes/types";
 
 export interface ThemeContextType {
   currentTheme: string;
-  themes: readonly ThemeMeta[];
+  themes: readonly Theme[];
   setTheme: (themeName: string) => void;
   toggleTheme: () => void;
   isDarkMode: boolean;
@@ -10,11 +10,11 @@ export interface ThemeContextType {
   syncWithSystem: boolean;
   setSyncWithSystem: (sync: boolean) => void;
   setSystemThemePreference: (mode: "light" | "dark" | "auto") => void;
-  getAvailableThemes: () => readonly ThemeMeta[];
-  currentThemeMeta: ThemeMeta | undefined;
+  getAvailableThemes: () => readonly Theme[];
+  currentThemeMeta: Theme | undefined;
   systemTheme: "light" | "dark" | "auto";
   lastChanged?: number;
   resetTheme: () => void;
-  getTheme: (name: string) => ThemeMeta | undefined;
+  getTheme: (name: string) => Theme | undefined;
   hasTheme: (name: string) => boolean;
 }

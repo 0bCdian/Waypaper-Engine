@@ -1,0 +1,18 @@
+{
+  "displayName": "Nord Light",
+  "category": "light",
+  "palette": {
+    "background": "#eceff4",
+    "lighter_background": "#e5e9f0",
+    "selection": "#d8dee9",
+    "foreground": "#2e3440",
+    "muted": "#4c566a",
+    "accent": "#5e81ac",
+    "red": "#b44953",
+    "yellow": "#8c6518",
+    "green": "#597441",
+    "cyan": "#357486",
+    "blue": "#4e6f97",
+    "magenta": "#8d5d84"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "displayName": "Matte Black",
+  "category": "dark",
+  "palette": {
+    "background": "#121212",
+    "lighter_background": "#1e1e1e",
+    "selection": "#2a2a2a",
+    "foreground": "#bebebe",
+    "muted": "#333333",
+    "accent": "#e68e0d",
+    "red": "#d35f5f",
+    "yellow": "#b91c1c",
+    "green": "#ffc107",
+    "cyan": "#bebebe",
+    "blue": "#e68e0d",
+    "magenta": "#d35f5f"
+  }
+}

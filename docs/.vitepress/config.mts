@@ -96,6 +96,6 @@ export default defineConfig({
     theme: createCssVariablesTheme({ name: "css-variables", variablePrefix: "--shiki-" }),
   },
   vite: {
-    plugins: [palettesPlugin(fileURLToPath(new URL("../../src/styles/themes", import.meta.url)))],
+    plugins: [palettesPlugin(fileURLToPath(new URL("../../src/themes/builtin", import.meta.url)))],
   },
 });

@@ -1,0 +1,18 @@
+{
+  "displayName": "Catppuccin",
+  "category": "dark",
+  "palette": {
+    "background": "#1e1e2e",
+    "lighter_background": "#313244",
+    "selection": "#45475a",
+    "foreground": "#cdd6f4",
+    "muted": "#585b70",
+    "accent": "#89b4fa",
+    "red": "#f38ba8",
+    "yellow": "#f9e2af",
+    "green": "#a6e3a1",
+    "cyan": "#94e2d5",
+    "blue": "#89b4fa",
+    "magenta": "#f5c2e7"
+  }
+}

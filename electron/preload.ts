@@ -91,6 +91,8 @@ const electronAPI = {
 
     getMonitors: () => invoke({ type: "get_monitors" }),
 
+    getThemes: () => invoke({ type: "get_themes" }),
+
     getConfig: () => invoke({ type: "get_config" }),
     updateConfig: (config: Partial<UnifiedConfig>) => invoke({ type: "update_config", config }),
     updateConfigSection: (section: string, data: Record<string, unknown>) =>

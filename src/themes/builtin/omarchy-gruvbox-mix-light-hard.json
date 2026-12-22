@@ -1,0 +1,18 @@
+{
+  "displayName": "Gruvbox Mix Light Hard",
+  "category": "light",
+  "palette": {
+    "background": "#f9f5d7",
+    "lighter_background": "#f5edca",
+    "selection": "#f2e5bc",
+    "foreground": "#514036",
+    "muted": "#928374",
+    "accent": "#72761e",
+    "red": "#af2528",
+    "yellow": "#b4730e",
+    "green": "#72761e",
+    "cyan": "#477a5b",
+    "blue": "#266b79",
+    "magenta": "#924f79"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "displayName": "Everforest Material",
+  "category": "dark",
+  "palette": {
+    "background": "#2d353b",
+    "lighter_background": "#343f44",
+    "selection": "#3d484d",
+    "foreground": "#d3c6aa",
+    "muted": "#859289",
+    "accent": "#a7c080",
+    "red": "#e67e80",
+    "yellow": "#dbbc7f",
+    "green": "#a7c080",
+    "cyan": "#83c092",
+    "blue": "#7fbbb3",
+    "magenta": "#d699b6"
+  }
+}

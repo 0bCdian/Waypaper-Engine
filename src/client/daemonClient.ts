@@ -64,6 +64,9 @@ export const daemonClient = {
   // MONITORS
   getMonitors: () => gd().getMonitors(),
 
+  // THEMES
+  getThemes: () => gd().getThemes(),
+
   // CONFIG
   getConfig: () => gd().getConfig(),
   updateConfig: (...args: Parameters<GoDaemon["updateConfig"]>) => gd().updateConfig(...args),

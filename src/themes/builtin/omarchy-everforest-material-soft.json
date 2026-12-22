@@ -1,0 +1,18 @@
+{
+  "displayName": "Everforest Material Soft",
+  "category": "dark",
+  "palette": {
+    "background": "#333c43",
+    "lighter_background": "#3a464c",
+    "selection": "#434f55",
+    "foreground": "#d3c6aa",
+    "muted": "#859289",
+    "accent": "#a7c080",
+    "red": "#e67e80",
+    "yellow": "#dbbc7f",
+    "green": "#a7c080",
+    "cyan": "#83c092",
+    "blue": "#7fbbb3",
+    "magenta": "#d699b6"
+  }
+}

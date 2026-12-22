@@ -1,0 +1,27 @@
+{
+  "displayName": "80s Vibe Light",
+  "category": "light",
+  "tokens": {
+    "color-base-100": "#f3e7d2",
+    "color-base-200": "#dcd2bb",
+    "color-base-300": "#bfb39e",
+    "color-base-content": "#1e1d1d",
+    "color-primary": "#ff6200",
+    "color-primary-content": "#f3e7d2",
+    "color-secondary": "#cc3566",
+    "color-secondary-content": "#f3e7d2",
+    "color-accent": "#ffa81b",
+    "color-accent-content": "#1e1d1d",
+    "color-neutral": "#403c38",
+    "color-neutral-content": "#f3e7d2",
+    "color-info": "#ffa81b",
+    "color-info-content": "#1e1d1d",
+    "color-success": "#76946a",
+    "color-success-content": "#f3e7d2",
+    "color-warning": "#ff6200",
+    "color-warning-content": "#1e1d1d",
+    "color-error": "#eb3132",
+    "color-error-content": "#f3e7d2",
+    "border": "2px"
+  }
+}

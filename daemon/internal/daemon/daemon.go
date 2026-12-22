@@ -30,6 +30,7 @@ import (
 	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/suspend"
 	"waypaper-engine/daemon/internal/system"
+	"waypaper-engine/daemon/internal/themes"
 	"waypaper-engine/daemon/internal/wallpaper"
 )
 
@@ -151,6 +152,11 @@ func (d *Daemon) Start(ctx context.Context) error {
 
 	backendReady := make(chan struct{})
 	userThemesDir := filepath.Join(system.ConfigHome(), themesSubdir)
+	if err := themes.Watch(ctx, userThemesDir, func() {
+		bus.Publish(events.Event{Type: events.ThemesChanged, Data: map[string]any{}})
+	}); err != nil {
+		slog.Warn("daemon: user themes will not reload live", "error", err)
+	}
 	handlers := server.Handlers{
 		Health: healthhandler.NewHealthHandler(opts.Version, shutdownFn, backendReady),
 		Images: imageshandler.NewImageHandler(

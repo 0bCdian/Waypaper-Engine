@@ -1,0 +1,18 @@
+{
+  "displayName": "Gruvbox Original Hard",
+  "category": "dark",
+  "palette": {
+    "background": "#1d2021",
+    "lighter_background": "#282828",
+    "selection": "#3c3836",
+    "foreground": "#ebdbb2",
+    "muted": "#928374",
+    "accent": "#b8bb26",
+    "red": "#fb4934",
+    "yellow": "#fabd2f",
+    "green": "#b8bb26",
+    "cyan": "#8ec07c",
+    "blue": "#83a598",
+    "magenta": "#d3869b"
+  }
+}

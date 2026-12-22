@@ -1,0 +1,18 @@
+{
+  "displayName": "Kanagawa",
+  "category": "dark",
+  "palette": {
+    "background": "#1f1f28",
+    "lighter_background": "#223249",
+    "selection": "#363646",
+    "foreground": "#dcd7ba",
+    "muted": "#54546d",
+    "accent": "#7e9cd8",
+    "red": "#c34043",
+    "yellow": "#c0a36e",
+    "green": "#76946a",
+    "cyan": "#6a9589",
+    "blue": "#7e9cd8",
+    "magenta": "#957fb8"
+  }
+}

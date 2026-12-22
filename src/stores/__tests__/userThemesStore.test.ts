@@ -1,65 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { findTheme } from "../../themes/themes";
+
+const neon = { ...findTheme("omarchy-nord")!, name: "neon", displayName: "Neon", source: "user" };
+
+async function freshStore() {
+  vi.resetModules();
+  return (await import("../userThemesStore")).useUserThemesStore;
+}
 
 describe("userThemesStore", () => {
-  beforeEach(async () => {
-    // Reset store between tests by re-importing fresh module
-    vi.resetModules();
+  const getThemes = () => vi.mocked(window.API_RENDERER.goDaemon.getThemes);
+
+  beforeEach(() => {
+    localStorage.clear();
+    getThemes().mockReset();
   });
 
-  it("starts empty", async () => {
-    const { useUserThemesStore } = await import("../userThemesStore");
-    expect(useUserThemesStore.getState().themes).toEqual([]);
+  it("loads usable themes, skips broken ones and is ready at the next start", async () => {
+    getThemes().mockResolvedValue([neon, { ...neon, name: "broken", palette: {} }] as never);
+    const store = await freshStore();
+    expect(store.getState().themes).toEqual([]);
+
+    await store.getState().loadFromDaemon();
+    expect(store.getState().themes.map((t) => t.name)).toEqual(["neon"]);
+
+    const nextStart = await freshStore();
+    expect(nextStart.getState().themes.map((t) => t.name)).toEqual(["neon"]);
   });
 
-  it("loadFromDaemon populates the store", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      headers: {
-        get: (name: string) => (name.toLowerCase() === "content-type" ? "application/json" : null),
-      },
-      json: async () => [
-        { name: "neon", displayName: "Neon", source: "user", url: "/api/themes/neon.css" },
-      ],
-    });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-    const { useUserThemesStore } = await import("../userThemesStore");
-    await useUserThemesStore.getState().loadFromDaemon();
-    expect(useUserThemesStore.getState().themes.length).toBe(1);
-    expect(useUserThemesStore.getState().themes[0]?.name).toBe("neon");
-  });
-
-  it("loadFromDaemon is a no-op on fetch error", async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new Error("network"));
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-    const { useUserThemesStore } = await import("../userThemesStore");
-    // Should not throw
-    await expect(useUserThemesStore.getState().loadFromDaemon()).resolves.toBeUndefined();
-    expect(useUserThemesStore.getState().themes).toEqual([]);
-  });
-
-  it("loadFromDaemon is a no-op on non-ok response", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: false });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-    const { useUserThemesStore } = await import("../userThemesStore");
-    await useUserThemesStore.getState().loadFromDaemon();
-    expect(useUserThemesStore.getState().themes).toEqual([]);
-  });
-
-  it("loadFromDaemon ignores non-JSON bodies (e.g. HTML fallback)", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      headers: { get: () => "text/html" },
-      json: async () => {
-        throw new Error("should not parse");
-      },
-    });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-
-    const { useUserThemesStore } = await import("../userThemesStore");
-    await useUserThemesStore.getState().loadFromDaemon();
-    expect(useUserThemesStore.getState().themes).toEqual([]);
+  it("keeps the known themes when the daemon is unreachable", async () => {
+    localStorage.setItem("waypaper-user-themes", JSON.stringify([neon]));
+    getThemes().mockRejectedValue(new Error("offline"));
+    const store = await freshStore();
+    await store.getState().loadFromDaemon();
+    expect(store.getState().themes.map((t) => t.name)).toEqual(["neon"]);
   });
 });

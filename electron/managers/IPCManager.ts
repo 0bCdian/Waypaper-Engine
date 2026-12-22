@@ -546,6 +546,9 @@ export class IPCManager {
         case "get_monitors":
           return await goDaemonClient.monitors.getMonitors();
 
+        case "get_themes":
+          return await goDaemonClient.control.getThemes();
+
         case "get_config":
           return await goDaemonClient.control.getConfig();
         case "update_config":
@@ -597,6 +600,7 @@ export class IPCManager {
       "monitor_connected",
       "monitor_disconnected",
       "config_changed",
+      "themes_changed",
       "gallery_changed",
       "backend_unavailable",
       "wallpaper_restore_failed",

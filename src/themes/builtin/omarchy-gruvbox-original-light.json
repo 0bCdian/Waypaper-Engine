@@ -1,0 +1,18 @@
+{
+  "displayName": "Gruvbox Original Light",
+  "category": "light",
+  "palette": {
+    "background": "#fbf1c7",
+    "lighter_background": "#f4e8be",
+    "selection": "#eee0b7",
+    "foreground": "#3c3836",
+    "muted": "#928374",
+    "accent": "#79740e",
+    "red": "#9d0006",
+    "yellow": "#b57614",
+    "green": "#79740e",
+    "cyan": "#427b58",
+    "blue": "#076678",
+    "magenta": "#8f3f71"
+  }
+}

@@ -4,7 +4,7 @@
  * Dev-only WCAG contrast audit for waypaper-engine themes.
  * Usage: pnpm run audit:contrast
  *
- * For each theme CSS file, parses DaisyUI-style custom properties, then computes
+ * For each built-in theme JSON file, resolves its DaisyUI tokens, then computes
  * WCAG 2.1 contrast ratios for key role-token pairs. Outputs a human-readable table
  * and writes audit-contrast.json for diffing.
  *
@@ -12,8 +12,9 @@
  */
 
 import { readFileSync, writeFileSync, readdirSync } from "fs";
-import { join, dirname } from "path";
+import { basename, join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { themeTokens } from "../src/themes/themeCss.ts";
 
 // culori provides accurate OKLCH → sRGB conversions
 import { parse as culoriParse, wcagContrast, toGamut, formatHex, converter } from "culori";
@@ -21,46 +22,15 @@ import { parse as culoriParse, wcagContrast, toGamut, formatHex, converter } fro
 const toOklch = converter("oklch");
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const THEMES_DIR = join(__dirname, "..", "src", "styles", "themes");
+const THEMES_DIR = join(__dirname, "..", "src", "themes", "builtin");
 const OUTPUT_FILE = join(__dirname, "..", "audit-contrast.json");
 
 // ── Theme file discovery ────────────────────────────────────────────────────
 
 function enumerateThemeFiles() {
   return readdirSync(THEMES_DIR)
-    .filter((f) => f.endsWith(".css") && !f.startsWith("_"))
+    .filter((f) => f.endsWith(".json"))
     .map((f) => join(THEMES_DIR, f));
-}
-
-// ── CSS variable parser ─────────────────────────────────────────────────────
-
-/**
- * Parses `--color-*` custom properties from a DaisyUI theme CSS file.
- * Returns a map of { '--color-base-100': 'oklch(...)' , ... }
- */
-function parseThemeVars(css) {
-  const vars = {};
-  // Match --some-var: value; inside @plugin blocks or :root blocks
-  const re = /--[\w-]+\s*:\s*[^;]+;/g;
-  const matches = css.matchAll(re);
-  for (const m of matches) {
-    const [full] = m;
-    const colonIdx = full.indexOf(":");
-    const name = full.slice(0, colonIdx).trim();
-    const value = full.slice(colonIdx + 1).replace(";", "").trim();
-    vars[name] = value;
-  }
-  return vars;
-}
-
-/**
- * Extracts the theme name from the `name: "xxx";` directive in the CSS.
- */
-function parseThemeName(css, filePath) {
-  const nameMatch = css.match(/name:\s*["']([^"']+)["']/);
-  if (nameMatch) return nameMatch[1];
-  // Fall back to filename
-  return filePath.replace(/^.*\//, "").replace(/\.css$/, "");
 }
 
 // ── Color resolution ────────────────────────────────────────────────────────
@@ -244,9 +214,9 @@ const themeFiles = enumerateThemeFiles();
 const rows = [];
 
 for (const filePath of themeFiles) {
-  const css = readFileSync(filePath, "utf8");
-  const themeName = parseThemeName(css, filePath);
-  const rawVars = parseThemeVars(css);
+  const tokens = themeTokens(JSON.parse(readFileSync(filePath, "utf8")));
+  const themeName = basename(filePath, ".json");
+  const rawVars = Object.fromEntries(Object.entries(tokens).map(([k, v]) => [`--${k}`, v]));
   const vars = addWpTokens(rawVars);
 
   for (const pair of [...BODY_PAIRS, ...ALERT_PAIRS]) {

@@ -1,0 +1,27 @@
+{
+  "displayName": "Kanagawa Light",
+  "category": "light",
+  "sourceUrl": "https://github.com/rebelot/kanagawa.nvim",
+  "tokens": {
+    "color-base-100": "#f2ecbc",
+    "color-base-200": "#ede6b5",
+    "color-base-300": "#e6dfad",
+    "color-base-content": "#545464",
+    "color-primary": "#4d699b",
+    "color-primary-content": "#f2ecbc",
+    "color-secondary": "#955f87",
+    "color-secondary-content": "#f2ecbc",
+    "color-accent": "#597b75",
+    "color-accent-content": "#f2ecbc",
+    "color-neutral": "#8a8980",
+    "color-neutral-content": "#f2ecbc",
+    "color-info": "#4d699b",
+    "color-info-content": "#f2ecbc",
+    "color-success": "#6f894e",
+    "color-success-content": "#f2ecbc",
+    "color-warning": "#cc6d00",
+    "color-warning-content": "#f2ecbc",
+    "color-error": "#c84053",
+    "color-error-content": "#f2ecbc"
+  }
+}

@@ -17,7 +17,7 @@
 | playlist | Gallery items that change the wallpaper on a timer or schedule. See [Playlists](/manual/playlists). |
 | history | Wallpapers applied, per monitor. |
 | parallax | Pan-and-zoom that follows workspace switches; wal-qt only. See [Parallax](/manual/parallax). |
-| user theme | A `.css` palette in `~/.config/waypaper-engine/themes/`. See [Themes](/manual/themes). |
+| user theme | A `.json` theme in `~/.config/waypaper-engine/themes/`. See [Themes](/manual/themes). |
 | SSE | Server-Sent Events: the `GET /events` stream. See [Events](/reference/events). |
 | Unix socket | `$XDG_RUNTIME_DIR/waypaper-engine.sock`; the API lives here, not on TCP. See [HTTP API](/reference/api). |
 | CloverDB | The embedded database for images, playlists, folders and history. |

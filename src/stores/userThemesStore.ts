@@ -1,35 +1,49 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-import type { UserThemeMeta } from "../styles/themes/types";
+import { daemonClient } from "../client/daemonClient";
+import { themeTokens } from "../themes/themeCss";
+import type { Theme } from "../themes/types";
 import { logger } from "../utils/logger";
 
+const CACHE_KEY = "waypaper-user-themes";
+
 interface UserThemesState {
-  themes: readonly UserThemeMeta[];
+  themes: readonly Theme[];
 }
 
 interface UserThemesActions {
   loadFromDaemon: () => Promise<void>;
 }
 
+function usable(theme: Theme): boolean {
+  try {
+    themeTokens(theme);
+    return true;
+  } catch (e) {
+    logger.warn(`Skipping user theme ${theme.name}`, { error: String(e) });
+    return false;
+  }
+}
+
+function readCache(): readonly Theme[] {
+  try {
+    return (JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]") as Theme[]).filter(usable);
+  } catch {
+    return [];
+  }
+}
+
 export const useUserThemesStore = create<UserThemesState & UserThemesActions>()(
   devtools(
     (set) => ({
-      themes: [],
+      themes: readCache(),
 
       async loadFromDaemon() {
         try {
-          const res = await fetch("/api/themes");
-          if (!res.ok) return;
-          const ct = res.headers.get("content-type") ?? "";
-          if (!ct.includes("application/json")) {
-            return;
-          }
-          const list = (await res.json()) as UserThemeMeta[];
-          for (const t of list) {
-            ensureStylesheetInjected(t);
-          }
-          set({ themes: list }, false, "loadFromDaemon");
+          const themes = (await daemonClient.getThemes()).filter(usable);
+          set({ themes }, false, "loadFromDaemon");
+          localStorage.setItem(CACHE_KEY, JSON.stringify(themes));
         } catch (e) {
           logger.warn("Failed to load user themes", { error: String(e) });
         }
@@ -38,14 +52,3 @@ export const useUserThemesStore = create<UserThemesState & UserThemesActions>()(
     { name: "user-themes" },
   ),
 );
-
-function ensureStylesheetInjected(t: UserThemeMeta) {
-  if (typeof document === "undefined") return;
-  const id = `wp-user-theme-${t.name}`;
-  if (document.getElementById(id)) return;
-  const link = document.createElement("link");
-  link.id = id;
-  link.rel = "stylesheet";
-  link.href = t.url;
-  document.head.appendChild(link);
-}

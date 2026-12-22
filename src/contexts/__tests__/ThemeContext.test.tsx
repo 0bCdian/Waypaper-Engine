@@ -2,6 +2,10 @@ import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "../ThemeContext";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useUserThemesStore } from "../../stores/userThemesStore";
+import { findTheme } from "../../themes/themes";
+import { paintTheme } from "../../themes/themeCss";
+import type { Theme } from "../../themes/types";
 import type { UnifiedConfig } from "../../../shared/types/unifiedConfig";
 
 type FakeTransition = {
@@ -46,7 +50,8 @@ const baseConfig = {
 describe("ThemeProvider", () => {
   beforeEach(() => {
     localStorage.clear();
-    document.documentElement.setAttribute("data-theme", "kolision-raw");
+    paintTheme(findTheme("kolision-raw")!);
+    useUserThemesStore.setState({ themes: [] });
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
     useSettingsStore.setState({ config: baseConfig });
   });
@@ -98,5 +103,22 @@ describe("ThemeProvider", () => {
 
     expect(start).toHaveBeenCalledTimes(1);
     expect(document.documentElement.getAttribute("data-theme")).toBe("dracula");
+  });
+
+  it("repaints the current theme when its file changes", () => {
+    const mine = (accent: string): Theme => {
+      const nord = findTheme("omarchy-nord")!;
+      return { ...nord, name: "mine", source: "user", palette: { ...nord.palette, accent } };
+    };
+    render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
+
+    setConfigTheme("mine");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("kolision-raw");
+
+    act(() => useUserThemesStore.setState({ themes: [mine("#111111")] }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("mine");
+
+    act(() => useUserThemesStore.setState({ themes: [mine("#222222")] }));
+    expect(document.getElementById("wp-theme")?.textContent).toContain("--color-primary: #222222");
   });
 });

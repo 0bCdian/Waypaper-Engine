@@ -41,6 +41,7 @@ export type DaemonEventType =
   | "monitor_connected"
   | "monitor_disconnected"
   | "config_changed"
+  | "themes_changed"
   | "gallery_changed"
   | "backend_unavailable"
   | "wallpaper_restore_failed"
@@ -397,4 +398,14 @@ export interface WalQtConfig {
   video_audio_default: boolean;
   allow_network_wallpapers: boolean;
   env: Array<string>;
+}
+
+export interface UserTheme {
+  name: string;
+  displayName: string;
+  category: "light" | "dark";
+  source: "user";
+  sourceUrl?: string;
+  palette?: Record<string, string>;
+  tokens?: Record<string, string>;
 }

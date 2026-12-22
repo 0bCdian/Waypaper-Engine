@@ -5,7 +5,7 @@
 import type React from "react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useUserThemesStore } from "@/stores/userThemesStore";
+import type { Theme } from "@/themes/types";
 import { cn } from "@/utils/cn";
 
 type ToneFilterId = "all" | "light" | "dark";
@@ -38,6 +38,8 @@ export function filterThemesForPicker(
     return normalized.split(/\s+/).every((tok) => tok.length > 0 && haystack.includes(tok));
   });
 }
+
+const isOmarchy = (theme: Theme) => theme.name.startsWith("omarchy-");
 
 function toneMatchesFilter(category: string, tone: ToneFilterId): boolean {
   if (tone === "all") return true;
@@ -92,25 +94,19 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
   const searchId = `${idBase}-search`;
   const toneGroupLabelId = `${idBase}-tone-label`;
 
-  const { currentTheme, setTheme, getAvailableThemes } = useTheme();
-  const builtInThemes = useMemo(() => getAvailableThemes(), [getAvailableThemes]);
-  const userThemes = useUserThemesStore((s) => s.themes);
+  const { currentTheme, currentThemeMeta, setTheme, themes } = useTheme();
 
   const [query, setQuery] = useState("");
   const [tone, setTone] = useState<ToneFilterId>("all");
 
-  const filteredBuiltIn = useMemo(
-    () => filterThemesForPicker(builtInThemes, tone, query),
-    [builtInThemes, tone, query],
-  );
-  const filteredUser = useMemo(
-    () => filterThemesForPicker(userThemes, tone, query),
-    [userThemes, tone, query],
-  );
-  const filteredThemes = useMemo(
-    () => [...filteredBuiltIn, ...filteredUser],
-    [filteredBuiltIn, filteredUser],
-  );
+  const groups = useMemo(() => {
+    const shown = filterThemesForPicker(themes, tone, query) as Theme[];
+    return [
+      { label: "Yours", themes: shown.filter((t) => t.source === "user") },
+      { label: "Built-in", themes: shown.filter((t) => t.source === "builtin" && !isOmarchy(t)) },
+      { label: "Omarchy", themes: shown.filter((t) => t.source === "builtin" && isOmarchy(t)) },
+    ].filter((group) => group.themes.length > 0);
+  }, [themes, tone, query]);
 
   const handleThemeSelect = useCallback(
     (themeName: string) => {
@@ -191,11 +187,11 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
           Active
         </span>
         <span className="badge badge-primary badge-sm rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] capitalize font-[family-name:var(--font-display)] font-semibold">
-          {currentTheme}
+          {currentThemeMeta?.displayName ?? currentTheme}
         </span>
       </div>
 
-      {filteredThemes.length === 0 ? (
+      {groups.length === 0 ? (
         <div
           className="rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-dashed border-[var(--wp-border-color)] bg-base-200/35 px-4 py-10 text-center shadow-[var(--wp-elev-1,none)]"
           role="status"
@@ -215,32 +211,13 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
               PILLS_SCROLL_CLASS,
             )}
           >
-            {filteredBuiltIn.length > 0 && (
-              <div className="flex flex-col gap-2">
-                {userThemes.length > 0 && (
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
-                    Built-in
-                  </span>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {filteredBuiltIn.map((theme) => (
-                    <ThemePill
-                      key={theme.name}
-                      theme={theme}
-                      selected={theme.name === currentTheme}
-                      onSelect={handleThemeSelect}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {filteredUser.length > 0 && (
-              <div className="flex flex-col gap-2">
+            {groups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
-                  Yours
+                  {group.label}
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {filteredUser.map((theme) => (
+                  {group.themes.map((theme) => (
                     <ThemePill
                       key={theme.name}
                       theme={theme}
@@ -250,10 +227,13 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
                   ))}
                 </div>
               </div>
-            )}
+            ))}
           </div>
           <p className="border-t border-base-content/10 pt-2 text-[10px] leading-snug text-base-content/45">
-            <span className="tabular-nums">{filteredThemes.length}</span> themes shown
+            <span className="tabular-nums">
+              {groups.reduce((n, group) => n + group.themes.length, 0)}
+            </span>{" "}
+            themes shown
           </p>
         </>
       )}

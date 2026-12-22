@@ -9,7 +9,7 @@ curl -sS --unix-socket "$SOCK" -X POST http://localhost/wallpaper/random \
   -H 'Content-Type: application/json' -d '{"monitor":"*"}'
 ```
 
-Bodies are JSON except thumbnails, raw files, theme CSS and the event stream. Lists take `page` (from 1) and `per_page` (default 50, max 200). Response fields: [`daemon-go-types.generated.ts`](https://github.com/0bCdian/Waypaper-Engine/blob/main/electron/daemon-go-types.generated.ts).
+Bodies are JSON except thumbnails, raw files and the event stream. Lists take `page` (from 1) and `per_page` (default 50, max 200). Response fields: [`daemon-go-types.generated.ts`](https://github.com/0bCdian/Waypaper-Engine/blob/main/electron/daemon-go-types.generated.ts).
 
 ## Errors
 
@@ -141,4 +141,3 @@ Keys: [config.toml](/reference/config).
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/api/themes` | User palettes ([Themes](/manual/themes)). |
-| GET | `/api/themes/{name}.css` | The CSS file. |
