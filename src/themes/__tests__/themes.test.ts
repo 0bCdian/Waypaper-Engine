@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { contrast, themeCss, themeTokens } from "../themeCss";
 import { builtInThemes, mergeThemes } from "../themes";
+import { paletteTheme as nord } from "../../test/mocks/paletteTheme";
 import type { Theme, ThemeFile } from "../types";
-
-const nord = builtInThemes.find((t) => t.name === "omarchy-nord")!;
 
 describe("built-in themes", () => {
   it("all resolve to a full token set", () => {
-    expect(builtInThemes.length).toBeGreaterThan(90);
+    expect(builtInThemes.length).toBe(44);
     for (const theme of builtInThemes) expect(() => themeTokens(theme), theme.name).not.toThrow();
   });
 });
@@ -23,7 +22,11 @@ describe("palette themes", () => {
   });
 
   it("picks readable text for every filled role", () => {
-    for (const theme of builtInThemes.filter((t) => t.palette)) {
+    const inverted = {
+      ...nord,
+      palette: { ...nord.palette, background: "#eceff4", foreground: "#2e3440" },
+    };
+    for (const theme of [nord, inverted]) {
       const tokens = themeTokens(theme);
       for (const role of ["primary", "secondary", "accent", "neutral", "info", "success"]) {
         const ratio = contrast(tokens[`color-${role}`], tokens[`color-${role}-content`]);

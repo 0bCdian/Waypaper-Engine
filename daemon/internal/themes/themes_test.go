@@ -19,8 +19,9 @@ func write(t *testing.T, dir, name, body string) {
 func TestList_ParsesJSONSortedAndSkipsTheRest(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "zebra.json", `{"name":"spoofed","category":"light","tokens":{"border":"2px"}}`)
-	write(t, dir, "alpha.json", `{"displayName":"Alpha","palette":{"accent":"#112233"}}`)
+	write(t, dir, "alpha.json", `{"displayName":"Alpha","category":"dark","palette":{"accent":"#112233"}}`)
 	write(t, dir, "broken.json", `{`)
+	write(t, dir, "uncategorised.json", `{"displayName":"Nope"}`)
 	write(t, dir, "ignored.css", `:root{}`)
 
 	got, err := themes.List(dir)

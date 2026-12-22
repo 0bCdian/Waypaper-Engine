@@ -75,8 +75,8 @@ func read(path string) (Theme, error) {
 	if t.DisplayName == "" {
 		t.DisplayName = t.Name
 	}
-	if t.Category != "light" {
-		t.Category = "dark"
+	if t.Category != "light" && t.Category != "dark" {
+		return Theme{}, fmt.Errorf(`category must be "light" or "dark", got %q`, t.Category)
 	}
 	return t, nil
 }

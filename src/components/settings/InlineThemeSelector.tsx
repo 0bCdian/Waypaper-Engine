@@ -39,8 +39,6 @@ export function filterThemesForPicker(
   });
 }
 
-const isOmarchy = (theme: Theme) => theme.name.startsWith("omarchy-");
-
 function toneMatchesFilter(category: string, tone: ToneFilterId): boolean {
   if (tone === "all") return true;
   if (category === "mixed") return true;
@@ -102,9 +100,8 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
   const groups = useMemo(() => {
     const shown = filterThemesForPicker(themes, tone, query) as Theme[];
     return [
-      { label: "Yours", themes: shown.filter((t) => t.source === "user") },
-      { label: "Built-in", themes: shown.filter((t) => t.source === "builtin" && !isOmarchy(t)) },
-      { label: "Omarchy", themes: shown.filter((t) => t.source === "builtin" && isOmarchy(t)) },
+      { label: "Custom", themes: shown.filter((t) => t.source === "user") },
+      { label: "Built-in", themes: shown.filter((t) => t.source === "builtin") },
     ].filter((group) => group.themes.length > 0);
   }, [themes, tone, query]);
 

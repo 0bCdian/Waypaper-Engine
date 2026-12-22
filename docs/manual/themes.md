@@ -38,8 +38,6 @@ waypaper-daemon config set app '{"theme":"nord"}'
 
 The picker also lists DaisyUI's stock themes (Light, Dark, Cupcake, Bumblebee, Emerald, Synthwave, Retro, Halloween, Forest, Lo-fi, Pastel, Wireframe, Black, Dracula, CMYK, Autumn, Business, Acid, Lemonade, Night, Dim). The palettes above win on name clashes.
 
-The **Omarchy** group has the colour schemes [Omarchy](https://omarchy.org) ships, plus Everforest, Gruvbox and Nord variants, using the same values as the desktop themes. Their names start with `omarchy-`, like `omarchy-tokyo-night`.
-
 ## Fonts
 
 **Settings → General → Typography** has four presets:
@@ -63,7 +61,7 @@ font_family_mono = "\"Fira Code\", monospace"
 
 ## Your own themes
 
-Save a JSON file in `~/.config/waypaper-engine/themes/`. It shows up under **Yours** in the picker, and edits apply while the app is open. The file name is the theme name, so `my-theme.json` is `my-theme`. A file named like a built-in theme replaces it.
+Save a JSON file in `~/.config/waypaper-engine/themes/`. It shows up under **Custom** in the picker, and edits apply while the app is open. The file name is the theme name, so `my-theme.json` is `my-theme`. A file named like a built-in theme replaces it.
 
 ```json
 {
@@ -86,7 +84,7 @@ Save a JSON file in `~/.config/waypaper-engine/themes/`. It shows up under **You
 }
 ```
 
-The palette uses the names from Omarchy's `colors.toml`, needs all twelve colours, and takes `#rrggbb` values. Text on coloured buttons is picked for contrast.
+`category` is `dark` or `light`. The palette needs all twelve colours as `#rrggbb` values. Text on coloured buttons is picked for contrast.
 
 Add `tokens` to set any [DaisyUI theme variable](https://daisyui.com/docs/themes/) directly, without the leading `--`:
 
@@ -99,3 +97,19 @@ Add `tokens` to set any [DaisyUI theme variable](https://daisyui.com/docs/themes
 ```
 
 `tokens` win over `palette`. A theme can leave out `palette` if it sets every colour token.
+
+## Switch from a script
+
+Changing the theme setting repaints an open window at once, and a closed one uses it at the next start:
+
+```bash
+waypaper-daemon config set app '{"theme":"my-theme"}'
+```
+
+To follow another program's colours, have it overwrite one theme file and select that theme. Write to a temporary file and rename it, so a half-written file is never read:
+
+```bash
+themes=~/.config/waypaper-engine/themes
+cp generated.json "$themes/desktop.json.tmp" && mv "$themes/desktop.json.tmp" "$themes/desktop.json"
+waypaper-daemon config set app '{"theme":"desktop"}'
+```

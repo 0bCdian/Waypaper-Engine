@@ -45,7 +45,7 @@ const App = () => {
   useRealTimeImageProcessing();
   useNotifications();
   return (
-    <ThemeProvider defaultTheme="kolision-raw" persist={true} syncWithSystem={true}>
+    <ThemeProvider defaultTheme="kolision-raw" persist={true}>
       <HashRouter>
         <SettingsShortcut />
         <ImageProcessingProgress />

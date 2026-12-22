@@ -7,12 +7,8 @@ export interface ThemeContextType {
   toggleTheme: () => void;
   isDarkMode: boolean;
   isLightMode: boolean;
-  syncWithSystem: boolean;
-  setSyncWithSystem: (sync: boolean) => void;
-  setSystemThemePreference: (mode: "light" | "dark" | "auto") => void;
   getAvailableThemes: () => readonly Theme[];
   currentThemeMeta: Theme | undefined;
-  systemTheme: "light" | "dark" | "auto";
   lastChanged?: number;
   resetTheme: () => void;
   getTheme: (name: string) => Theme | undefined;

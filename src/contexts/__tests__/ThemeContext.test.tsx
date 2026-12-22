@@ -5,6 +5,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { useUserThemesStore } from "../../stores/userThemesStore";
 import { findTheme } from "../../themes/themes";
 import { paintTheme } from "../../themes/themeCss";
+import { paletteTheme } from "../../test/mocks/paletteTheme";
 import type { Theme } from "../../themes/types";
 import type { UnifiedConfig } from "../../../shared/types/unifiedConfig";
 
@@ -53,7 +54,7 @@ describe("ThemeProvider", () => {
     paintTheme(findTheme("kolision-raw")!);
     useUserThemesStore.setState({ themes: [] });
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-    useSettingsStore.setState({ config: baseConfig });
+    useSettingsStore.setState({ config: baseConfig, errors: [] });
   });
 
   afterEach(() => {
@@ -106,10 +107,11 @@ describe("ThemeProvider", () => {
   });
 
   it("repaints the current theme when its file changes", () => {
-    const mine = (accent: string): Theme => {
-      const nord = findTheme("omarchy-nord")!;
-      return { ...nord, name: "mine", source: "user", palette: { ...nord.palette, accent } };
-    };
+    const mine = (accent: string): Theme => ({
+      ...paletteTheme,
+      name: "mine",
+      palette: { ...paletteTheme.palette, accent },
+    });
     render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
 
     setConfigTheme("mine");
@@ -120,5 +122,46 @@ describe("ThemeProvider", () => {
 
     act(() => useUserThemesStore.setState({ themes: [mine("#222222")] }));
     expect(document.getElementById("wp-theme")?.textContent).toContain("--color-primary: #222222");
+  });
+
+  it("starts with the daemon's theme over the one saved in the window", () => {
+    localStorage.setItem("waypaper-theme", "dracula");
+    useSettingsStore.setState({
+      config: { ...baseConfig, app: { ...baseConfig.app, theme: "nord" } },
+    });
+    render(<ThemeProvider>{null}</ThemeProvider>);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("nord");
+  });
+
+  it("keeps the saved theme when the config could not be loaded", () => {
+    localStorage.setItem("waypaper-theme", "dracula");
+    useSettingsStore.setState({ errors: [{ section: "app", key: "load", message: "" }] });
+    render(<ThemeProvider>{null}</ThemeProvider>);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dracula");
+  });
+
+  it("follows the desktop's light/dark setting only when set to system", () => {
+    const query = Object.assign(new EventTarget(), { matches: false });
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) =>
+      q.includes("color-scheme") ? query : original(q)) as typeof window.matchMedia;
+    const flip = (dark: boolean) =>
+      act(() => {
+        query.matches = dark;
+        query.dispatchEvent(new Event("change"));
+      });
+    const shown = () => document.documentElement.getAttribute("data-theme");
+    render(<ThemeProvider>{null}</ThemeProvider>);
+
+    setConfigTheme("nord");
+    flip(true);
+    flip(false);
+    expect(shown()).toBe("nord");
+
+    setConfigTheme("system");
+    expect(shown()).toBe("light");
+    flip(true);
+    expect(shown()).toBe("dark");
+    window.matchMedia = original;
   });
 });

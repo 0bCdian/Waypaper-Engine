@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findTheme } from "../../themes/themes";
+import { paletteTheme } from "../../test/mocks/paletteTheme";
 
-const neon = { ...findTheme("omarchy-nord")!, name: "neon", displayName: "Neon", source: "user" };
+const neon = { ...paletteTheme, name: "neon", displayName: "Neon" };
 
 async function freshStore() {
   vi.resetModules();
