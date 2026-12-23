@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Follow Waypaper Engine's SSE stream on the daemon Unix socket. On each
 # `wallpaper_changed` event, read **path** and **media_type** from the JSON
-# payload (see daemon/API_CONTRACT.md) and run **pywal** or **matugen** on
+# payload (see docs/reference/events.md) and run **pywal** or **matugen** on
 # that file. Falls back to GET /images/{id} only if path is missing.
 #
 # Dependencies: curl, jq. Optional: ffmpeg (if WAYPAPER_COLOR_ALLOW_VIDEO=1).

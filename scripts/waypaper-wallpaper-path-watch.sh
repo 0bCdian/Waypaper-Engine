@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print the filesystem path from each wallpaper_changed SSE event (one path per line).
-# Uses the same payload fields as daemon/API_CONTRACT.md (`path`).
+# Uses the same payload fields as docs/reference/events.md (`path`).
 #
 # Examples:
 #   ./waypaper-wallpaper-path-watch.sh | while read -r p; do echo "→ $p"; done

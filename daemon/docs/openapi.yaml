@@ -7,7 +7,7 @@ info:
     below is a placeholder for tooling; clients open the socket path from config.
 
     - Authoritative **route list**: `internal/server/routes.go`
-    - Human **prose and examples**: `API_CONTRACT.md` (may trail code until synced)
+    - Notes and events: `docs/reference/api.md` and `docs/reference/events.md`
   version: 3.0.0
   x-transport: unix-socket
   x-socket-default-env: XDG_RUNTIME_DIR/waypaper-engine.sock
@@ -970,7 +970,6 @@ components:
           example: ok
     APIError:
       type: object
-      description: See API_CONTRACT.md "Error format"
       properties:
         error:
           type: string

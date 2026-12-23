@@ -1,5 +1,4 @@
 // Go Daemon HTTP API Type Definitions
-// Based on daemon/API_CONTRACT.md - HTTP over Unix socket REST API
 
 // ============================================================================
 // ERROR FORMAT
