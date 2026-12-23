@@ -3,6 +3,8 @@ package image
 import (
 	"image"
 	"image/color"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -110,5 +112,43 @@ func TestCropImage_ClampsRectToBounds(t *testing.T) {
 	got := cropImage(src, image.Rect(80, 80, 200, 200))
 	if b := got.Bounds(); b.Dx() != 20 || b.Dy() != 20 {
 		t.Errorf("clamped crop = %dx%d, want 20x20", b.Dx(), b.Dy())
+	}
+}
+
+// The fixtures are raw bytes because importing the bmp or tiff packages to
+// encode them would register the decoders and hide a missing import.
+func TestBMPAndTIFFDecode(t *testing.T) {
+	fixtures := map[string]string{
+		// 1x1, 24-bit.
+		"a.bmp": "BM\x3a\x00\x00\x00\x00\x00\x00\x00\x36\x00\x00\x00" +
+			"\x28\x00\x00\x00\x01\x00\x00\x00\x01\x00\x00\x00\x01\x00\x18\x00" +
+			"\x00\x00\x00\x00\x04\x00\x00\x00" +
+			"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00" +
+			"\xff\xff\xff\x00",
+		// 1x1, 8-bit grayscale; the pixel is the last byte.
+		"a.tiff": "II\x2a\x00\x08\x00\x00\x00\x08\x00" +
+			"\x00\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00" + // width
+			"\x01\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00" + // height
+			"\x02\x01\x03\x00\x01\x00\x00\x00\x08\x00\x00\x00" + // bits per sample
+			"\x03\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00" + // no compression
+			"\x06\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00" + // black is zero
+			"\x11\x01\x04\x00\x01\x00\x00\x00\x6e\x00\x00\x00" + // strip offset
+			"\x16\x01\x03\x00\x01\x00\x00\x00\x01\x00\x00\x00" + // rows per strip
+			"\x17\x01\x04\x00\x01\x00\x00\x00\x01\x00\x00\x00" + // strip byte count
+			"\x00\x00\x00\x00\xff",
+	}
+	for name, data := range fixtures {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name)
+			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if w, h, err := getImageDimensions(path); err != nil || w != 1 || h != 1 {
+				t.Errorf("getImageDimensions = %d, %d, %v, want 1, 1, nil", w, h, err)
+			}
+			if _, err := openImage(path); err != nil {
+				t.Errorf("openImage: %v", err)
+			}
+		})
 	}
 }

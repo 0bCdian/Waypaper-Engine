@@ -10,7 +10,9 @@ import (
 	"math"
 	"os"
 
+	_ "golang.org/x/image/bmp" // register BMP decoder for openImage
 	"golang.org/x/image/draw"
+	_ "golang.org/x/image/tiff" // register TIFF decoder for openImage
 	_ "golang.org/x/image/webp" // register WebP decoder for openImage
 )
 
@@ -21,8 +23,8 @@ var scaleKernel = draw.CatmullRom
 
 // openImage decodes an image file into memory.
 //
-// Unlike the previous imaging.Open, EXIF orientation metadata is not applied;
-// this matches how the rest of this package decodes images (see palette.go).
+// EXIF orientation metadata is not applied, which matches how the rest of this
+// package decodes images (see palette.go).
 func openImage(path string) (image.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
