@@ -43,6 +43,7 @@ export function useFilteredImages() {
 
   useHotkeys(["mod+a", "ctrl+shift+a"], selectAllImages, { preventDefault: true });
   useHotkeys("escape", () => {
+    if (document.querySelector("dialog[open]")) return;
     clearGallerySelection();
     const focused = document.activeElement as HTMLElement | null;
     if (focused?.closest("[data-gallery-image-root], [data-folder-card]")) focused.blur();

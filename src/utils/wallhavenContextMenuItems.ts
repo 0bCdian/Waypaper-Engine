@@ -97,20 +97,15 @@ function buildWallhavenSelectionItems(selectedCount: number): MenuItem[] {
 }
 
 export function buildWallhavenPageMenuItems(selectedCount: number): MenuItem[] {
-  const items: MenuItem[] = [];
+  if (selectedCount > 0) return buildWallhavenSelectionItems(selectedCount);
 
-  if (selectedCount > 0) {
-    items.push(...buildWallhavenSelectionItems(selectedCount));
-    items.push({ type: "separator" });
-  }
-
-  items.push({
-    type: "action",
-    label: "Select all in current view",
-    onClick: () => {
-      useWallhavenStore.getState().selectAllVisible();
+  return [
+    {
+      type: "action",
+      label: "Select all in current view",
+      onClick: () => {
+        useWallhavenStore.getState().selectAllVisible();
+      },
     },
-  });
-
-  return items;
+  ];
 }

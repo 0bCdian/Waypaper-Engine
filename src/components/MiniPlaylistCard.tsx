@@ -98,12 +98,7 @@ function MiniPlaylistCard({
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
-    const items = buildPlaylistCardMenuItems(
-      playlistImage,
-      imageName,
-      playlistImage.image_id,
-      monitorsList,
-    );
+    const items = buildPlaylistCardMenuItems(playlistImage, playlistImage.image_id, monitorsList);
     openContextMenu(e, items);
   };
 

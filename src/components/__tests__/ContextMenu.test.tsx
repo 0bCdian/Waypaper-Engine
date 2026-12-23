@@ -105,4 +105,33 @@ describe("ContextMenu", () => {
     await user.click(button);
     expect(handleClick).not.toHaveBeenCalled();
   });
+
+  it("opens a submenu and picks an item with the keyboard", async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    const behind = vi.fn();
+    Element.prototype.scrollIntoView = vi.fn();
+    document.body.addEventListener("keydown", behind);
+    render(<ContextMenu />);
+    act(() =>
+      openMenuWith([
+        { type: "action", label: "First", onClick: vi.fn() },
+        {
+          type: "submenu",
+          label: "More",
+          children: [
+            { type: "action", label: "One", onClick: vi.fn() },
+            { type: "action", label: "Two", onClick: pick },
+          ],
+        },
+      ]),
+    );
+
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowRight}{ArrowDown}{Enter}");
+
+    expect(pick).toHaveBeenCalledOnce();
+    expect(behind).not.toHaveBeenCalled();
+    expect(useContextMenuStore.getState().isOpen).toBe(false);
+    document.body.removeEventListener("keydown", behind);
+  });
 });

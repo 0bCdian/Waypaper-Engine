@@ -4,13 +4,12 @@ import type { Monitor, PlaylistImage, Folder, Image } from "../../electron/daemo
 import { useImagesStore } from "../stores/images";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImageDetailStore } from "../stores/imageDetailStore";
-import { useHistoryStore } from "../stores/historyStore";
 import { useFoldersStore, getAllImageIdsInFolder } from "../stores/foldersStore";
 import { useFolderPickerStore } from "../stores/folderPickerStore";
 import { confirmDialog } from "../components/ConfirmDialog";
 import openImagesStore from "../hooks/useOpenImages";
 import { notifyWallpaperApplyFailed } from "./daemonUserFacingError";
-import { buildWallpaperSubmenu, buildClearHistoryItem } from "./sharedContextMenuHelpers";
+import { buildWallpaperSubmenu } from "./sharedContextMenuHelpers";
 import { useToastStore } from "../stores/toastStore";
 import { clearGallerySelection, moveItems, openFolder } from "./folderNavigation";
 import { daemonClient } from "@/client";
@@ -71,296 +70,230 @@ function reportFailure(message: string) {
   return () => useToastStore.getState().addToast(message, "error");
 }
 
-function selectionItems(imageCount: number): MenuItem[] {
-  const folderCount = useFoldersStore.getState().selectedFolderIds.size;
-  if (imageCount + folderCount === 0) return [];
+async function deleteItems(imageIds: number[], folderIds: number[]) {
+  const imageName =
+    imageIds.length === 1 && useImagesStore.getState().imagesMap.get(imageIds[0])?.name;
+  const subject = [
+    folderIds.length > 0 &&
+      `${folderIds.length} folder${folderIds.length === 1 ? "" : "s"} with everything inside`,
+    imageIds.length > 0 &&
+      (imageName
+        ? `"${imageName}"`
+        : `${imageIds.length} image${imageIds.length === 1 ? "" : "s"}`),
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  const confirmed = await confirmDialog({
+    title:
+      folderIds.length > 0 ? "Delete items" : `Delete image${imageIds.length === 1 ? "" : "s"}`,
+    message: `Are you sure you want to delete ${subject}? This cannot be undone.`,
+    confirmLabel: "Delete",
+    danger: true,
+  });
+  if (!confirmed) return;
+  try {
+    for (const id of folderIds) {
+      // oxlint-disable-next-line react-doctor/async-await-in-loop -- one recursive delete at a time
+      await useFoldersStore.getState().deleteFolder(id, "delete_all");
+    }
+    if (imageIds.length > 0) await daemonClient.deleteImages(imageIds);
+    clearGallerySelection();
+  } catch {
+    reportFailure("Failed to delete items")();
+  }
+}
 
-  const total = imageCount + folderCount;
-  const deleteLabel = `Delete ${total} selected ${folderCount === 0 ? "image" : "item"}${total === 1 ? "" : "s"}`;
+export async function deleteSelection() {
+  const { imageIds, folderIds } = getSelection();
+  if (imageIds.length + folderIds.length > 0) await deleteItems(imageIds, folderIds);
+}
 
-  const items: MenuItem[] = [
+function moveToParentItems(imageIds: number[], folderIds: number[]): MenuItem[] {
+  const parentId = getParentFolderId();
+  if (parentId === undefined) return [];
+  return [
     {
       type: "action",
-      label: "Move selected to folder…",
-      onClick: () => {
-        const { imageIds, folderIds } = getSelection();
-        useFolderPickerStore.getState().open(imageIds, folderIds);
-      },
+      label: "Move to parent folder",
+      onClick: () =>
+        void moveItems(imageIds, folderIds, parentId).catch(reportFailure("Failed to move items")),
     },
-    ...(useFoldersStore.getState().currentFolderId !== null
-      ? [
-          {
-            type: "action" as const,
-            label: "Move selected to parent folder",
-            onClick: () => {
-              const parentId = getParentFolderId();
-              if (parentId === undefined) return;
-              const { imageIds, folderIds } = getSelection();
-              void moveItems(imageIds, folderIds, parentId).catch(
-                reportFailure("Failed to move items"),
-              );
-            },
-          },
-        ]
-      : []),
-    {
+  ];
+}
+
+function selectionItems(): MenuItem[] {
+  const { imageIds, folderIds } = getSelection();
+  const total = imageIds.length + folderIds.length;
+  const { playlistImagesSet } = usePlaylistStore.getState();
+  const hasFolders = folderIds.length > 0;
+  const canAdd = hasFolders || imageIds.some((id) => !playlistImagesSet.has(id));
+  const canRemove =
+    playlistImagesSet.size > 0 && (hasFolders || imageIds.some((id) => playlistImagesSet.has(id)));
+
+  const items: MenuItem[] = [];
+  if (canAdd) {
+    items.push({
       type: "action",
-      label: "Add selected to playlist",
+      label: "Add to playlist",
       onClick: async () => {
         const ids = await getSelectedImageIds();
         if (ids.length > 0) usePlaylistStore.getState().addImagesToPlaylist(ids);
       },
-    },
-    {
+    });
+  }
+  if (canRemove) {
+    items.push({
       type: "action",
-      label: "Remove selected from playlist",
+      label: "Remove from playlist",
       onClick: async () => {
         const ids = await getSelectedImageIds();
-        const { removeImagesFromPlaylist, playlist } = usePlaylistStore.getState();
-        if (ids.length > 0 && playlist.images.length > 0) removeImagesFromPlaylist(new Set(ids));
+        if (ids.length > 0) usePlaylistStore.getState().removeImagesFromPlaylist(new Set(ids));
       },
-    },
-    ...(imageCount > 0
-      ? [
-          {
-            type: "action" as const,
-            label: "Save selected to saved playlist…",
-            onClick: () => {
-              const modal = document.getElementById(
-                "AddToPlaylistModal",
-              ) as HTMLDialogElement | null;
-              modal?.showModal();
-            },
-          },
-          {
-            type: "action" as const,
-            label: "Export selected to folder…",
-            onClick: () => {
-              void exportWallpapersFromRenderer(useImagesStore.getState().getSelectedImages());
-            },
-          },
-        ]
-      : []),
-    {
-      type: "action",
-      label: deleteLabel,
-      danger: true,
-      onClick: async () => {
-        const { imageIds, folderIds } = getSelection();
-        const subject = [
-          folderIds.length > 0 &&
-            `${folderIds.length} folder${folderIds.length === 1 ? "" : "s"} with everything inside`,
-          imageIds.length > 0 && `${imageIds.length} image${imageIds.length === 1 ? "" : "s"}`,
-        ]
-          .filter(Boolean)
-          .join(" and ");
-        const confirmed = await confirmDialog({
-          title: folderIds.length > 0 ? "Delete items" : "Delete images",
-          message: `Are you sure you want to delete ${subject}? This cannot be undone.`,
-          confirmLabel: "Delete",
-          danger: true,
-        });
-        if (!confirmed) return;
-        try {
-          for (const id of folderIds) {
-            // oxlint-disable-next-line react-doctor/async-await-in-loop -- one recursive delete at a time
-            await useFoldersStore.getState().deleteFolder(id, "delete_all");
-          }
-          if (imageIds.length > 0) await daemonClient.deleteImages(imageIds);
-          clearGallerySelection();
-        } catch {
-          reportFailure("Failed to delete items")();
-        }
-      },
-    },
-    { type: "separator" },
-    ...(imageCount > 0
-      ? [
-          {
-            type: "action" as const,
-            label: "Unselect images in current page",
-            onClick: () => useImagesStore.getState().clearSelectionOnCurrentPage(),
-          },
-        ]
-      : []),
-    {
-      type: "action",
-      label: "Unselect all",
-      onClick: clearGallerySelection,
-    },
-  ];
-
-  return items;
-}
-
-function globalItems(selectedCount: number, minSelected = 1): MenuItem[] {
-  const items: MenuItem[] = [
-    {
-      type: "action",
-      label: "Select all in current page",
-      onClick: () => useImagesStore.getState().selectAllImagesInCurrentPage(),
-    },
-    {
-      type: "action",
-      label: "Select all in gallery",
-      onClick: () => useImagesStore.getState().selectAllImagesInGallery(),
-    },
-    {
-      type: "submenu",
-      label: "Images per page",
-      children: [10, 20, 30, 50, 75, 100, 150, 200].map((count) => ({
-        type: "action" as const,
-        label: String(count),
-        onClick: () => {
-          void daemonClient.updateConfigSection("app", { images_per_page: count }).then(() => {
-            useImagesStore.setState({ perPage: count });
-            useImagesStore.getState().fetchPage(1);
-          });
-        },
-      })),
-    },
-  ];
-
-  items.push({ type: "separator" });
-  items.push(buildClearHistoryItem(() => void useHistoryStore.getState().clearHistory()));
-
-  if (selectedCount + useFoldersStore.getState().selectedFolderIds.size >= minSelected) {
-    items.unshift(...selectionItems(selectedCount), { type: "separator" });
+    });
   }
-
+  if (imageIds.length > 0) {
+    items.push({
+      type: "action",
+      label: "Add to saved playlist…",
+      onClick: () => {
+        const modal = document.getElementById("AddToPlaylistModal") as HTMLDialogElement | null;
+        modal?.showModal();
+      },
+    });
+  }
+  items.push(
+    { type: "separator" },
+    {
+      type: "action",
+      label: "Move to folder…",
+      onClick: () => useFolderPickerStore.getState().open(imageIds, folderIds),
+    },
+    ...moveToParentItems(imageIds, folderIds),
+  );
+  if (imageIds.length > 0) {
+    items.push({
+      type: "action",
+      label: "Export to folder…",
+      onClick: () =>
+        void exportWallpapersFromRenderer(useImagesStore.getState().getSelectedImages()),
+    });
+  }
+  items.push(
+    { type: "separator" },
+    { type: "action", label: "Unselect all", shortcut: "Esc", onClick: clearGallerySelection },
+    {
+      type: "action",
+      label: `Delete ${total} ${hasFolders ? "item" : "image"}${total === 1 ? "" : "s"}`,
+      shortcut: "Del",
+      danger: true,
+      onClick: () => void deleteItems(imageIds, folderIds),
+    },
+  );
   return items;
 }
 
 export function buildImageMenuItems(
   image: rendererImage,
   monitors: Monitor[],
-  selectedCount: number,
-  onRename?: () => void,
+  onSet: () => void,
+  onRename: () => void,
 ): MenuItem[] {
+  const { imageIds, folderIds } = getSelection();
+  if (imageIds.includes(image.id) && imageIds.length + folderIds.length > 1) {
+    return selectionItems();
+  }
+
   const mediaType = (image.media_type || "image").toLowerCase();
-  const allowExtend = mediaType === "image" || mediaType === "gif";
-  const items: MenuItem[] = [
+  const isInPlaylist = usePlaylistStore.getState().playlistImagesSet.has(image.id);
+
+  const more: MenuItem[] = [
+    {
+      type: "action",
+      label: "Copy image path",
+      onClick: () => void navigator.clipboard.writeText(toFilesystemPath(image.path)),
+    },
+    {
+      type: "action",
+      label: "Open in file manager",
+      onClick: () => void window.API_RENDERER.revealInFileManager(image.path),
+    },
+    {
+      type: "action",
+      label: "Export to folder…",
+      onClick: () => void exportWallpapersFromRenderer([image]),
+    },
+    ...moveToParentItems([image.id], []),
+  ];
+  if (image.colors?.length) {
+    more.unshift({
+      type: "action",
+      label: "Show similar palette",
+      onClick: () => {
+        const images = useImagesStore.getState();
+        images.setFilters({ ...images.filters, paletteSimilarToId: image.id });
+        useImagesStore.getState().fetchPage(1);
+      },
+    });
+  }
+
+  return [
+    { type: "action", label: "Set as wallpaper", shortcut: "Enter", onClick: onSet },
     {
       type: "submenu",
-      label: `Set "${image.name}"`,
+      label: "Set on",
       children: buildWallpaperSubmenu(
         monitors,
         (monitor, mode) => {
           void daemonClient.setWallpaper(image.id, monitor, mode).catch(notifyWallpaperApplyFailed);
         },
         undefined,
-        { allowExtend },
+        { allowExtend: mediaType === "image" || mediaType === "gif" },
       ),
     },
+    isInPlaylist
+      ? {
+          type: "action",
+          label: "Remove from playlist",
+          onClick: () => usePlaylistStore.getState().removeImagesFromPlaylist(new Set([image.id])),
+        }
+      : {
+          type: "action",
+          label: "Add to playlist",
+          onClick: () => usePlaylistStore.getState().addImagesToPlaylist([image.id]),
+        },
+    { type: "separator" },
     {
       type: "action",
       label: "Edit details",
-      onClick: () => {
-        useImageDetailStore.getState().open(image as unknown as Image);
-      },
+      onClick: () => useImageDetailStore.getState().open(image as unknown as Image),
     },
-    ...(onRename && selectedCount <= 1
-      ? [{ type: "action" as const, label: "Rename", onClick: onRename }]
-      : []),
-    ...(image.colors?.length
-      ? [
-          {
-            type: "action" as const,
-            label: "Show similar palette",
-            onClick: () => {
-              const f = useImagesStore.getState().filters;
-              useImagesStore.getState().setFilters({
-                ...f,
-                paletteSimilarToId: image.id,
-              });
-              useImagesStore.getState().fetchPage(1);
-            },
-          },
-        ]
-      : []),
-    {
-      type: "action",
-      label: "Copy image path",
-      onClick: () => {
-        void navigator.clipboard.writeText(toFilesystemPath(image.path));
-      },
-    },
-    {
-      type: "action",
-      label: "Open in file manager",
-      onClick: () => {
-        void window.API_RENDERER.revealInFileManager(image.path);
-      },
-    },
-    {
-      type: "action",
-      label: "Export to folder…",
-      onClick: () => {
-        void exportWallpapersFromRenderer([image]);
-      },
-    },
-    {
-      type: "action",
-      label: "Add to playlist",
-      onClick: () => {
-        usePlaylistStore.getState().addImagesToPlaylist([image.id]);
-      },
-    },
+    { type: "action", label: "Rename", shortcut: "F2", onClick: onRename },
     {
       type: "action",
       label: "Move to folder…",
-      onClick: () => {
-        useFolderPickerStore.getState().open([image.id]);
-      },
+      onClick: () => useFolderPickerStore.getState().open([image.id]),
     },
-    ...(useFoldersStore.getState().currentFolderId !== null
-      ? [
-          {
-            type: "action" as const,
-            label: "Move to parent folder",
-            onClick: async () => {
-              const parentId = getParentFolderId();
-              if (parentId === undefined) return;
-              await useFoldersStore.getState().moveImagesToFolder([image.id], parentId);
-              useImagesStore.getState().reQueryImages();
-            },
-          },
-        ]
-      : []),
+    { type: "submenu", label: "More", children: more },
     { type: "separator" },
     {
       type: "action",
-      label: `Delete "${image.name}"`,
+      label: "Delete",
+      shortcut: "Del",
       danger: true,
-      onClick: async () => {
-        const confirmed = await confirmDialog({
-          title: "Delete image",
-          message: `Are you sure you want to delete "${image.name}"? This cannot be undone.`,
-          confirmLabel: "Delete",
-          danger: true,
-        });
-        if (confirmed) {
-          void daemonClient.deleteImages([image.id]);
-        }
-      },
+      onClick: () => void deleteItems([image.id], []),
     },
-    { type: "separator" },
-    ...globalItems(selectedCount, 2),
   ];
-
-  return items;
 }
 
 export function buildPlaylistCardMenuItems(
   playlistImage: PlaylistImage,
-  imageName: string,
   imageId: number,
   monitors: Monitor[],
 ): MenuItem[] {
   const items: MenuItem[] = [
     {
       type: "submenu",
-      label: `Set "${imageName}"`,
+      label: "Set on",
       children: buildWallpaperSubmenu(monitors, (monitor, mode) => {
         void daemonClient.setWallpaper(imageId, monitor, mode).catch(notifyWallpaperApplyFailed);
       }),
@@ -403,37 +336,17 @@ export function buildPlaylistCardMenuItems(
   return items;
 }
 
-export function buildGalleryMenuItems(selectedCount: number): MenuItem[] {
-  const items: MenuItem[] = [
-    {
-      type: "action",
-      label: "Import images",
-      onClick: () => {
-        void openImagesStore.getState().openImages({ action: "file" });
-      },
-    },
-    {
-      type: "action",
-      label: "Import folder",
-      onClick: () => {
-        void openImagesStore.getState().openImages({ action: "folder" });
-      },
-    },
-    {
-      type: "action",
-      label: "Import videos",
-      onClick: () => {
-        void openImagesStore.getState().openImages({ action: "video" });
-      },
-    },
-    {
-      type: "action",
-      label: "Import web wallpaper",
-      onClick: () => {
-        void openImagesStore.getState().openImages({ action: "web" });
-      },
-    },
-    { type: "separator" },
+export function buildGalleryMenuItems(): MenuItem[] {
+  const { imageIds, folderIds } = getSelection();
+  if (imageIds.length + folderIds.length > 0) return selectionItems();
+
+  const importItem = (label: string, action: "file" | "folder" | "video" | "web"): MenuItem => ({
+    type: "action",
+    label,
+    onClick: () => void openImagesStore.getState().openImages({ action }),
+  });
+
+  return [
     {
       type: "action",
       label: "New folder",
@@ -451,30 +364,65 @@ export function buildGalleryMenuItems(selectedCount: number): MenuItem[] {
         }
       },
     },
+    {
+      type: "submenu",
+      label: "Import",
+      children: [
+        importItem("Images", "file"),
+        importItem("Folder", "folder"),
+        importItem("Videos", "video"),
+        importItem("Web wallpaper", "web"),
+      ],
+    },
     { type: "separator" },
-    ...globalItems(selectedCount),
+    {
+      type: "action",
+      label: "Select page",
+      shortcut: "Ctrl+A",
+      onClick: () => useImagesStore.getState().selectAllImagesInCurrentPage(),
+    },
+    {
+      type: "action",
+      label: "Select all pages",
+      onClick: () => useImagesStore.getState().selectAllImagesInGallery(),
+    },
+    { type: "separator" },
+    {
+      type: "submenu",
+      label: "Images per page",
+      children: [10, 20, 30, 50, 75, 100, 150, 200].map((count) => ({
+        type: "action" as const,
+        label: String(count),
+        onClick: () => {
+          void daemonClient.updateConfigSection("app", { images_per_page: count }).then(() => {
+            useImagesStore.setState({ perPage: count });
+            useImagesStore.getState().fetchPage(1);
+          });
+        },
+      })),
+    },
   ];
-
-  return items;
 }
 
 export function buildFolderMenuItems(folder: Folder, onRename: () => void): MenuItem[] {
   const { imageIds, folderIds } = getSelection();
   if (folderIds.includes(folder.id) && imageIds.length + folderIds.length > 1) {
-    return selectionItems(imageIds.length);
+    return selectionItems();
   }
 
   const items: MenuItem[] = [
     {
       type: "action",
-      label: "Open folder",
+      label: "Open",
+      shortcut: "Enter",
       onClick: () => {
         openFolder(folder.id);
       },
     },
     {
       type: "action",
-      label: "Rename folder",
+      label: "Rename",
+      shortcut: "F2",
       onClick: onRename,
     },
     {
@@ -485,7 +433,7 @@ export function buildFolderMenuItems(folder: Folder, onRename: () => void): Menu
     { type: "separator" },
     {
       type: "action",
-      label: "Add folder images to playlist",
+      label: "Add to playlist",
       onClick: async () => {
         const ids = await getAllImageIdsInFolder(folder.id);
         if (ids.length > 0) usePlaylistStore.getState().addImagesToPlaylist(ids);
@@ -493,7 +441,7 @@ export function buildFolderMenuItems(folder: Folder, onRename: () => void): Menu
     },
     {
       type: "action",
-      label: "Remove folder images from playlist",
+      label: "Remove from playlist",
       onClick: async () => {
         const ids = await getAllImageIdsInFolder(folder.id);
         if (ids.length > 0) usePlaylistStore.getState().removeImagesFromPlaylist(new Set(ids));
@@ -502,7 +450,7 @@ export function buildFolderMenuItems(folder: Folder, onRename: () => void): Menu
     { type: "separator" },
     {
       type: "action",
-      label: "Delete folder (keep contents)",
+      label: "Delete, keep contents",
       danger: true,
       onClick: async () => {
         const confirmed = await confirmDialog({
@@ -521,7 +469,8 @@ export function buildFolderMenuItems(folder: Folder, onRename: () => void): Menu
     },
     {
       type: "action",
-      label: "Delete folder and contents",
+      label: "Delete with contents",
+      shortcut: "Del",
       danger: true,
       onClick: async () => {
         const confirmed = await confirmDialog({

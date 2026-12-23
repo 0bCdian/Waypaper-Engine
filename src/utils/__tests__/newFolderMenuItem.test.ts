@@ -5,9 +5,7 @@ import { useImagesStore } from "../../stores/images";
 import { useToastStore } from "../../stores/toastStore";
 
 const clickNewFolder = async () => {
-  const item = buildGalleryMenuItems(0).find(
-    (i) => i.type === "action" && i.label === "New folder",
-  );
+  const item = buildGalleryMenuItems().find((i) => i.type === "action" && i.label === "New folder");
   if (item?.type === "action") await item.onClick();
 };
 

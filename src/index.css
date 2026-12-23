@@ -234,6 +234,13 @@ h4 {
   text-overflow: ellipsis;
 }
 
+.context-menu-shortcut {
+  margin-left: 1.5rem;
+  font-size: 0.75rem;
+  color: var(--wp-text-faint);
+  flex-shrink: 0;
+}
+
 .context-menu-chevron {
   margin-left: auto;
   opacity: 0.5;

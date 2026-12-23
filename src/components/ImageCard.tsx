@@ -170,8 +170,7 @@ function ImageCard({ Image }: ImageCardProps) {
   const handleRightClick = (e: React.MouseEvent) => {
     if (!isSelected) selectOnlyImage(Image.id);
     const { monitorsList } = useMonitorStore.getState();
-    const { selectedImages } = useImagesStore.getState();
-    openContextMenu(e, buildImageMenuItems(Image, monitorsList, selectedImages.size, startRename));
+    openContextMenu(e, buildImageMenuItems(Image, monitorsList, handleDoubleClick, startRename));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

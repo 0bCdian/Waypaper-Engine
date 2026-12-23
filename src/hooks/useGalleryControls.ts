@@ -6,6 +6,7 @@ import { useGalleryZoomStore } from "../stores/galleryZoomStore";
 import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useImagesStore } from "../stores/images";
 import { columnsAfterZoom, nextCardIndex } from "../utils/galleryGrid";
+import { deleteSelection } from "../utils/contextMenuItems";
 import { clearGallerySelection } from "../utils/folderNavigation";
 import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 
@@ -111,6 +112,8 @@ export function useGalleryControls(gridRef: RefObject<HTMLElement | null>) {
           document.activeElement?.closest(CARD_SELECTOR) ?? firstVisibleCard(grid) ?? null;
         if (e.key === "0") zoomTo(grid, 1, anchor);
         else stepZoom(grid, e.key === "-" ? -1 : 1, anchor);
+      } else if (e.key === "Delete" && !isTyping(e.target)) {
+        void deleteSelection();
       } else if (e.key.startsWith("Arrow") && !isTyping(e.target)) {
         e.preventDefault();
         moveToCard(grid, e);

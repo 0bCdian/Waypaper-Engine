@@ -44,11 +44,11 @@ describe("FolderCard", () => {
 
   it("offers actions for the whole selection on right-click", () => {
     fireEvent.contextMenu(screen.getByText("Alpha"));
-    expect(menuLabels()).toContain("Rename folder");
+    expect(menuLabels()).toContain("Rename");
 
     useFoldersStore.setState({ selectedFolderIds: new Set([1, 2]) });
     fireEvent.contextMenu(screen.getByText("Alpha"));
-    expect(menuLabels()).toContain("Delete 2 selected items");
-    expect(menuLabels()).not.toContain("Rename folder");
+    expect(menuLabels()).toContain("Delete 2 items");
+    expect(menuLabels()).not.toContain("Rename");
   });
 });

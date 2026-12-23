@@ -86,8 +86,7 @@ function PaginatedGallery({ onMarqueePointerDown, gridRef, marqueeRef }: Paginat
   const openContextMenu = useContextMenuStore((s) => s.open);
 
   const handleContextMenu = (e: React.MouseEvent) => {
-    const items = buildGalleryMenuItems(useImagesStore.getState().selectedImages.size);
-    openContextMenu(e, items);
+    openContextMenu(e, buildGalleryMenuItems());
   };
 
   const hasActiveFilters = galleryHasActiveFilters(filters);
