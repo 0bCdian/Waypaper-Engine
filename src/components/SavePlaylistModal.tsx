@@ -192,7 +192,6 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
       ref={modalRef}
       stripedHeader={{
         title: "Save Playlist",
-        subtitle: "Write the playlist to disk and optionally start playback on selected displays.",
         bleedInsetDefault: false,
       }}
       className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"

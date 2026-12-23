@@ -140,7 +140,6 @@ function Monitors() {
       draggable={false}
       stripedHeader={{
         title: "Choose Display",
-        subtitle: "Pick which outputs get wallpapers and whether they mirror or stretch together.",
         bleedInsetDefault: false,
       }}
       className="modal-box flex min-w-max flex-col max-h-[92vh] overflow-hidden p-0"
@@ -163,10 +162,6 @@ function Monitors() {
               Clone single wallpaper
             </option>
           </select>
-          <p className="mt-2 text-xs text-base-content/70">
-            Extend spans static images only; video, GIF, and web wallpapers use the same image on
-            each monitor (clone).
-          </p>
         </fieldset>
 
         <div style={styles} data-testid="monitor-layout" className="relative m-auto">

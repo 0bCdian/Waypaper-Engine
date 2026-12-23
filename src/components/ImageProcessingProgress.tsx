@@ -30,7 +30,7 @@ function BatchCard({ batchId, batch }: { batchId: string; batch: BatchProgress }
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium text-base-content">Processing Images</span>
         <div className="flex items-center gap-2">
-          <span className="text-sm text-base-content/70">
+          <span className="text-sm text-muted">
             {processedImages}/{totalImages}
           </span>
           <button
@@ -63,10 +63,10 @@ function BatchCard({ batchId, batch }: { batchId: string; batch: BatchProgress }
       </div>
 
       {currentImage && (
-        <div className="text-xs text-base-content/60 truncate">Processing: {currentImage}</div>
+        <div className="text-xs text-muted truncate">Processing: {currentImage}</div>
       )}
 
-      <div className="text-xs text-base-content/50 mt-1">{elapsedSeconds}s elapsed</div>
+      <div className="text-xs text-faint mt-1">{elapsedSeconds}s elapsed</div>
     </div>
   );
 }

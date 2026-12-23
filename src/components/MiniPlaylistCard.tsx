@@ -145,7 +145,8 @@ function MiniPlaylistCard({
   const cardClass = cn(
     "mx-1 mb-2 shrink-0 relative group neo-mini-card rounded-[var(--wp-radius-md)] shadow-xl transition-shadow duration-300 ease-out motion-reduce:transition-none",
     stripWidths,
-    isCurrentTrack && "neo-mini-card--current z-[2] shadow-[0_14px_28px_-6px_rgba(0,0,0,0.28)]",
+    isCurrentTrack &&
+      "neo-mini-card--current z-[2] outline-2 -outline-offset-2 outline-primary shadow-[0_14px_28px_-6px_rgba(0,0,0,0.28)]",
   );
 
   const imgClass = cn(
@@ -210,7 +211,6 @@ function MiniPlaylistCard({
             aria-current={isCurrentTrack ? "true" : undefined}
             data-active-playlist-item={isCurrentTrack ? "true" : undefined}
             data-playlist-image-id={playlistImage.image_id}
-            tabIndex={isCurrentTrack ? -1 : undefined}
             title={isCurrentTrack ? "Current wallpaper" : undefined}
           >
             {removeButton}
@@ -225,7 +225,7 @@ function MiniPlaylistCard({
                 />
               ) : (
                 <div
-                  className={`${imgClass} bg-base-300 flex items-center justify-center text-[10px] font-semibold uppercase text-base-content/50`}
+                  className={`${imgClass} bg-base-300 flex items-center justify-center text-[10px] font-semibold uppercase text-faint`}
                   aria-hidden
                 >
                   {imageInfo?.media_type === "web"

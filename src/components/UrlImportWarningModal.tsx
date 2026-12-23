@@ -47,7 +47,7 @@ export const UrlImportWarningModal: React.FC<UrlImportWarningModalProps> = ({
         </svg>
         Import from the internet
       </h3>
-      <p className="py-4 text-sm text-base-content/80">
+      <p className="py-4 text-sm text-muted">
         You are about to download and import{" "}
         <strong>
           {urls.length} image{urls.length > 1 ? "s" : ""}

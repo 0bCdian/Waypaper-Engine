@@ -100,7 +100,7 @@ function TrackProgress({
     <div className={cn("flex items-center", compact ? "gap-1.5" : "gap-2")}>
       <span
         className={cn(
-          "shrink-0 text-right tabular-nums text-base-content/60",
+          "shrink-0 text-right tabular-nums text-muted",
           compact ? "w-8 text-[0.6rem]" : "w-9 text-[0.65rem]",
         )}
       >
@@ -127,7 +127,7 @@ function TrackProgress({
       </div>
       <span
         className={cn(
-          "shrink-0 tabular-nums text-base-content/60",
+          "shrink-0 tabular-nums text-muted",
           compact ? "w-8 text-[0.6rem]" : "w-9 text-[0.65rem]",
         )}
       >
@@ -187,7 +187,7 @@ function PlaylistController() {
   const monitors = activePlaylist.monitors.join(", ");
 
   const shellClass = cn(
-    "neo-now-playing flex w-full min-w-0 items-center rounded-xl border border-base-content/10 bg-gradient-to-r from-base-200/80 to-base-100/80 shadow-sm backdrop-blur-[2px]",
+    "neo-now-playing relative isolate flex w-full min-w-0 items-center overflow-hidden rounded-[var(--wp-radius-lg)] border border-base-content/10 bg-stage",
     viewportCompact ? "gap-2 px-2 py-2 lg:gap-3" : "gap-3 px-3 py-2.5 lg:gap-4",
   );
 
@@ -210,6 +210,14 @@ function PlaylistController() {
 
   return (
     <div className={shellClass} role="region" aria-label="Active playlist controls">
+      {currentImage && (
+        <img
+          src={getThumbnailSrc(currentImage)}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 object-cover opacity-25 blur-2xl saturate-150"
+        />
+      )}
       {/* LEFT: artwork */}
       {currentImage && (
         <div className={cn("neo-now-playing-art relative shrink-0")}>
@@ -241,12 +249,12 @@ function PlaylistController() {
           <span className={titleClass} title={activePlaylist.playlist_name}>
             {activePlaylist.playlist_name}
           </span>
-          <span className="shrink-0 text-[0.65rem] font-semibold uppercase tracking-widest text-base-content/50">
+          <span className="shrink-0 text-[0.65rem] font-semibold uppercase tracking-widest text-faint">
             {activePlaylist.paused ? "paused" : "now playing"}
           </span>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 text-xs text-base-content/60">
+        <div className="flex min-w-0 items-center gap-2 text-xs text-muted">
           <span className="truncate" title={currentImage?.name ?? "Unknown"}>
             {currentImage?.name ?? "Unknown"}
           </span>
@@ -257,7 +265,7 @@ function PlaylistController() {
           {monitors && (
             <>
               <span className="shrink-0 opacity-50">·</span>
-              <span className="neo-monitor-chip shrink-0 truncate rounded-sm px-1.5 py-px text-[0.65rem] font-semibold uppercase tracking-wide bg-base-content/10 text-base-content/70">
+              <span className="neo-monitor-chip shrink-0 truncate rounded-sm px-1.5 py-px text-[0.65rem] font-semibold uppercase tracking-wide bg-base-content/10 text-muted">
                 {monitors}
               </span>
             </>

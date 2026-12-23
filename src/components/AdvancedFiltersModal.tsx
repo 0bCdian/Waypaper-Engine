@@ -96,10 +96,6 @@ const AdvancedFiltersModal = () => {
           )}
         </form.Field>
 
-        <p className="label mt-2 text-xs text-base-content/60 italic xl:text-sm">
-          A value of zero means all resolutions
-        </p>
-
         <div className="mt-1 grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="width" className="label text-sm font-medium xl:text-base">
@@ -112,7 +108,8 @@ const AdvancedFiltersModal = () => {
                   min={0}
                   step={1}
                   id="width"
-                  value={field.state.value}
+                  value={Number(field.state.value) === 0 ? "" : field.state.value}
+                  placeholder="Any"
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   className="input input-bordered w-full xl:input-lg"
@@ -131,7 +128,8 @@ const AdvancedFiltersModal = () => {
                   id="height"
                   step={1}
                   min={0}
-                  value={field.state.value}
+                  value={Number(field.state.value) === 0 ? "" : field.state.value}
+                  placeholder="Any"
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   className="input input-bordered w-full xl:input-lg"
@@ -141,15 +139,6 @@ const AdvancedFiltersModal = () => {
           </div>
         </div>
       </fieldset>
-
-      <p className="text-sm text-base-content/70">
-        Use the gallery token bar for tags, media type, file extension, exact color, near color
-        (CIE76), and text search (<code className="text-xs">tag:</code>,{" "}
-        <code className="text-xs">type:</code>, <code className="text-xs">ext:</code>,{" "}
-        <code className="text-xs">color:</code>, <code className="text-xs">near:</code>,{" "}
-        <code className="text-xs">q:</code>
-        ). Open the <strong>?</strong> button next to the bar for a full cheatsheet.
-      </p>
 
       <button type="submit" className="btn btn-primary btn-block mt-2 xl:btn-lg">
         Save Filters
@@ -163,8 +152,6 @@ const AdvancedFiltersModal = () => {
       ref={containerRef}
       stripedHeader={{
         title: "Advanced Filters",
-        subtitle:
-          "Constrain resolutions here; combine with tokens in the gallery bar for tags, extensions, colours, and text search.",
         bleedInsetDefault: false,
       }}
       className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"

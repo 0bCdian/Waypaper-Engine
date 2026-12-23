@@ -63,7 +63,7 @@ const GalleryFilterCheatsheetModal = () => {
         ),
         bleedInsetDefault: false,
         titleDefaultExtra: "tracking-tighter md:text-4xl",
-        subtitleDefaultExtra: "max-w-2xl leading-relaxed text-base-content/80",
+        subtitleDefaultExtra: "max-w-2xl leading-relaxed text-muted",
       }}
       className="modal-box flex max-h-[85vh] max-w-4xl flex-col overflow-hidden p-0"
     >
@@ -72,7 +72,7 @@ const GalleryFilterCheatsheetModal = () => {
           <h3 className="font-[family-name:var(--font-display)] text-lg font-semibold uppercase tracking-tight text-base-content">
             Token reference
           </h3>
-          <p className="text-base leading-relaxed text-base-content/90">
+          <p className="text-base leading-relaxed text-muted">
             Type a prefix and value, then press Enter or pick a suggestion where available. Plain
             text without a prefix is treated like <code className="font-mono text-sm">q:</code>{" "}
             after splitting.
@@ -91,8 +91,8 @@ const GalleryFilterCheatsheetModal = () => {
                   {card.title}
                 </span>
               </div>
-              <p className="text-sm leading-snug text-base-content/80">{card.description}</p>
-              <div className="font-mono text-xs italic rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200 p-2 text-base-content/90">
+              <p className="text-sm leading-snug text-muted">{card.description}</p>
+              <div className="font-mono text-xs italic rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200 p-2 text-muted">
                 {card.example}
               </div>
             </article>
@@ -122,7 +122,7 @@ const GalleryFilterCheatsheetModal = () => {
         <aside className="flex flex-col items-start gap-3 border-t-[length:var(--wp-border-w)] border-[var(--wp-border-color)] pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <InfoIcon />
-            <p className="font-mono self-center text-[10px] uppercase leading-tight tracking-widest text-base-content/80">
+            <p className="font-mono self-center text-[10px] uppercase leading-tight tracking-widest text-muted">
               Dominant colors per image come from k-means in CIELAB at import time, stored as hex
               swatches.
             </p>

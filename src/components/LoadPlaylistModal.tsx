@@ -117,8 +117,6 @@ const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged, currentPlaylistNa
       ref={modalRef}
       stripedHeader={{
         title: "Load Playlist",
-        subtitle:
-          "Pick a saved playlist from the library. It will replace the current strip and start on your selected display(s).",
         bleedInsetDefault: false,
       }}
       className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"

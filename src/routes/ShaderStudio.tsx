@@ -459,28 +459,13 @@ export default function ShaderStudio() {
               />
             </svg>
             <span className="text-2xl font-bold text-secondary">Drop Shadertoy .json</span>
-            <span className="text-sm text-base-content/60">Single-pass or multipass export</span>
+            <span className="text-sm text-muted">Single-pass or multipass export</span>
           </div>
         </div>
       )}
       <header className="shrink-0 space-y-1">
         <h1 className="text-xl font-semibold text-base-content sm:text-2xl">Shader Studio</h1>
-        <p className="line-clamp-2 text-xs text-base-content/60 sm:line-clamp-none sm:text-sm">
-          Shadertoy-style <code className="text-xs">mainImage</code> fragment shaders. Run compiles
-          the preview; save writes a web wallpaper package and imports it into the gallery, or
-          export copies the package to a folder you choose. Multipass shaders need a full Shadertoy
-          JSON export (official Export or a compatible browser extension), not the Image tab alone.
-        </p>
       </header>
-
-      <div className="alert alert-info shrink-0 py-1.5 text-xs sm:text-sm">
-        <span>
-          <Kbd size="sm">Ctrl</Kbd>+<Kbd size="sm">Enter</Kbd> compiles. Mouse over the preview
-          drives <code className="text-xs">iMouse</code>. <code className="text-xs">fragCoord</code>{" "}
-          matches Shadertoy (top-left origin). Import JSON for Common + Buffer + Image pipelines
-          (WebGL2), or drop a <code className="text-xs">.json</code> export onto this page.
-        </span>
-      </div>
 
       <input
         ref={fileInputRef}
@@ -501,7 +486,7 @@ export default function ShaderStudio() {
         />
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary btn-sm" onClick={() => runCompile()}>
-            Run
+            Run <Kbd size="sm">Ctrl ↵</Kbd>
           </button>
           <button
             type="button"
@@ -544,15 +529,15 @@ export default function ShaderStudio() {
       </div>
 
       {passList.length > 0 ? (
-        <div className="shrink-0 rounded border border-base-300 bg-base-200 px-2 py-1 text-[11px] text-base-content/80 sm:text-xs">
-          <span className="font-semibold text-base-content/60">Passes: </span>
+        <div className="shrink-0 rounded border border-base-300 bg-base-200 px-2 py-1 text-[11px] text-muted sm:text-xs">
+          <span className="font-semibold text-muted">Passes: </span>
           {passList.join(" → ")}
         </div>
       ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:flex-row lg:gap-3">
         <section className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-hidden rounded-lg border border-base-300 bg-base-200 lg:max-w-[55%]">
-          <div className="shrink-0 border-b border-base-300 px-2 py-1 text-[10px] uppercase tracking-wide text-base-content/50">
+          <div className="shrink-0 border-b border-base-300 px-2 py-1 text-[10px] uppercase tracking-wide text-faint">
             {importMode === "multipass" ? "import (read-only)" : "fragment.glsl"}
           </div>
           <textarea
@@ -572,7 +557,7 @@ export default function ShaderStudio() {
           </pre>
         </section>
         <section className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-hidden rounded-lg border border-base-300 bg-neutral-950">
-          <div className="shrink-0 border-b border-base-300 bg-base-200 px-2 py-1 text-[10px] uppercase tracking-wide text-base-content/50">
+          <div className="shrink-0 border-b border-base-300 bg-base-200 px-2 py-1 text-[10px] uppercase tracking-wide text-faint">
             Preview
           </div>
           <div className="relative min-h-0 flex-1">

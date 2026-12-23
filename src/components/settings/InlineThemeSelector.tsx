@@ -122,7 +122,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
         >
           <span className="sr-only">Filter themes</span>
           <svg
-            className="size-4 shrink-0 text-base-content/45"
+            className="size-4 shrink-0 text-faint"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -140,7 +140,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="grow font-[family-name:var(--font-body)] placeholder:text-base-content/35"
+            className="grow font-[family-name:var(--font-body)] placeholder:text-faint"
           />
         </label>
 
@@ -167,7 +167,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
                     "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-[10px] font-semibold uppercase tracking-wide sm:btn-sm sm:min-h-9 sm:px-3 sm:text-[11px]",
                     active
                       ? "bg-base-100 text-base-content shadow-sm"
-                      : "text-base-content/55 hover:bg-base-300/70 hover:text-base-content",
+                      : "text-faint hover:bg-base-300/70 hover:text-base-content",
                   )}
                   onClick={() => setTone(opt.id)}
                 >
@@ -180,7 +180,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/40 px-3 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
           Active
         </span>
         <span className="badge badge-primary badge-sm rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] capitalize font-[family-name:var(--font-display)] font-semibold">
@@ -196,9 +196,6 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
           <p className="font-[family-name:var(--font-display)] text-sm font-semibold text-base-content">
             No themes match
           </p>
-          <p className="mx-auto mt-2 max-w-sm text-xs text-base-content/65">
-            Clear the search or set brightness to &ldquo;All&rdquo;.
-          </p>
         </div>
       ) : (
         <>
@@ -210,7 +207,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
           >
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
                   {group.label}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -226,12 +223,6 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
               </div>
             ))}
           </div>
-          <p className="border-t border-base-content/10 pt-2 text-[10px] leading-snug text-base-content/45">
-            <span className="tabular-nums">
-              {groups.reduce((n, group) => n + group.themes.length, 0)}
-            </span>{" "}
-            themes shown
-          </p>
         </>
       )}
     </div>

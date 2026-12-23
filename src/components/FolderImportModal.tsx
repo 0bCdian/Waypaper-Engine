@@ -42,7 +42,7 @@ function FolderImportModal() {
       {pending && (
         <>
           <h3 className="text-lg font-semibold">Import Folder</h3>
-          <p className="py-2 text-base-content/70">
+          <p className="py-2 text-muted">
             Found <span className="font-semibold text-base-content">{pending.files.length}</span>{" "}
             image
             {pending.files.length === 1 ? "" : "s"} and{" "}
@@ -71,7 +71,7 @@ function FolderImportModal() {
               />
               <div>
                 <p className="font-medium">Create as folder</p>
-                <p className="text-sm text-base-content/60">
+                <p className="text-sm text-muted">
                   Creates a "{pending.folderName}" folder in the gallery and imports images into it
                 </p>
               </div>
@@ -96,7 +96,7 @@ function FolderImportModal() {
               />
               <div>
                 <p className="font-medium">Import individually</p>
-                <p className="text-sm text-base-content/60">
+                <p className="text-sm text-muted">
                   Imports all images to the current gallery level without creating a folder
                 </p>
               </div>

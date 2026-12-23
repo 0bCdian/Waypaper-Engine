@@ -2,7 +2,6 @@ import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
 import { useMonitorStore } from "../stores/monitors";
 import { useActivePlaylistStore } from "../stores/activePlaylistStore";
-import { useShallow } from "zustand/react/shallow";
 import type { rendererPlaylist } from "../types/rendererTypes";
 import { useEffect } from "react";
 import type { ActivePlaylistInstance } from "../../electron/daemon-go-types";
@@ -22,12 +21,9 @@ export function monitorSetsMatch(selected: string[], playlistMonitors: string[])
  * events published during the gap were dropped and never reached those listeners.
  */
 export async function refreshActivePlaylist(): Promise<void> {
-  const { selectedMonitors } = useMonitorStore.getState().monitorSelection;
-  if (selectedMonitors.length === 0) {
-    usePlaylistStore.getState().clearPlaylist();
-    useActivePlaylistStore.getState().clear();
-    return;
-  }
+  const selection = useMonitorStore.getState().monitorSelection;
+  const { selectedMonitors } = selection;
+  const isStale = () => useMonitorStore.getState().monitorSelection !== selection;
 
   let activePlaylists: ActivePlaylistInstance[] | undefined;
   try {
@@ -35,6 +31,7 @@ export async function refreshActivePlaylist(): Promise<void> {
   } catch {
     return;
   }
+  if (isStale()) return;
 
   if (!activePlaylists || activePlaylists.length === 0) {
     usePlaylistStore.getState().clearPlaylist();
@@ -42,7 +39,10 @@ export async function refreshActivePlaylist(): Promise<void> {
     return;
   }
 
-  const match = activePlaylists.find((ap) => monitorSetsMatch(selectedMonitors, ap.monitors));
+  const match =
+    selectedMonitors.length === 0
+      ? activePlaylists[0]
+      : activePlaylists.find((ap) => monitorSetsMatch(selectedMonitors, ap.monitors));
 
   if (!match) {
     usePlaylistStore.getState().clearPlaylist();
@@ -56,6 +56,7 @@ export async function refreshActivePlaylist(): Promise<void> {
 
   try {
     const fullPlaylist = await daemonClient.getPlaylist(match.playlist_id);
+    if (isStale()) return;
     if (!fullPlaylist || !fullPlaylist.images || fullPlaylist.images.length < 1) {
       return;
     }
@@ -77,80 +78,11 @@ export async function refreshActivePlaylist(): Promise<void> {
 }
 
 export function useSetLastActivePlaylist() {
-  const { setPlaylist, clearPlaylist } = usePlaylistStore(
-    useShallow((s) => ({
-      setPlaylist: s.setPlaylist,
-      clearPlaylist: s.clearPlaylist,
-    })),
-  );
   const monitorSelection = useMonitorStore((s) => s.monitorSelection);
-  const setActivePlaylist = useActivePlaylistStore((s) => s.setActivePlaylist);
-  const clearActivePlaylist = useActivePlaylistStore((s) => s.clear);
 
   useEffect(() => {
-    if (monitorSelection.selectedMonitors.length === 0) {
-      clearPlaylist();
-      clearActivePlaylist();
-      return;
-    }
-
-    let cancelled = false;
-
-    void daemonClient
-      .getActivePlaylists()
-      .then(async (activePlaylists: ActivePlaylistInstance[]) => {
-        if (cancelled) return;
-
-        if (!activePlaylists || activePlaylists.length === 0) {
-          clearPlaylist();
-          clearActivePlaylist();
-          return;
-        }
-
-        const match = activePlaylists.find((ap) =>
-          monitorSetsMatch(monitorSelection.selectedMonitors, ap.monitors),
-        );
-
-        if (!match) {
-          clearPlaylist();
-          clearActivePlaylist();
-          return;
-        }
-
-        setActivePlaylist(match);
-
-        if (useActivePlaylistStore.getState().lastSyncedPlaylistId === match.playlist_id) {
-          return;
-        }
-
-        if (cancelled) return;
-        const fullPlaylist = await daemonClient.getPlaylist(match.playlist_id);
-        if (cancelled) return;
-
-        if (!fullPlaylist || !fullPlaylist.images || fullPlaylist.images.length < 1) {
-          return;
-        }
-
-        useActivePlaylistStore.getState().setLastSyncedPlaylistId(match.playlist_id);
-        const currentPlaylist: rendererPlaylist = {
-          id: fullPlaylist.id,
-          name: fullPlaylist.name,
-          configuration: fullPlaylist.configuration,
-          images: fullPlaylist.images,
-        };
-        setPlaylist(currentPlaylist);
-        await useImagesStore
-          .getState()
-          .fetchMissingImages(fullPlaylist.images.map((img) => img.image_id));
-      })
-      .catch(() => {
-        // Network error — leave both stores untouched
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [monitorSelection, setPlaylist, clearPlaylist, setActivePlaylist, clearActivePlaylist]);
+    void refreshActivePlaylist();
+  }, [monitorSelection]);
 
   useEffect(() => {
     const disposers = [

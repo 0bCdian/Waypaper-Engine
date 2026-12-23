@@ -100,6 +100,23 @@ function PlaylistAppendTailDropZone({ insertIndex }: { insertIndex: number }) {
   );
 }
 
+function ButtonIcon({ path }: { path: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
+      aria-hidden
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
 function PlaylistTrack() {
   const {
     playlist,
@@ -209,7 +226,6 @@ function PlaylistTrack() {
         block: "nearest",
         behavior: "smooth",
       });
-      activeEl.focus({ preventScroll: true });
     });
     return () => {
       if (scrollRafRef.current != null) {
@@ -352,9 +368,8 @@ function PlaylistTrack() {
   );
   const showDropIndicator = isDropTarget && showGalleryPlaylistDropChrome;
 
-  const btnClass = viewportCompact
-    ? "btn btn-xs btn-primary rounded-[var(--wp-radius-md)] uppercase"
-    : "btn btn-sm btn-primary rounded-[var(--wp-radius-md)] uppercase";
+  const btnBase = cn("btn rounded-[var(--wp-radius-md)]", viewportCompact ? "btn-xs" : "btn-sm");
+  const btnClass = cn(btnBase, "btn-control");
   /* Horizontal scroll lives on a block wrapper — do NOT use flex + items-end on that same node:
    * when a horizontal scrollbar appears it shrinks the scrollport height and flex-end shifts every
    * card upward (vertical jump). Inner row handles alignment; outer only scrolls on X.
@@ -369,15 +384,7 @@ function PlaylistTrack() {
         )
       : "";
 
-  const editCardClass = cn(
-    "flex flex-col gap-3 [@media(max-height:1080px)]:gap-2",
-    "neo-playlist-toolbar",
-    "rounded-[var(--wp-radius-lg)] border border-base-content/10 bg-base-100/60 p-3 shadow-sm backdrop-blur-[2px] [@media(max-height:1080px)]:p-2",
-  );
-
-  const dangerBtnClass = viewportCompact
-    ? "btn btn-xs btn-error rounded-[var(--wp-radius-md)] uppercase"
-    : "btn btn-sm btn-error rounded-[var(--wp-radius-md)] uppercase";
+  const editCardClass = "neo-playlist-toolbar";
 
   return (
     <div
@@ -389,18 +396,20 @@ function PlaylistTrack() {
       {isThisPlaylistActive && <PlaylistController />}
 
       <div className={editCardClass}>
-        <div className="flex w-full min-w-0 items-center justify-between gap-3 [@media(max-height:1080px)]:gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-[0.6rem] font-[family-name:var(--font-display)] font-semibold uppercase tracking-[0.18em] text-base-content/50">
-              Edit Track
-            </span>
+            {playlist.images.length === 0 && (
+              <span className="text-lg font-bold font-[family-name:var(--font-display)] tracking-tight">
+                Playlist
+              </span>
+            )}
             {playlist.images.length > 0 &&
               (rename.isRenaming ? (
                 <input
                   ref={rename.renameInputRef}
                   type="text"
                   aria-label="Playlist name"
-                  className="input input-sm min-w-0 font-bold font-[family-name:var(--font-display)] uppercase tracking-tight"
+                  className="input input-sm min-w-0 font-bold font-[family-name:var(--font-display)] tracking-tight"
                   value={rename.renameName}
                   onChange={(e) => rename.setRenameName(e.target.value)}
                   onBlur={() => void rename.submitRename()}
@@ -414,7 +423,7 @@ function PlaylistTrack() {
                   type="button"
                   onClick={rename.startRename}
                   title="Click to rename"
-                  className="min-w-0 cursor-text truncate rounded-[var(--wp-radius-sm)] text-left text-lg font-bold font-[family-name:var(--font-display)] uppercase tracking-tight text-base-content hover:bg-base-content/10 lg:text-xl [@media(max-height:1080px)]:text-base [@media(max-height:1080px)]:lg:text-lg"
+                  className="min-w-0 cursor-text truncate rounded-[var(--wp-radius-sm)] text-left text-lg font-bold font-[family-name:var(--font-display)] tracking-tight text-base-content hover:bg-base-content/10 lg:text-xl [@media(max-height:1080px)]:text-base [@media(max-height:1080px)]:lg:text-lg"
                 >
                   {playlist.name?.trim() || "Unnamed Playlist"} ({playlist.images.length})
                 </button>
@@ -427,12 +436,11 @@ function PlaylistTrack() {
               />
             )}
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 [@media(max-height:1080px)]:gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
             <div className="dropdown dropdown-top">
-              <button type="button" tabIndex={0} className={btnClass}>
+              <button type="button" tabIndex={0} className={cn(btnBase, "btn-primary")}>
+                <ButtonIcon path="M12 5v14M5 12h14" />
                 Add images
               </button>
               <ul className="menu dropdown-content z-10 mb-1 w-52 bg-base-100 p-2 shadow-sm">
@@ -481,6 +489,7 @@ function PlaylistTrack() {
               }}
               className={btnClass}
             >
+              <ButtonIcon path="M4 6h16M4 12h10M4 18h10M18 11v8l4-4z" />
               Load Playlist
             </button>
             <button
@@ -494,6 +503,7 @@ function PlaylistTrack() {
               }}
               className={btnClass}
             >
+              <ButtonIcon path="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.7 0 2.8-1.1 3.7-2.5M13.3 9.5C14.2 8.1 15.3 7 17 7h3M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" />
               Random Image
             </button>
           </div>
@@ -505,9 +515,10 @@ function PlaylistTrack() {
                 onClick={() => {
                   useModalStore.getState().open("savePlaylistModal");
                 }}
-                className={isDirty ? `${btnClass} btn-warning animate-pulse` : btnClass}
+                className={isDirty ? cn(btnBase, "btn-primary") : btnClass}
               >
-                {isDirty ? "Save*" : "Save"}
+                <ButtonIcon path="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" />
+                Save
               </button>
               <button
                 type="button"
@@ -516,11 +527,12 @@ function PlaylistTrack() {
                 }}
                 className={btnClass}
               >
+                <ButtonIcon path="M4 8h8M18 8h2M4 16h2M12 16h8M12 8a3 3 0 106 0 3 3 0 10-6 0M6 16a3 3 0 106 0 3 3 0 10-6 0" />
                 Configure
               </button>
               <button
                 type="button"
-                className={dangerBtnClass}
+                className={cn(btnClass, "[&>svg]:text-error")}
                 onClick={async () => {
                   if (playlist.id) {
                     await stopPlaylistSilent(playlist.id);
@@ -529,6 +541,7 @@ function PlaylistTrack() {
                   useActivePlaylistStore.getState().clear();
                 }}
               >
+                <ButtonIcon path="M6 6l12 12M18 6L6 18" />
                 Clear
               </button>
             </div>
@@ -544,7 +557,17 @@ function PlaylistTrack() {
       >
         {showDropIndicator && playlist.images.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-sm font-medium text-primary">Drop to add to playlist</span>
+            <svg
+              className="size-7 text-primary"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
           </div>
         )}
         <div

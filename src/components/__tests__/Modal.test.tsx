@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeAll } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Modal, { ModalHeader, type ModalHandle } from "../Modal";
 
@@ -55,6 +55,17 @@ describe("Modal", () => {
     );
 
     await user.click(screen.getByLabelText("Close", { selector: "button" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("fires onClose when dismissed with Escape", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal onClose={onClose}>
+        <p>Content</p>
+      </Modal>,
+    );
+    fireEvent(document.querySelector("dialog")!, new Event("cancel"));
     expect(onClose).toHaveBeenCalledOnce();
   });
 

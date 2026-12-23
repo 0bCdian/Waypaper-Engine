@@ -42,11 +42,11 @@ function BottomDock({ currentPage, totalPages, handlePageChange }: Props) {
   return (
     <div
       data-prevent-gallery-marquee
-      className="shrink-0 min-w-0 overflow-x-clip overflow-y-visible mx-2 lg:mx-4 mb-2 [@media(max-height:1080px)]:mb-1 [@media(max-height:1080px)]:mx-2 wp-bottom-dock neo-bottom-dock"
+      className="shrink-0 min-w-0 overflow-x-clip overflow-y-visible wp-bottom-dock neo-bottom-dock"
     >
       {/* Pagination row */}
-      <div className="flex flex-col items-center gap-1 px-3 py-2 lg:px-4 lg:py-2.5 [@media(max-height:1080px)]:gap-0.5 [@media(max-height:1080px)]:px-2 [@media(max-height:1080px)]:py-1.5 [@media(max-height:1080px)]:lg:px-3 [@media(max-height:1080px)]:lg:py-2">
-        {totalPages > 1 && (
+      {totalPages > 1 && (
+        <div className="px-3 py-1">
           <ul className="pagination" aria-label="Gallery pages">
             <PageButton
               label="«"
@@ -74,16 +74,13 @@ function BottomDock({ currentPage, totalPages, handlePageChange }: Props) {
               onClick={() => handlePageChange(currentPage + 1)}
             />
           </ul>
-        )}
-        {totalPages > 1 && (
-          <span className="text-xs text-base-content/50 whitespace-nowrap">
-            Page {currentPage} of {totalPages}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Playlist header + mini-card strip */}
-      <PlaylistTrack />
+      <div className="border-t border-base-content/10 bg-chrome">
+        <PlaylistTrack />
+      </div>
     </div>
   );
 }

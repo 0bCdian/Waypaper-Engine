@@ -152,7 +152,6 @@ const PlaylistConfigurationModal = () => {
       ref={containerRef}
       stripedHeader={{
         title: "Playlist Settings",
-        subtitle: "Control how wallpapers advance — timer, shuffle, and weekly layouts.",
         titleDefaultExtra: "xl:text-4xl",
         bleedInsetDefault: false,
       }}

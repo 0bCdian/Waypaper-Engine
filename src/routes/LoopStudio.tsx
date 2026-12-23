@@ -583,14 +583,6 @@ export default function LoopStudio() {
       <header className="flex shrink-0 items-start justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold text-base-content sm:text-2xl">Loop Studio</h1>
-          <p
-            className="line-clamp-2 text-xs sm:line-clamp-none sm:text-sm"
-            style={{ color: "var(--wp-text-muted)" }}
-          >
-            Find in/out points for a seamless loop. Sub-loop preview uses coarse{" "}
-            <code>timeupdate</code> jumps; export bakes a seamless file for native{" "}
-            <code>video loop</code> playback.
-          </p>
         </div>
         <button
           type="button"
@@ -601,14 +593,6 @@ export default function LoopStudio() {
           Clear workspace
         </button>
       </header>
-
-      <div className="alert alert-info shrink-0 py-1.5 text-xs sm:text-sm">
-        <span>
-          <strong>Tip:</strong> Space play/pause, <Kbd size="sm">I</Kbd> / <Kbd size="sm">O</Kbd>{" "}
-          set in/out, arrows step frames. Drag a video file or YouTube URL onto this page. Export
-          requires a gallery video.
-        </span>
-      </div>
 
       <div className="card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-base-300 bg-base-200">
         <div className="card-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:gap-4 sm:p-4">
@@ -666,14 +650,10 @@ export default function LoopStudio() {
             {previewOnly && (
               <span className="badge badge-warning">Preview only (not in gallery)</span>
             )}
-            {ytDlpMissing ? (
+            {ytDlpMissing && (
               <p className="w-full text-[11px] text-warning">
                 <code className="text-[10px]">yt-dlp</code> is not installed — the YouTube download
                 is disabled. Local videos and the gallery still work.
-              </p>
-            ) : (
-              <p className="w-full text-[11px]" style={{ color: "var(--wp-text-faint)" }}>
-                YouTube needs <code className="text-[10px]">yt-dlp</code> on PATH;
               </p>
             )}
           </div>
@@ -716,11 +696,7 @@ export default function LoopStudio() {
             </div>
           )}
 
-          {!playbackSrc ? (
-            <p className="shrink-0 text-sm" style={{ color: "var(--wp-text-faint)" }}>
-              Select a gallery video or open a file for preview.
-            </p>
-          ) : (
+          {playbackSrc && (
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
               <div className="relative flex min-h-[11rem] w-full flex-1 items-center justify-center overflow-hidden rounded-lg bg-neutral-950 sm:min-h-[14rem]">
                 <video
@@ -829,7 +805,9 @@ export default function LoopStudio() {
 
               <div className="flex shrink-0 flex-wrap gap-3">
                 <label className="form-control">
-                  <span className="label-text text-xs text-success">In</span>
+                  <span className="label-text text-xs text-success">
+                    In <Kbd size="sm">I</Kbd>
+                  </span>
                   <input
                     className="input input-bordered input-sm w-36 font-mono"
                     value={formatLoopTime(inPoint)}
@@ -841,7 +819,9 @@ export default function LoopStudio() {
                   />
                 </label>
                 <label className="form-control">
-                  <span className="label-text text-xs text-warning">Out</span>
+                  <span className="label-text text-xs text-warning">
+                    Out <Kbd size="sm">O</Kbd>
+                  </span>
                   <input
                     className="input input-bordered input-sm w-36 font-mono"
                     value={formatLoopTime(outPoint)}

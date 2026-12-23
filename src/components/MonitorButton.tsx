@@ -34,7 +34,7 @@ export const MonitorButton: React.FC = () => {
         "neo-icon-box flex h-10 max-w-full min-h-10 min-w-0 shrink-0 items-center gap-2 rounded-[var(--wp-radius-md)] px-3 text-sm font-semibold transition-all duration-150",
         hasMonitors
           ? "bg-primary text-primary-content hover:brightness-110"
-          : "bg-base-300 text-base-content hover:bg-primary hover:text-primary-content",
+          : "bg-control text-base-content hover:bg-primary hover:text-primary-content",
       )}
     >
       <svg

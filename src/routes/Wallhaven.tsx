@@ -326,7 +326,7 @@ function WallhavenPage() {
               ref={searchInputRef}
               type="text"
               className="input input-bordered input-md flex-1 min-w-0"
-              placeholder="Search Wallhaven… (#tag, -#tag)"
+              placeholder="Search Wallhaven…"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
             />
@@ -334,6 +334,26 @@ function WallhavenPage() {
               Search
             </button>
           </form>
+          {hasSelection && (
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-sm font-medium tabular-nums">
+                {selectedWallpapers.size} selected
+              </span>
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                onClick={() => void downloadSelected()}
+                disabled={batchDownloadProgress !== null}
+              >
+                {batchDownloadProgress
+                  ? `Downloading ${batchDownloadProgress.current}/${batchDownloadProgress.total}`
+                  : "Download"}
+              </button>
+              <button type="button" className="btn btn-xs btn-ghost" onClick={clearSelection}>
+                Clear
+              </button>
+            </div>
+          )}
           {/* Scroll-mode two-segment toggle */}
           <div className="flex shrink-0 rounded-[var(--wp-radius-sm)] border border-base-300 overflow-hidden">
             <button
@@ -431,7 +451,7 @@ function WallhavenPage() {
               Sort
             </span>
             <select
-              className="select select-bordered select-sm shrink-0"
+              className="select select-bordered select-sm w-auto shrink-0"
               value={filters.sorting}
               onChange={(e) => {
                 setSorting(e.target.value as WallhavenSorting);
@@ -558,44 +578,6 @@ function WallhavenPage() {
         </div>
 
         {/* Row A end: hide-downloaded toggle */}
-      </div>
-
-      {/* Selection bar — always reserved height, hint when empty */}
-      <div
-        className={cn(
-          "shrink-0 px-4 py-2 border-b flex items-center gap-3 transition-colors duration-150",
-          hasSelection ? "border-l-4 border-primary" : "border-l-4 border-transparent",
-        )}
-        style={
-          hasSelection
-            ? { background: "var(--wp-surface-2)", borderBottomColor: "var(--wp-hairline)" }
-            : { background: "transparent", borderBottomColor: "transparent" }
-        }
-      >
-        {hasSelection ? (
-          <>
-            <span className="text-sm font-medium">
-              <strong>{selectedWallpapers.size}</strong> selected
-            </span>
-            <button
-              type="button"
-              className="btn btn-xs btn-primary"
-              onClick={() => void downloadSelected()}
-              disabled={batchDownloadProgress !== null}
-            >
-              {batchDownloadProgress
-                ? `Downloading ${batchDownloadProgress.current}/${batchDownloadProgress.total}...`
-                : `Download ${selectedWallpapers.size} to Gallery`}
-            </button>
-            <button type="button" className="btn btn-xs btn-ghost" onClick={clearSelection}>
-              Clear
-            </button>
-          </>
-        ) : (
-          <span className="text-xs" style={{ color: "var(--wp-text-faint)" }}>
-            Ctrl-click a wallpaper to start a selection, or Ctrl-A to select all.
-          </span>
-        )}
       </div>
 
       {/* Error banner (non-fatal, inline) */}

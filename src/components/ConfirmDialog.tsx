@@ -66,7 +66,7 @@ function ConfirmDialog() {
       {display && (
         <>
           <h3 className="text-lg font-semibold">{display.title}</h3>
-          <p className="py-4 text-base-content/80">{display.message}</p>
+          <p className="py-4 text-muted">{display.message}</p>
           <div className="modal-action">
             <button type="button" className={cancelClass} onClick={() => respond(false)}>
               {display.cancelLabel ?? "Cancel"}

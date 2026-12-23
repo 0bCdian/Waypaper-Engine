@@ -201,9 +201,6 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
   return (
     <div className={cn("space-y-0", className)}>
       <h2 className="text-lg font-semibold text-base-content mb-1">Daemon</h2>
-      <p className="text-sm text-base-content/50 mb-4">
-        Background daemon configuration and logging.
-      </p>
 
       <DaemonStatusComponent />
 

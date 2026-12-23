@@ -56,7 +56,7 @@ export function ModalHeader(props: ModalHeaderProps & { onClose: () => void }) {
         {subtitle !== undefined ? (
           <p
             className={cn(
-              "max-w-xl text-sm leading-[1.6] md:text-base text-base-content/75",
+              "max-w-xl text-sm leading-[1.6] md:text-base text-muted",
               subtitleDefaultExtra,
             )}
           >
@@ -119,7 +119,15 @@ function ModalInner({
     ) : null;
 
   return (
-    <dialog draggable={draggable} id={id} className="modal" ref={dialogRef}>
+    <dialog
+      draggable={draggable}
+      id={id}
+      className="modal"
+      ref={dialogRef}
+      onCancel={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
       <div className={className ?? "modal-box"}>
         {stripedHeader !== undefined ? (
           <ModalHeader {...stripedHeader} onClose={handleClose} />

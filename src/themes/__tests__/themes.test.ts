@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contrast, themeCss, themeTokens } from "../themeCss";
+import { contrast, readableAlpha, themeCss, themeTokens } from "../themeCss";
 import { builtInThemes, mergeThemes } from "../themes";
 import { paletteTheme as nord } from "../../test/mocks/paletteTheme";
 import type { Theme, ThemeFile } from "../types";
@@ -8,6 +8,20 @@ describe("built-in themes", () => {
   it("all resolve to a full token set", () => {
     expect(builtInThemes.length).toBe(44);
     for (const theme of builtInThemes) expect(() => themeTokens(theme), theme.name).not.toThrow();
+  });
+});
+
+describe("faded text", () => {
+  it("fades less on low-contrast themes and never below its floor", () => {
+    const alpha = (name: string) =>
+      readableAlpha(themeTokens(builtInThemes.find((t) => t.name === name)!), 0.6, 4.5);
+    expect(alpha("black")).toBe(0.6);
+    expect(alpha("solarized-light")).toBeGreaterThan(0.85);
+  });
+
+  it("reads oklch and hex colours alike", () => {
+    expect(contrast("oklch(100% 0 0)", "#000000")).toBeCloseTo(21, 1);
+    expect(contrast("oklch(0.628 0.2577 29.23)", "#ff0000")).toBeCloseTo(1, 1);
   });
 });
 

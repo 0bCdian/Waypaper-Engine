@@ -45,7 +45,7 @@ export const WallhavenDisclaimerModal: React.FC<WallhavenDisclaimerModalProps> =
         Enable Wallhaven Integration
       </h3>
 
-      <div className="py-4 space-y-3 text-sm text-base-content/80">
+      <div className="py-4 space-y-3 text-sm text-muted">
         <p>
           By enabling this feature you are connecting to <strong>wallhaven.cc</strong>, a
           third-party service that is not operated, controlled, or audited by the developer of this
@@ -74,7 +74,7 @@ export const WallhavenDisclaimerModal: React.FC<WallhavenDisclaimerModalProps> =
           </li>
         </ul>
 
-        <p className="font-semibold text-base-content/90 pt-1">
+        <p className="font-semibold text-muted pt-1">
           The developer of this application is not responsible for any damages, data exposure, or
           objectionable content encountered through this feature. Use at your own risk.
         </p>

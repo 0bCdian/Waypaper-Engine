@@ -216,8 +216,6 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
       onClose={clearModalFeedback}
       stripedHeader={{
         title: "Add to Playlist",
-        subtitle:
-          "Append the current gallery selection to a saved playlist. Duplicate image IDs are skipped.",
         bleedInsetDefault: false,
       }}
       className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"

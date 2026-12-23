@@ -164,7 +164,7 @@ export const StartupIntro: React.FC<StartupIntroProps> = ({ onFinish }) => {
                       variants={lineItem}
                     >
                       <span className="shrink-0 text-primary">{"//"}</span>
-                      <span className="min-w-0 flex-1 text-base-content/70">{line.msg}</span>
+                      <span className="min-w-0 flex-1 text-muted">{line.msg}</span>
                       <span className="shrink-0 text-success">{line.tag}</span>
                     </m.div>
                   ))}
@@ -204,7 +204,7 @@ export const StartupIntro: React.FC<StartupIntroProps> = ({ onFinish }) => {
                     />
                   </div>
                   <m.p
-                    className="text-center text-base font-semibold tracking-[0.35em] text-base-content/40 md:text-lg lg:text-xl"
+                    className="text-center text-base font-semibold tracking-[0.35em] text-faint md:text-lg lg:text-xl"
                     style={{ fontFamily: "var(--font-display)" }}
                     initial={{ opacity: 0, letterSpacing: "0.42em" }}
                     animate={{

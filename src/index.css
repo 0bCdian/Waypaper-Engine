@@ -16,6 +16,14 @@
 /* Import neobrutalist design system overlay */
 @import "./styles/neobrutalist.css";
 
+@theme inline {
+  --color-muted: var(--wp-text-muted);
+  --color-faint: var(--wp-text-faint);
+  --color-stage: var(--wp-stage);
+  --color-chrome: var(--wp-chrome);
+  --color-control: var(--wp-control);
+}
+
 /* Disable browser drag-select for native app feel */
 *,
 *::before,
@@ -71,31 +79,6 @@ h4 {
 .disable-transitions *::after {
   transition: none;
   animation: none;
-}
-
-/* Utility classes for theme transitions */
-.theme-transition {
-  transition:
-    background-color 300ms ease-in-out,
-    color 300ms ease-in-out,
-    border-color 300ms ease-in-out,
-    box-shadow 300ms ease-in-out;
-}
-
-.theme-transition-fast {
-  transition:
-    background-color 150ms ease-in-out,
-    color 150ms ease-in-out,
-    border-color 150ms ease-in-out,
-    box-shadow 150ms ease-in-out;
-}
-
-.theme-transition-slow {
-  transition:
-    background-color 500ms ease-in-out,
-    color 500ms ease-in-out,
-    border-color 500ms ease-in-out,
-    box-shadow 500ms ease-in-out;
 }
 
 /* Theme-specific utility classes */

@@ -17,6 +17,7 @@ import {
 } from "react-select";
 import useDebounce from "../hooks/useDebounce";
 import { cn } from "../utils/cn";
+import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 import HueFilterStrip from "./HueFilterStrip";
 import ColorPickerButtons from "./ColorPickerButtons";
 import type { Filters as FiltersType } from "../types/rendererTypes";
@@ -47,7 +48,7 @@ function partialFromStore(f: FiltersType): PartialFilters {
 }
 
 type TokenOption = { label: string; value: string };
-const TOKEN_PLACEHOLDER = "Search…  (press / to focus)";
+const TOKEN_PLACEHOLDER = "Search…";
 
 /** Slider bounds for palette similarity (CIE76 ΔE); daemon still accepts any ≥ 0 on the wire. */
 const PALETTE_SIMILAR_DELTA_MIN = 4;
@@ -82,18 +83,6 @@ const MEDIA_LABELS: Record<(typeof MEDIA_TYPES)[number], string> = {
   web: "Web",
   gif: "GIF",
 };
-
-function isKeyboardTargetInsideEditableField(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  )
-    return true;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  return target.closest("[contenteditable='true']") != null;
-}
 
 function galleryFilterInputHasFocus(reactSelectInputId: string): boolean {
   const a = document.activeElement;
@@ -363,7 +352,7 @@ function Filters() {
       multiValueRemove: () =>
         "hover:bg-primary-focus rounded-[var(--wp-radius-sm)] px-0.5 text-base leading-none opacity-70 hover:opacity-100",
       input: () => "min-w-[8ch] flex-1 bg-transparent text-sm outline-none",
-      placeholder: () => "text-base-content/40 truncate text-sm",
+      placeholder: () => "text-faint truncate text-sm",
       menu: () =>
         "neo-rs-menu mt-1 w-full rounded-[var(--wp-radius-md)] border border-base-300 bg-base-100 shadow-xl p-0",
       menuList: () => "neo-rs-menuList max-h-[min(70vh,24rem)] overflow-y-auto py-1",
@@ -379,27 +368,30 @@ function Filters() {
   /* ── Shared button base ─────────────────────────────────────── */
   const pillBase = "btn btn-sm text-xs rounded-[var(--wp-radius-md)]";
   const pillActive = "btn-primary";
-  const pillIdle = "btn-ghost text-base-content/70 hover:text-base-content";
+  const pillIdle = "btn-ghost text-base-content";
+  const pillControl = "btn-control";
 
   return (
     <section data-prevent-gallery-marquee="true" className="px-4 pt-3 pb-2 neo-filters-strip">
       <div className="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-center gap-3 md:flex-row md:flex-wrap md:gap-x-4">
         {/* Media / sort / advanced — grouped and centered with search */}
-        <div className="flex w-full flex-wrap items-center justify-center gap-1 md:w-auto md:shrink-0">
-          {MEDIA_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className={`${pillBase} ${partialFilters.mediaType === type ? pillActive : pillIdle}`}
-              onClick={() => setPartialFilters((p) => ({ ...p, mediaType: type }))}
-            >
-              {MEDIA_LABELS[type]}
-            </button>
-          ))}
+        <div className="flex w-full flex-wrap items-center justify-center gap-2 md:w-auto md:shrink-0">
+          <div className="flex gap-0.5 rounded-[var(--wp-radius-lg)] bg-stage p-1">
+            {MEDIA_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className={`${pillBase} ${partialFilters.mediaType === type ? pillActive : pillIdle}`}
+                onClick={() => setPartialFilters((p) => ({ ...p, mediaType: type }))}
+              >
+                {MEDIA_LABELS[type]}
+              </button>
+            ))}
+          </div>
 
           <button
             type="button"
-            className={`${pillBase} ${pillIdle}`}
+            className={`${pillBase} ${pillControl}`}
             onClick={handleSortCycle}
             title="Cycle sort: Name↑ → Name↓ → ID↑ → ID↓ → Rainbow"
           >
@@ -408,7 +400,7 @@ function Filters() {
 
           <button
             type="button"
-            className={`${pillBase} ${pillIdle}`}
+            className={`${pillBase} ${pillControl}`}
             onClick={() => useModalStore.getState().open("AdvancedFiltersModal")}
           >
             Filters
@@ -419,12 +411,12 @@ function Filters() {
           <ColorPickerButtons activeNear={hasNearToken} onPickColor={handlePickColor} />
         </div>
 
-        <div className="w-full min-w-0 md:max-w-4xl md:flex-1">
+        <div className="w-full min-w-0 md:min-w-80 md:max-w-4xl md:flex-1">
           {/* neo-rs-control-wrapper scoped to [data-design="neobrutalist"]; modern classes are the base */}
-          <div className="neo-rs-control-wrapper relative flex w-full items-center gap-0 overflow-visible rounded-[var(--wp-radius-lg)] bg-base-200 border border-base-content/10 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100">
+          <div className="neo-rs-control-wrapper relative flex w-full items-center gap-0 overflow-visible rounded-[var(--wp-radius-lg)] bg-stage border border-base-content/15 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100">
             {/* Search icon */}
             <svg
-              className="ml-3 size-4 shrink-0 neo-search-inline-icon text-base-content/40"
+              className="ml-3 size-4 shrink-0 neo-search-inline-icon text-faint"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -492,7 +484,7 @@ function Filters() {
               >
                 <div className="flex min-h-0 flex-1 items-center gap-1.5 lg:gap-2">
                   <span
-                    className="max-w-[4.25rem] truncate leading-none lg:max-w-[6rem] text-[11px] font-medium text-base-content/90"
+                    className="max-w-[4.25rem] truncate leading-none lg:max-w-[6rem] text-[11px] font-medium text-muted"
                     title={paletteRefLabel}
                   >
                     {paletteRefLabel}
@@ -547,7 +539,7 @@ function Filters() {
                   type="button"
                   onClick={clearAll}
                   aria-label="Clear search and history"
-                  className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-base-content/40 hover:text-base-content hover:bg-base-content/8 transition-colors duration-100"
+                  className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-faint hover:text-base-content hover:bg-base-content/8 transition-colors duration-100"
                   title="Clear search tokens and history"
                 >
                   <svg
@@ -570,7 +562,7 @@ function Filters() {
                 type="button"
                 onClick={() => useModalStore.getState().open("GalleryFilterCheatsheetModal")}
                 aria-label="Filter syntax help"
-                className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-base-content/30 hover:text-base-content/70 hover:bg-base-content/8 transition-colors duration-100"
+                className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-faint hover:text-muted hover:bg-base-content/8 transition-colors duration-100"
                 title="Filter syntax help"
               >
                 <svg
