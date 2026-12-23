@@ -9,18 +9,11 @@ function gd(): GoDaemon {
 }
 
 export const daemonClient = {
-  // HEALTH & SYSTEM
-  getCapabilities: () => gd().getCapabilities(),
-
   // IMAGES
   getImages: (...args: Parameters<GoDaemon["getImages"]>) => gd().getImages(...args),
   getImage: (id: number) => gd().getImage(id),
   ensureBrowserPreview: (...args: Parameters<GoDaemon["ensureBrowserPreview"]>) =>
     gd().ensureBrowserPreview(...args),
-  videoLoopExport: (...args: Parameters<GoDaemon["videoLoopExport"]>) =>
-    gd().videoLoopExport(...args),
-  extractVideoPalette: (...args: Parameters<GoDaemon["extractVideoPalette"]>) =>
-    gd().extractVideoPalette(...args),
   importImages: (...args: Parameters<GoDaemon["importImages"]>) => gd().importImages(...args),
   importWebWallpaper: (...args: Parameters<GoDaemon["importWebWallpaper"]>) =>
     gd().importWebWallpaper(...args),

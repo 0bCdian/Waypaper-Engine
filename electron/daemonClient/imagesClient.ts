@@ -1,6 +1,5 @@
 import type {
   DeleteImagesRequest,
-  ExtractVideoPaletteRequest,
   Image,
   ImageHistoryEntry,
   ImageQueryParams,
@@ -8,8 +7,6 @@ import type {
   ImportWebWallpaperRequest,
   PaginatedResponse,
   UpdateImageRequest,
-  VideoLoopExportRequest,
-  VideoLoopExportResult,
 } from "../daemon-go-types";
 import type { HttpTransport } from "./httpTransport";
 
@@ -47,30 +44,6 @@ export class ImagesClient {
   async ensureBrowserPreview(id: number, force?: boolean): Promise<Image> {
     const q = force ? "?force=1" : "";
     return this.t.request<Image>("POST", `/images/${id}/ensure-browser-preview${q}`);
-  }
-
-  async videoLoopExport(
-    imageId: number,
-    body: VideoLoopExportRequest,
-  ): Promise<VideoLoopExportResult> {
-    return this.t.request<VideoLoopExportResult>(
-      "POST",
-      `/images/${imageId}/video-loop-export`,
-      body,
-      900_000,
-    );
-  }
-
-  async extractVideoPalette(
-    imageId: number,
-    body: ExtractVideoPaletteRequest,
-  ): Promise<{ colors: string[]; image_id: number }> {
-    return this.t.request<{ colors: string[]; image_id: number }>(
-      "POST",
-      `/images/${imageId}/extract-video-palette`,
-      body,
-      120_000,
-    );
   }
 
   async importImages(

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -562,100 +561,6 @@ func (h *ImageHandler) Thumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"path": thumbPath})
-}
-
-type videoLoopExportRequest struct {
-	InSeconds   float64 `json:"in_seconds"`
-	OutSeconds  float64 `json:"out_seconds"`
-	Preset      string  `json:"preset"`
-	Action      string  `json:"action"`
-	FolderID    *int    `json:"folder_id,omitempty"`
-	BlendHalves bool    `json:"blend_halves"`
-}
-
-// VideoLoopExport handles POST /images/{id}/video-loop-export — FFmpeg trim/re-encode for seamless native loop playback.
-func (h *ImageHandler) VideoLoopExport(w http.ResponseWriter, r *http.Request) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	var req videoLoopExportRequest
-	if err := httpjson.ParseBody(r, &req); err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	defer cancel()
-	out, err := h.processor.VideoLoopExport(ctx, id, req.InSeconds, req.OutSeconds, req.Preset, req.Action, req.FolderID, req.BlendHalves)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpjson.WriteError(w, http.StatusNotFound, err.Error())
-			return
-		}
-		msg := err.Error()
-		switch {
-		case strings.Contains(msg, "not a video"),
-			strings.Contains(msg, "invalid trim"),
-			strings.Contains(msg, "invalid trim range"),
-			strings.Contains(msg, "invalid action"),
-			strings.Contains(msg, "unsupported preset"):
-			httpjson.WriteError(w, http.StatusBadRequest, msg)
-		case strings.Contains(msg, "ffmpeg not"),
-			strings.Contains(msg, "ffprobe not"):
-			httpjson.WriteError(w, http.StatusServiceUnavailable, msg)
-		default:
-			httpjson.WriteError(w, http.StatusInternalServerError, msg)
-		}
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, out)
-}
-
-type extractVideoPaletteRequest struct {
-	TimeSeconds float64 `json:"time_seconds"`
-}
-
-// ExtractVideoPalette handles POST /images/{id}/extract-video-palette — one-frame dominant palette (same path as still images).
-func (h *ImageHandler) ExtractVideoPalette(w http.ResponseWriter, r *http.Request) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	var req extractVideoPaletteRequest
-	if err := httpjson.ParseBody(r, &req); err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-	defer cancel()
-	colors, err := h.processor.ExtractVideoPalette(ctx, id, req.TimeSeconds)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpjson.WriteError(w, http.StatusNotFound, err.Error())
-			return
-		}
-		msg := err.Error()
-		switch {
-		case strings.Contains(msg, "not a video"):
-			httpjson.WriteError(w, http.StatusBadRequest, msg)
-		case strings.Contains(msg, "ffmpeg not"),
-			strings.Contains(msg, "ffprobe not"):
-			httpjson.WriteError(w, http.StatusServiceUnavailable, msg)
-		default:
-			httpjson.WriteError(w, http.StatusInternalServerError, msg)
-		}
-		return
-	}
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
-	httpjson.WriteJSON(w, http.StatusOK, ExtractVideoPaletteResponse{
-		Colors:  colors,
-		ImageID: id,
-	})
 }
 
 // RawImage handles GET /images/{id}/raw — serves the actual image file.

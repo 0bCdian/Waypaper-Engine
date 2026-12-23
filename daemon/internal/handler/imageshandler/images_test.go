@@ -260,7 +260,7 @@ func TestImageHandler_CancelImport_EmptyBatchID(t *testing.T) {
 }
 
 // The following endpoints have no handler-level test exercising their success
-// response body (Add/CancelImport success/SelectAll/ExtractVideoPalette all
+// response body (Add/CancelImport success/SelectAll all
 // require the concrete *img.Processor, which is impractical to fake here).
 // Per the task's wire-format verification requirement, we instead marshal each
 // new response struct and compare against the exact JSON the old inline map
@@ -292,13 +292,4 @@ func TestSelectAllResponse_WireFormat(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"updated":4,"selected":true}`, string(got))
-}
-
-func TestExtractVideoPaletteResponse_WireFormat(t *testing.T) {
-	got, err := json.Marshal(ExtractVideoPaletteResponse{
-		Colors:  []string{"#fff", "#000"},
-		ImageID: 7,
-	})
-	require.NoError(t, err)
-	assert.JSONEq(t, `{"colors":["#fff","#000"],"image_id":7}`, string(got))
 }

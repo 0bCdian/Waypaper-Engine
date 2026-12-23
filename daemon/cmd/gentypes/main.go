@@ -18,7 +18,6 @@ import (
 	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/handler/healthhandler"
 	"waypaper-engine/daemon/internal/handler/httpjson"
-	"waypaper-engine/daemon/internal/handler/imageshandler"
 	"waypaper-engine/daemon/internal/handler/wallpaperhandler"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
@@ -35,7 +34,6 @@ var apiTypes = []namedType{
 	{"Image", reflect.TypeFor[store.Image]()},
 	{"WebMeta", reflect.TypeFor[store.WebMeta]()},
 	{"WebCapabilities", reflect.TypeFor[store.WebCapabilities]()},
-	{"ExtractVideoPaletteResult", reflect.TypeFor[imageshandler.ExtractVideoPaletteResponse]()},
 	{"Folder", reflect.TypeFor[store.Folder]()},
 
 	{"Playlist", reflect.TypeFor[store.Playlist]()},

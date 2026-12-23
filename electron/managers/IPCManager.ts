@@ -23,7 +23,6 @@ import {
   exportWallpapersToDirectory,
   type ExportWallpaperPayload,
 } from "../exportWallpapersToFolder";
-import { cancelYoutubeDownload, isYtDlpAvailable, startYoutubeDownload } from "../youtubeDownload";
 
 function toAtomUrl(path: string): string {
   return path.startsWith("atom:") ? path : `atom://${resolve(path).substring(1)}`;
@@ -402,45 +401,11 @@ export class IPCManager {
         return { canceled: false, destination: dest, exported, failed };
       },
     });
-
-    this.registerHandler({
-      channel: "check-yt-dlp",
-      handler: async () => {
-        return { available: await isYtDlpAvailable() };
-      },
-    });
-
-    this.registerHandler({
-      channel: "youtube-download-start",
-      handler: async (_event, ...args: unknown[]) => {
-        const payload = args[0] as { url?: string };
-        const url = typeof payload?.url === "string" ? payload.url : "";
-        const r = await startYoutubeDownload(url, (downloadEvent) => {
-          this.broadcastToAllWindows("youtube-download-event", downloadEvent);
-        });
-        if (!r.ok) {
-          throw new Error(r.message);
-        }
-        return { jobId: r.jobId };
-      },
-    });
-
-    this.registerHandler({
-      channel: "youtube-download-cancel",
-      handler: async (_event, ...args: unknown[]) => {
-        const payload = args[0] as { jobId?: string };
-        const jobId = typeof payload?.jobId === "string" ? payload.jobId : "";
-        return { canceled: cancelYoutubeDownload(jobId) };
-      },
-    });
   }
 
   private async handleDaemonRequest(req: DaemonRequest): Promise<unknown> {
     try {
       switch (req.type) {
-        case "get_capabilities":
-          return await goDaemonClient.health.getCapabilities();
-
         case "get_images": {
           const result = await goDaemonClient.images.getImages(req.params);
           result.data = result.data.map(withAtomPaths);
@@ -453,18 +418,6 @@ export class IPCManager {
         case "ensure_browser_preview": {
           const image = await goDaemonClient.images.ensureBrowserPreview(req.id, req.force);
           return withAtomPaths(image);
-        }
-        case "video_loop_export": {
-          const r = await goDaemonClient.images.videoLoopExport(req.id, req.body);
-          return {
-            ...r,
-            path: r.path && toAtomUrl(r.path),
-          };
-        }
-        case "extract_video_palette": {
-          await goDaemonClient.images.extractVideoPalette(req.id, req.body);
-          const image = await goDaemonClient.images.getImage(req.id);
-          return { colors: image.colors ?? [], image_id: req.id, image: withAtomPaths(image) };
         }
         case "import_images":
           return await goDaemonClient.images.importImages(req.paths, req.folder_id ?? undefined);

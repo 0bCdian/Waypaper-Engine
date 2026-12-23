@@ -2,13 +2,11 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type {
   CreatePlaylistRequest,
   EventType,
-  ExtractVideoPaletteRequest,
   ImageQueryParams,
   MonitorMode,
   UnifiedConfig,
   UpdateImageRequest,
   UpdatePlaylistRequest,
-  VideoLoopExportRequest,
 } from "./daemon-go-types";
 import type { MultipassPayload } from "../src/shaderStudio/buildWallpaperPackage";
 import type { DaemonRequest, DaemonResponse } from "./ipc-types";
@@ -26,16 +24,10 @@ function invokeWrapped<T>(channel: string, ...args: unknown[]): Promise<T> {
 
 const electronAPI = {
   goDaemon: {
-    getCapabilities: () => invoke({ type: "get_capabilities" }),
-
     getImages: (params?: ImageQueryParams) => invoke({ type: "get_images", params }),
     getImage: (id: number) => invoke({ type: "get_image", id }),
     ensureBrowserPreview: (id: number, force?: boolean) =>
       invoke({ type: "ensure_browser_preview", id, force }),
-    videoLoopExport: (id: number, body: VideoLoopExportRequest) =>
-      invoke({ type: "video_loop_export", id, body }),
-    extractVideoPalette: (id: number, body: ExtractVideoPaletteRequest) =>
-      invoke({ type: "extract_video_palette", id, body }),
     importImages: (paths: string[], folderID?: number | null) =>
       invoke({ type: "import_images", paths, folder_id: folderID }),
     importWebWallpaper: (path: string, folderID?: number | null) =>
@@ -198,21 +190,6 @@ const electronAPI = {
     exported: number;
     failed: number;
   }> => invokeWrapped("export-wallpapers-to-folder", items),
-
-  // YOUTUBE DOWNLOAD (background job in main; survives renderer route changes)
-  checkYtDlp: (): Promise<{ available: boolean }> => invokeWrapped("check-yt-dlp"),
-
-  startYoutubeDownload: (url: string): Promise<{ jobId: string }> =>
-    invokeWrapped("youtube-download-start", { url }),
-
-  cancelYoutubeDownload: (jobId: string): Promise<{ canceled: boolean }> =>
-    invokeWrapped("youtube-download-cancel", { jobId }),
-
-  onYoutubeDownloadEvent: (callback: (event: unknown) => void): (() => void) => {
-    const wrapper = (_: Electron.IpcRendererEvent, data: unknown) => callback(data);
-    ipcRenderer.on("youtube-download-event", wrapper);
-    return () => ipcRenderer.removeListener("youtube-download-event", wrapper);
-  },
 
   // LOGGING
   logToMain: (

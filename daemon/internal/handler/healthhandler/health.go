@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"waypaper-engine/daemon/internal/handler/httpjson"
-	"waypaper-engine/daemon/internal/image"
 )
 
 // HealthHandler handles health and info endpoints.
@@ -67,13 +66,6 @@ func (h *HealthHandler) Info(w http.ResponseWriter, r *http.Request) {
 		GoVersion: runtime.Version(),
 		OS:        runtime.GOOS,
 		Arch:      runtime.GOARCH,
-	})
-}
-
-// Capabilities handles GET /capabilities.
-func (h *HealthHandler) Capabilities(w http.ResponseWriter, r *http.Request) {
-	httpjson.WriteJSON(w, http.StatusOK, CapabilitiesResponse{
-		FfmpegAvailable: image.ResolveFfmpeg() != "",
 	})
 }
 

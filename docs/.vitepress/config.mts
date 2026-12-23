@@ -50,7 +50,7 @@ export default defineConfig({
           { text: "08 Parallax", link: "/manual/parallax" },
           { text: "09 Themes & fonts", link: "/manual/themes" },
           { text: "10 Wallhaven", link: "/manual/wallhaven" },
-          { text: "11 Studios", link: "/manual/studios" },
+          { text: "11 Shader Studio", link: "/manual/studios" },
           { text: "12 Scripting & hooks", link: "/manual/scripting" },
           { text: "13 Troubleshooting", link: "/manual/troubleshooting" },
           { text: "Changelog", link: "/manual/changelog" },

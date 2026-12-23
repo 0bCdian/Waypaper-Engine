@@ -87,7 +87,7 @@ Click the info button on a card's top-left corner, or right-click, **Edit detail
 - **Metadata**: ID, dimensions, format, file size.
 - **Palette**: click a swatch to copy its hex, double-click to edit, corner x to remove, `+` to add (max 12). Feeds the colour filters and [hook](/manual/scripting) payloads.
 - **Tags**.
-- Videos get **Open in Loop Studio**. Web wallpapers get their own settings, see [HTML wallpapers](/manual/html-wallpapers).
+- Web wallpapers get their own settings, see [HTML wallpapers](/manual/html-wallpapers).
 
 ## Colour tools
 

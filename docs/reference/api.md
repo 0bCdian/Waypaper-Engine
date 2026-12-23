@@ -31,7 +31,6 @@ Failures return a non-2xx status and:
 | ------ | ---- | ----- |
 | GET | `/healthz` | `status: "ok"`, `backend_ready`. |
 | GET | `/info` | `version`, `pid`, `hostname`, `uptime`, `go_version`, `os`, `arch`. |
-| GET | `/capabilities` | `ffmpeg_available`. |
 | POST | `/shutdown` | Replies `{"status":"shutting_down"}`, then stops. |
 | GET | `/events` | SSE stream; `?types=a,b` filters. See [Events](/reference/events). |
 
@@ -53,8 +52,6 @@ Failures return a non-2xx status and:
 | GET | `/images/{id}/thumbnail` | Returns `path` to the WebP file. Query: `resolution` (`default`, `720p`, `1080p`, `1440p`, `4k`). |
 | GET | `/images/{id}/raw` | The original file. |
 | POST | `/images/{id}/ensure-browser-preview` | Build an H.264 preview for a video if missing; `?force=1` rebuilds. Needs ffmpeg. |
-| POST | `/images/{id}/video-loop-export` | Body: `in_seconds`, `out_seconds`, `preset`, `action`, optional `folder_id`, `blend_halves`. |
-| POST | `/images/{id}/extract-video-palette` | Body: `time_seconds`. Stores and returns `colors`. |
 
 ### Wallpaper
 

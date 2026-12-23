@@ -13,8 +13,7 @@ Waypaper Engine drives a [backend](/manual/backends) (awww, hyprpaper, swaybg, f
 | Dependency | Needed for | Required? |
 | --- | --- | --- |
 | A [backend](/manual/backends) | Setting wallpapers | Yes, at least one, on `PATH` |
-| `ffmpeg` (with `ffprobe`) | Video import, video previews, Loop Studio export | Needed for videos |
-| `yt-dlp` | YouTube downloads in Loop Studio | Optional |
+| `ffmpeg` (with `ffprobe`) | Video import, video previews | Needed for videos |
 | `xrandr` (`xorg-xrandr` on Arch) | Monitor detection on X11, `feh` backend | X11 only |
 
 ## Arch Linux (AUR)

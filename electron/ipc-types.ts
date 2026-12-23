@@ -3,8 +3,6 @@ import type {
   ImageQueryParams,
   PaginatedResponse,
   ImageHistoryEntry,
-  ExtractVideoPaletteRequest,
-  ExtractVideoPaletteResult,
   UpdateImageRequest,
   Playlist,
   CreatePlaylistRequest,
@@ -16,8 +14,6 @@ import type {
   BackendInfo,
   MonitorMode,
   Folder,
-  VideoLoopExportRequest,
-  VideoLoopExportResult,
   WallpaperCurrent,
 } from "./daemon-go-types";
 
@@ -25,19 +21,9 @@ type WallpaperSetResult = { status: string; image_id: number; monitor: string; m
 
 /** Every operation on the "daemon" IPC channel: request fields (besides `type`) and response. */
 type DaemonOps = {
-  get_capabilities: { req: {}; res: { ffmpeg_available: boolean } };
-
   get_images: { req: { params?: ImageQueryParams }; res: PaginatedResponse<Image> };
   get_image: { req: { id: number }; res: Image };
   ensure_browser_preview: { req: { id: number; force?: boolean }; res: Image };
-  video_loop_export: {
-    req: { id: number; body: VideoLoopExportRequest };
-    res: VideoLoopExportResult;
-  };
-  extract_video_palette: {
-    req: { id: number; body: ExtractVideoPaletteRequest };
-    res: ExtractVideoPaletteResult;
-  };
   import_images: {
     req: { paths: string[]; folder_id?: number | null };
     res: { status: string; total: number };

@@ -102,11 +102,6 @@ export interface WebCapabilities {
   pointer_interactive: boolean;
 }
 
-export interface ExtractVideoPaletteResult {
-  colors: Array<string>;
-  image_id: number;
-}
-
 export interface Folder {
   id: number;
   name: string;

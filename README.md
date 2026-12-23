@@ -42,7 +42,7 @@ _Disclaimer: This project is developed with help from **LLM-based coding tools**
 
 ## Overview
 
-This is a wallpaper manager at its core—its job is to create playlists and help you navigate / curate your gallery. It has features like advanced filters, support for different types of wallpapers (static images, gifs, videos, html web wallpapers), download from youtube, import shadertoy animations into web wallpapers, direct wallhaven integration, and so much more!
+This is a wallpaper manager at its core—its job is to create playlists and help you navigate / curate your gallery. It has features like advanced filters, support for different types of wallpapers (static images, gifs, videos, html web wallpapers), import shadertoy animations into web wallpapers, direct wallhaven integration, and so much more!
 
 ---
 
@@ -64,8 +64,6 @@ The big shift is replacing the old **Node.js** backend with a **Go daemon**: one
 - **Wallpaper history** — Per-monitor back/forward.
 - **Integrations** — Connect your own tool to the daemon and subscribe to **`GET /events`** (SSE) for structured updates (e.g. `wallpaper_changed`).
 - **CLI** — Cobra entrypoints for `start`, `stop`, `status`, set/random/next/prev, and config—same state as the GUI.
-
-- **Looper Studio (beta)** — `loop-studio` — Set **in/out** on videos from the library (or an allowed YouTube flow where supported), optional **ffmpeg** export to WebM/VP9 (or import the result as a new gallery item). Built for turning clips into clean loops without leaving Waypaper.
 
 - **Shader Studio (beta)** — `shader-studio` — Author or **import Shadertoy** `.json` (including multipass), run live **WebGL2** preview, and **save** a packaged web wallpaper into the gallery.
 
@@ -189,13 +187,13 @@ _v3.0 UI — all images live in [`readme_files/3.0/`](readme_files/3.0/)._
 | ------------------------------------------------- | ------------------------------------------------- |
 | ![Settings](./readme_files/3.0/settings_page.png) | ![Monitors](./readme_files/3.0/monitor_modal.png) |
 
-| Wallhaven                                        | Looper Studio                                       |
-| ------------------------------------------------ | --------------------------------------------------- |
-| ![Wallhaven](./readme_files/3.0/wallhaven.png)   | ![Looper Studio](./readme_files/3.0/loop_studio.png) |
+| Wallhaven                                      | Wallpaper history                          |
+| ---------------------------------------------- | ------------------------------------------ |
+| ![Wallhaven](./readme_files/3.0/wallhaven.png) | ![History](./readme_files/3.0/history.png) |
 
-| Shader Studio                                          | Wallpaper history                              |
-| ------------------------------------------------------ | ---------------------------------------------- |
-| ![Shader Studio](./readme_files/3.0/shader_studio.png) | ![History](./readme_files/3.0/history.png)     |
+| Shader Studio                                          |
+| ------------------------------------------------------ |
+| ![Shader Studio](./readme_files/3.0/shader_studio.png) |
 
 ---
 

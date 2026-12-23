@@ -4,6 +4,7 @@ User-facing changes, newest first. Downloads are on [GitHub Releases](https://gi
 
 ## Unreleased
 
+- Removed Loop Studio, including its YouTube downloads and video export, along with `POST /images/{id}/video-loop-export`, `POST /images/{id}/extract-video-palette` and `GET /capabilities`. Videos already in your gallery are unaffected.
 - Breaking for scripts: `waypaper-daemon playlist start` takes `--monitors` and `--extend` instead of `--monitor` and `--mode`, and `POST /playlists/{id}/start` takes `{monitors, extend}`. See the [CLI](/reference/cli) and [API](/reference/api) references.
 - Playlists remember the monitors you asked for, so booting once with a monitor asleep no longer pins the playlist to the rest.
 - Fixed a playlist timer bug that could briefly blank an output about 30 seconds after a change.

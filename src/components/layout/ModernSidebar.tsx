@@ -80,25 +80,6 @@ const NAV_ITEMS = [
     ),
   },
   {
-    to: "/loop-studio",
-    label: "Loop Studio",
-    icon: (
-      <svg
-        className="size-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <title>Loop Studio</title>
-        <polygon points="5 3 19 12 5 21 5 3" />
-      </svg>
-    ),
-  },
-  {
     to: "/shader-studio",
     label: "Shader Studio",
     icon: (

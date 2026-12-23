@@ -50,8 +50,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
 
   return {
     goDaemon: {
-      getCapabilities: vi.fn().mockResolvedValue({ ffmpeg_available: true }),
-
       getImages: vi.fn().mockResolvedValue({
         data: [],
         pagination: {
@@ -63,16 +61,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
       }),
       getImage: vi.fn().mockResolvedValue(null),
       ensureBrowserPreview: vi.fn().mockResolvedValue(null),
-      videoLoopExport: vi.fn().mockResolvedValue({
-        action: "import_new",
-        image_id: 1,
-        path: "atom://tmp/x.webm",
-      }),
-      extractVideoPalette: vi.fn().mockResolvedValue({
-        colors: ["#112233", "#445566"],
-        image_id: 1,
-        image: { id: 1, name: "mock", path: "/tmp/x.mp4", colors: ["#112233", "#445566"] },
-      }),
       importImages: vi.fn().mockResolvedValue({ status: "processing", total: 0 }),
       importWebWallpaper: vi.fn().mockResolvedValue(null),
       cancelImport: vi.fn().mockResolvedValue({ status: "cancelled", batch_id: "" }),
@@ -198,10 +186,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
       exported: 1,
       failed: 0,
     }),
-    checkYtDlp: vi.fn().mockResolvedValue({ available: true }),
-    startYoutubeDownload: vi.fn().mockResolvedValue({ jobId: "test-job" }),
-    cancelYoutubeDownload: vi.fn().mockResolvedValue({ canceled: true }),
-    onYoutubeDownloadEvent: vi.fn().mockReturnValue(() => {}),
 
     logToMain: vi.fn(),
   };

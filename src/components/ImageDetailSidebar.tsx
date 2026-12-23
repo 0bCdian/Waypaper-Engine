@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { HexColorPicker } from "react-colorful";
 import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useImagesStore } from "../stores/images";
@@ -938,7 +938,6 @@ function PaletteSwatchChip({
 }
 
 function ImageDetailSidebar() {
-  const navigate = useNavigate();
   const { selectedImage, isOpen, close } = useImageDetailStore(
     useShallow((s) => ({
       selectedImage: s.selectedImage,
@@ -1376,21 +1375,6 @@ function ImageDetailSidebar() {
                 }
                 return null;
               })()}
-
-              {selectedImage.media_type === "video" && (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm w-full"
-                  onClick={async () => {
-                    if (!(await requestClose())) return;
-                    navigate("/loop-studio", {
-                      state: { imageId: selectedImage.id },
-                    });
-                  }}
-                >
-                  Open in Loop Studio
-                </button>
-              )}
 
               {/* Editable name */}
               <div className="space-y-1">

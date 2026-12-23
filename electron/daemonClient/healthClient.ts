@@ -17,10 +17,6 @@ export class HealthClient {
     }
   }
 
-  async getCapabilities(): Promise<{ ffmpeg_available: boolean }> {
-    return this.t.request<{ ffmpeg_available: boolean }>("GET", "/capabilities");
-  }
-
   async shutdown(): Promise<void> {
     await this.t.request("POST", "/shutdown");
   }

@@ -228,26 +228,6 @@ export interface ImportWebWallpaperRequest {
   folder_id?: number | null;
 }
 
-export interface VideoLoopExportRequest {
-  in_seconds: number;
-  out_seconds: number;
-  preset: "webm_vp9" | "mp4_h264" | string;
-  action: "replace" | "import_new" | string;
-  folder_id?: number | null;
-  /** Midpoint split + FFmpeg xfade (output slightly shorter than span); falls back to plain trim if unsupported. */
-  blend_halves?: boolean;
-}
-
-export interface VideoLoopExportResult {
-  action: string;
-  image_id: number;
-  path: string;
-}
-
-export interface ExtractVideoPaletteRequest {
-  time_seconds: number;
-}
-
 export interface DeleteImagesRequest {
   ids: number[];
 }
