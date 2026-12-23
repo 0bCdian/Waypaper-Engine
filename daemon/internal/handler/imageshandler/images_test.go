@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/handler/httpjson"
 	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/testutil"
@@ -32,7 +33,7 @@ func TestImageHandler_List(t *testing.T) {
 			}, nil
 		},
 	}
-	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/images?page=1&per_page=50", nil)
@@ -53,7 +54,7 @@ func TestImageHandler_Get_Found(t *testing.T) {
 			return &img, nil
 		},
 	}
-	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/images/42", nil)
@@ -73,7 +74,7 @@ func TestImageHandler_Get_NotFound(t *testing.T) {
 			return nil, store.ErrNotFound
 		},
 	}
-	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/images/999", nil)
@@ -84,7 +85,7 @@ func TestImageHandler_Get_NotFound(t *testing.T) {
 }
 
 func TestImageHandler_Get_BadID(t *testing.T) {
-	h := NewImageHandler(&testutil.MockImageStore{}, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(&testutil.MockImageStore{}, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/images/abc", nil)
@@ -106,7 +107,7 @@ func TestImageHandler_Delete(t *testing.T) {
 	monStateStore := &testutil.MockMonitorStateStore{}
 	histStore := &testutil.MockHistoryStore{}
 	playlistStore := &testutil.MockPlaylistStore{}
-	h := NewImageHandler(imgStore, monStateStore, histStore, playlistStore, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, monStateStore, histStore, playlistStore, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodDelete, "/images", strings.NewReader(`{"ids":[1,2]}`))
@@ -119,13 +120,45 @@ func TestImageHandler_Delete(t *testing.T) {
 	assert.Equal(t, float64(2), body["deleted"])
 }
 
+func TestImageHandler_DeleteUpdatesRunningPlaylists(t *testing.T) {
+	images := []store.PlaylistImage{{ImageID: 1}, {ImageID: 2}, {ImageID: 3}}
+	imgStore := &testutil.MockImageStore{
+		GetByIDFn: func(_ context.Context, id int) (*store.Image, error) {
+			return &store.Image{ID: id}, nil
+		},
+		DeleteFn: func(_ context.Context, ids []int) (int, error) { return len(ids), nil },
+	}
+	playlistStore := &testutil.MockPlaylistStore{
+		GetAllFn: func(context.Context) ([]store.Playlist, error) {
+			return []store.Playlist{{ID: 7, Images: images}, {ID: 8, Images: images[2:]}}, nil
+		},
+		UpdateFn: func(context.Context, int, map[string]any) (*store.Playlist, error) { return nil, nil },
+	}
+	var published []events.Event
+	bus := &testutil.MockBus{PublishFn: func(e events.Event) { published = append(published, e) }}
+	var reconciled []int
+	h := NewImageHandler(imgStore, &testutil.MockMonitorStateStore{}, &testutil.MockHistoryStore{}, playlistStore, nil, bus, nil,
+		func(_ context.Context, id int) error {
+			reconciled = append(reconciled, id)
+			return nil
+		})
+
+	w := httptest.NewRecorder()
+	h.Delete(w, httptest.NewRequest(http.MethodDelete, "/images", strings.NewReader(`{"ids":[1,2]}`)))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []int{7}, reconciled)
+	require.Len(t, published, 1)
+	assert.Equal(t, map[string]any{"domain": "images", "deleted_ids": []int{1, 2}}, published[0].Data)
+}
+
 func TestImageHandler_Tags(t *testing.T) {
 	imgStore := &testutil.MockImageStore{
 		GetAllTagsFn: func(_ context.Context) ([]string, error) {
 			return []string{"nature", "city"}, nil
 		},
 	}
-	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/images/tags", nil)
@@ -163,7 +196,7 @@ func TestImageHandler_Update(t *testing.T) {
 			return &img, nil
 		},
 	}
-	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	// Use a name that does not require an actual os.Rename: patch with same
 	// name as current so the handler takes the no-op branch (delete from updates).
@@ -181,7 +214,7 @@ func TestImageHandler_Update(t *testing.T) {
 }
 
 func TestImageHandler_Update_BadField(t *testing.T) {
-	h := NewImageHandler(&testutil.MockImageStore{}, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(&testutil.MockImageStore{}, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPatch, "/images/42",
@@ -199,7 +232,7 @@ func TestImageHandler_Update_InvalidName(t *testing.T) {
 			return &sample, nil
 		},
 	}
-	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	// Empty name should fail validation.
@@ -212,7 +245,7 @@ func TestImageHandler_Update_InvalidName(t *testing.T) {
 }
 
 func TestImageHandler_CancelImport_EmptyBatchID(t *testing.T) {
-	h := NewImageHandler(&testutil.MockImageStore{}, nil, nil, nil, nil, &testutil.MockBus{}, nil)
+	h := NewImageHandler(&testutil.MockImageStore{}, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/images/cancel-import",

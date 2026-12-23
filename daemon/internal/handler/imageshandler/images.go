@@ -34,6 +34,7 @@ type ImageHandler struct {
 	processor         *img.Processor
 	bus               events.Bus
 	registry          backend.Registry
+	reconcilePlaylist func(ctx context.Context, playlistID int) error
 }
 
 // NewImageHandler creates an ImageHandler.
@@ -45,6 +46,7 @@ func NewImageHandler(
 	processor *img.Processor,
 	bus events.Bus,
 	registry backend.Registry,
+	reconcilePlaylist func(ctx context.Context, playlistID int) error,
 ) *ImageHandler {
 	return &ImageHandler{
 		store:             store,
@@ -54,6 +56,7 @@ func NewImageHandler(
 		processor:         processor,
 		bus:               bus,
 		registry:          registry,
+		reconcilePlaylist: reconcilePlaylist,
 	}
 }
 
@@ -433,6 +436,7 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Collect file paths before deletion so we can clean up disk afterward.
 	// Also purge all DB references to each image before removing the image row.
 	var paths []string
+	affectedPlaylists := map[int]struct{}{}
 	for _, id := range req.IDs {
 		img, err := h.store.GetByID(r.Context(), id)
 		if err != nil {
@@ -448,9 +452,13 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			paths = append(paths, img.WebMeta.PackageRoot)
 		}
 
-		if _, purgeErr := store.PurgeImageReferences(r.Context(), id,
-			h.monitorStateStore, h.historyStore, h.playlistStore); purgeErr != nil {
+		purged, purgeErr := store.PurgeImageReferences(r.Context(), id,
+			h.monitorStateStore, h.historyStore, h.playlistStore)
+		if purgeErr != nil {
 			slog.Warn("images: failed to purge references for image", "id", id, "error", purgeErr)
+		}
+		for _, playlistID := range purged.PlaylistsAffected {
+			affectedPlaylists[playlistID] = struct{}{}
 		}
 	}
 
@@ -466,8 +474,14 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	h.bus.Publish(events.Event{
 		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
+		Data: map[string]any{"domain": "images", "deleted_ids": req.IDs},
 	})
+
+	for playlistID := range affectedPlaylists {
+		if err := h.reconcilePlaylist(r.Context(), playlistID); err != nil {
+			slog.Warn("images: playlist reconcile after delete", "playlist_id", playlistID, "error", err)
+		}
+	}
 
 	httpjson.WriteJSON(w, http.StatusOK, DeleteImagesResponse{Deleted: count})
 }

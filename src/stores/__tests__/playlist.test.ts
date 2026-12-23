@@ -221,6 +221,17 @@ describe("usePlaylistStore", () => {
     expect(usePlaylistStore.getState().playlist.images).toHaveLength(3);
   });
 
+  it("dropDeletedImages removes the images without changing the unsaved state", () => {
+    const store = usePlaylistStore.getState();
+    act(() => {
+      store.addImagesToPlaylist([1, 2, 3]);
+      store.markClean();
+      store.dropDeletedImages([2, 99]);
+    });
+    expect(usePlaylistStore.getState().playlist.images.map((img) => img.image_id)).toEqual([1, 3]);
+    expect(usePlaylistStore.getState().isDirty).toBe(false);
+  });
+
   it("markClean resets isDirty to false", () => {
     act(() => {
       usePlaylistStore.getState().addImagesToPlaylist([1]);

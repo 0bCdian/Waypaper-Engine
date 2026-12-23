@@ -55,6 +55,7 @@ interface Actions {
   setName: (newName: string) => void;
   movePlaylistArrayOrder: (newlyOrderedArray: PlaylistImage[]) => void;
   removeImagesFromPlaylist: (imageIds: Set<number>) => void;
+  dropDeletedImages: (imageIds: number[]) => void;
   clearPlaylist: () => void;
   readPlaylist: () => rendererPlaylist;
   setPlaylist: (newPlaylist: rendererPlaylist) => void;
@@ -241,6 +242,13 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
         playlistImagesTimeSet: newTimesSet,
       };
     });
+  },
+
+  dropDeletedImages: (imageIds) => {
+    const { isDirty, playlistImagesSet, removeImagesFromPlaylist } = get();
+    if (!imageIds.some((id) => playlistImagesSet.has(id))) return;
+    removeImagesFromPlaylist(new Set(imageIds));
+    set({ isDirty });
   },
 
   clearPlaylist: () => {

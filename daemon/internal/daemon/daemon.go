@@ -161,7 +161,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 		Health: healthhandler.NewHealthHandler(opts.Version, shutdownFn, backendReady),
 		Images: imageshandler.NewImageHandler(
 			opts.DB.ImageStore(), opts.DB.MonitorStateStore(), opts.DB.HistoryStore(), opts.DB.PlaylistStore(),
-			processor, bus, opts.Registry,
+			processor, bus, opts.Registry, playlistMgr.ReconcileAfterPlaylistUpdate,
 		),
 		Playlists: playlistshandler.NewPlaylistHandler(opts.DB.PlaylistStore(), opts.DB.StateStore(), playlistMgr, bus, monManager),
 		Monitors:  monitorshandler.NewMonitorHandler(monManager),

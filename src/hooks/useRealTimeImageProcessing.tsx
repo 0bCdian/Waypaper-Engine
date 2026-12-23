@@ -2,6 +2,7 @@ import { useEffect, startTransition } from "react";
 import { useImagesStore } from "../stores/images";
 import { useImageProcessingStore } from "../stores/imageProcessingStore";
 import { useToastStore } from "../stores/toastStore";
+import { usePlaylistStore } from "../stores/playlist";
 import { logger } from "../utils/logger";
 import { daemonClient } from "@/client";
 import type {
@@ -68,7 +69,10 @@ export function useRealTimeImageProcessing() {
       }),
 
       daemonClient.on("gallery_changed", (data) => {
-        if ((data as { domain?: string })?.domain === "images") reQueryAfter(300);
+        const payload = data as { domain?: string; deleted_ids?: number[] };
+        if (payload?.domain !== "images") return;
+        if (payload.deleted_ids) usePlaylistStore.getState().dropDeletedImages(payload.deleted_ids);
+        reQueryAfter(300);
       }),
     ];
 
