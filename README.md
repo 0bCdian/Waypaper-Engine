@@ -130,7 +130,7 @@ Once it's running you have the whole CLI: `waypaper-daemon set`, `random`, `next
 Grab the script as a file from [`readme_files/wal-hook-example.sh`](readme_files/wal-hook-example.sh).
 
 > [!NOTE]
-> The full event list and JSON payloads live in [daemon/API_CONTRACT.md](daemon/API_CONTRACT.md#server-sent-events-sse). If you'd rather skip the CLI, any HTTP client that connects to the Unix socket works too: `curl --unix-socket "$XDG_RUNTIME_DIR/waypaper-engine.sock" http://localhost/events`.
+> The full event list and JSON payloads live in [docs/reference/events.md](docs/reference/events.md). If you'd rather skip the CLI, any HTTP client that connects to the Unix socket works too: `curl --unix-socket "$XDG_RUNTIME_DIR/waypaper-engine.sock" http://localhost/events`.
 
 ---
 
@@ -171,7 +171,7 @@ Waypaper-Engine/
 └── packaging/       # Distro / AppImage notes
 ```
 
-**Daemon control-plane refactor** — Checklist and design: [`daemon/docs/control-refactor-plan.md`](daemon/docs/control-refactor-plan.md). Config and backend activation policy: [`daemon/internal/control`](daemon/internal/control) (`Controller`). Wallpaper restore: [`daemon/internal/wallpaper`](daemon/internal/wallpaper) (`Restore`, `StartDeferredDaemonRestore`). **GET/PATCH `/config/backend`** is removed; use **`/config/backends/{backend}`** (see [API contract](daemon/API_CONTRACT.md)).
+**Daemon control-plane refactor** — Checklist and design: [`daemon/docs/control-refactor-plan.md`](daemon/docs/control-refactor-plan.md). Config and backend activation policy: [`daemon/internal/control`](daemon/internal/control) (`Controller`). Wallpaper restore: [`daemon/internal/wallpaper`](daemon/internal/wallpaper) (`Restore`, `StartDeferredDaemonRestore`). **GET/PATCH `/config/backend`** is removed; use **`/config/backends/{backend}`** (see the [HTTP API](docs/reference/api.md)).
 
 _If something breaks or you have an idea, open an issue, I'll try to get them whenever I have the time._
 

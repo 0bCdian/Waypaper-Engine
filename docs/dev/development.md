@@ -19,7 +19,7 @@ A broken daemon build means no UI, so check the Go errors first.
 | Path | What's there |
 | --- | --- |
 | `daemon/` | Go daemon and CLI. Owns all state. |
-| `daemon/docs/openapi.yaml` | API description; `daemon/API_CONTRACT.md` is the prose contract. |
+| `daemon/docs/openapi.yaml` | API description. |
 | `electron/` | Main process: window, IPC, daemon HTTP client, preload bridge. |
 | `src/` | React renderer (Vite): routes, components, stores, themes. |
 | `shared/` | Types and helpers used by `electron/` and `src/`. |
@@ -70,8 +70,8 @@ make install-system DESTDIR="$pkgdir" INSTALL_PREFIX_SYSTEM=/usr
 
 ## Adding a feature
 
-- New endpoint: handler in `daemon/internal/handler/<group>/`, route in `daemon/internal/server/routes.go`, schema in `openapi.yaml` and `API_CONTRACT.md`, then `pnpm run generate:types`.
-- New SSE event: constant in `daemon/internal/events/types.go`, then `API_CONTRACT.md`, `electron/daemon-go-types.ts` and [Events](/reference/events).
+- New endpoint: handler in `daemon/internal/handler/<group>/`, route in `daemon/internal/server/routes.go`, schema in `openapi.yaml`, then `pnpm run generate:types`.
+- New SSE event: constant in `daemon/internal/events/types.go`, then `electron/daemon-go-types.ts` and [Events](/reference/events).
 - New config key: Go struct and default in `daemon/internal/config/`, then [Config](/reference/config).
 - New or changed CLI command: regenerate `docs/reference/cli.md` (command above).
 - Keep Go types, `electron/daemon-go-types.ts` and `src/types/` in sync.

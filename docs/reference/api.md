@@ -23,13 +23,13 @@ Failures return a non-2xx status and:
 
 ## Routes
 
-`{id}` is an integer.
+`{id}` is an integer. Right after the daemon starts, requests that change what's on screen wait until the backend is ready (`backend_ready` in `/healthz`).
 
 ### Health and daemon
 
 | Method | Path | Notes |
 | ------ | ---- | ----- |
-| GET | `/healthz` | `status: "ok"`. |
+| GET | `/healthz` | `status: "ok"`, `backend_ready`. |
 | GET | `/info` | `version`, `pid`, `hostname`, `uptime`, `go_version`, `os`, `arch`. |
 | GET | `/capabilities` | `ffmpeg_available`. |
 | POST | `/shutdown` | Replies `{"status":"shutting_down"}`, then stops. |
@@ -50,7 +50,7 @@ Failures return a non-2xx status and:
 | POST | `/images/select-all` | Body: `selected` (bool). |
 | GET | `/images/{id}` | One image. |
 | PATCH | `/images/{id}` | Update metadata. Patching `name` renames the file on disk. |
-| GET | `/images/{id}/thumbnail` | WebP. Query: `resolution` (`default`, `720p`, `1080p`, `1440p`, `4k`). |
+| GET | `/images/{id}/thumbnail` | Returns `path` to the WebP file. Query: `resolution` (`default`, `720p`, `1080p`, `1440p`, `4k`). |
 | GET | `/images/{id}/raw` | The original file. |
 | POST | `/images/{id}/ensure-browser-preview` | Build an H.264 preview for a video if missing; `?force=1` rebuilds. Needs ffmpeg. |
 | POST | `/images/{id}/video-loop-export` | Body: `in_seconds`, `out_seconds`, `preset`, `action`, optional `folder_id`, `blend_halves`. |
@@ -60,7 +60,7 @@ Failures return a non-2xx status and:
 
 | Method | Path | Notes |
 | ------ | ---- | ----- |
-| GET | `/wallpaper/current` | Current wallpaper per monitor. |
+| GET | `/wallpaper/current` | Current wallpaper per monitor, for connected monitors on the active backend. |
 | POST | `/wallpaper/set` | Body: `image_id`, `monitor` or `monitors`, `mode` (`individual`, `clone`, `extend`). |
 | POST | `/wallpaper/random` | Optional body: `monitor` (default `*`), `mode` (default `individual`). |
 | POST | `/wallpaper/history/previous`, `/wallpaper/history/next` | Step back or forward through history without logging the replay. `404` at either end. |
@@ -70,11 +70,11 @@ Failures return a non-2xx status and:
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/playlists` | List. |
-| POST | `/playlists` | Create. Returns `201`. |
+| POST | `/playlists` | Create, see below. Returns `201`. |
 | GET | `/playlists/{id}` | One playlist. |
 | PATCH | `/playlists/{id}` | Update. |
 | DELETE | `/playlists/{id}` | Delete. |
-| POST | `/playlists/{id}/start` | Body: `monitors` (list), `extend` (bool). |
+| POST | `/playlists/{id}/start` | Body: `monitors` (list, default all connected), `extend` (bool). Disconnected monitors are remembered for the next start; `400` if none is connected. |
 | POST | `/playlists/{id}/stop` | |
 | POST | `/playlists/{id}/pause` | |
 | POST | `/playlists/{id}/resume` | |
@@ -87,6 +87,18 @@ Failures return a non-2xx status and:
 | POST | `/playlists/active/resume` | Resume all. Returns `resumed`. |
 | POST | `/playlists/active/next` | Advance all. Returns `advanced`. |
 | POST | `/playlists/active/previous` | Step all back. Returns `reversed`. |
+
+Body for `POST /playlists`, here a timer that rotates every 5 minutes:
+
+```json
+{
+  "name": "Evening rotation",
+  "configuration": { "type": "timer", "interval": 300, "order": "ordered" },
+  "images": [{ "image_id": 1 }, { "image_id": 5 }]
+}
+```
+
+For `time_of_day`, give each image a `time` in minutes since midnight: `{ "image_id": 1, "time": 480 }` is 08:00.
 
 ### Folders
 

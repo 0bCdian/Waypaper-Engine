@@ -876,7 +876,6 @@ export interface components {
       /** @example ok */
       status?: string;
     };
-    /** @description See API_CONTRACT.md "Error format" */
     APIError: {
       error?: string;
       code?: number;

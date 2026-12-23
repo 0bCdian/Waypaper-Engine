@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot: GET /wallpaper/current (daemon/API_CONTRACT.md), take image_path,
+# One-shot: GET /wallpaper/current (docs/reference/api.md), take image_path,
 # optionally resolve media_type via GET /images/{id}, then run pywal or matugen.
 # Useful after login or in systemd/hyprland exec-once to match the wallpaper
 # already applied by Waypaper Engine.
