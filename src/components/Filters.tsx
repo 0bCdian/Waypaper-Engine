@@ -192,7 +192,6 @@ function Filters() {
     for (const raw of loadGalleryFilterInputHistory()) {
       const v = raw.trim();
       if (!v || selected.has(v) || seen.has(v)) continue;
-      // oxlint-disable-next-line react-doctor/js-set-map-lookups -- string.includes for substring match; not array membership
       if (q && !v.toLowerCase().includes(q)) continue;
       seen.add(v);
       out.push({ label: v, value: v });

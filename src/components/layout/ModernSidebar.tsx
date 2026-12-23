@@ -212,6 +212,7 @@ export const IconRailSidebar: React.FC = () => {
 
   return (
     <LazyMotion features={domAnimation}>
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover only widens the rail; its links work without it */}
       <aside
         className="neo-sidebar relative bg-base-100 border-r flex flex-col shrink-0 overflow-hidden"
         style={{

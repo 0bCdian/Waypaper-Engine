@@ -1044,7 +1044,6 @@ function ImageDetailSidebar() {
   }
 
   // Refetches tag suggestions when sidebar opens; `isOpen` is flipped by external zustand store callers.
-  // oxlint-disable-next-line react-doctor/no-effect-event-handler
   useEffect(() => {
     if (isOpen) {
       void daemonClient
@@ -1302,7 +1301,12 @@ function ImageDetailSidebar() {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-base-300 px-4 py-3">
           <h3 className="text-base font-semibold text-base-content">Image Details</h3>
-          <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={requestClose}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-square"
+            aria-label="Close"
+            onClick={requestClose}
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
@@ -1592,6 +1596,7 @@ function ImageDetailSidebar() {
               aria-label="Dismiss color picker"
               onClick={closePalettePopover}
             />
+            {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops the press from reaching the sidebar behind it */}
             <div
               role="dialog"
               aria-modal="true"

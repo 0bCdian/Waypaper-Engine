@@ -20,7 +20,6 @@ export function parseHeader(css: string): HeaderMeta | null {
   });
   const fields: Record<string, string> = {};
   for (const line of lines) {
-    // oxlint-disable-next-line react-doctor/js-set-map-lookups -- string.indexOf to find first ":" delimiter; not an array membership check
     const eq = line.indexOf(":");
     if (eq <= 0) continue;
     const key = line.slice(0, eq).trim();

@@ -105,21 +105,17 @@ export async function importMediaDrop(
   otherPaths: string[],
 ): Promise<void> {
   const folderId = useFoldersStore.getState().currentFolderId ?? undefined;
-  if (manifestPaths.length > 0) {
-    for (const p of manifestPaths) {
-      void daemonClient.importWebWallpaper(p, folderId).catch((err) => {
-        logger.error("Web wallpaper import failed:", p, err);
-        notifyWebWallpaperImportFailed(p, err);
-      });
-    }
+  for (const p of manifestPaths) {
+    void daemonClient.importWebWallpaper(p, folderId).catch((err) => {
+      logger.error("Web wallpaper import failed:", p, err);
+      notifyWebWallpaperImportFailed(p, err);
+    });
   }
   if (mediaPaths.length > 0) {
     await daemonClient.importImages(mediaPaths);
   }
-  if (otherPaths.length > 0) {
-    for (const p of otherPaths) {
-      void openImagesStore.getState().importDroppedDirectory(p);
-    }
+  for (const p of otherPaths) {
+    void openImagesStore.getState().importDroppedDirectory(p);
   }
 }
 

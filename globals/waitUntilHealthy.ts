@@ -6,7 +6,6 @@ export async function waitUntilHealthy<T>(
   const deadline = Date.now() + deadlineMs;
   for (;;) {
     try {
-      // oxlint-disable-next-line react-doctor/async-await-in-loop -- polling: each attempt must finish before the next
       return await check();
     } catch (error) {
       if (Date.now() + intervalMs > deadline) throw error;
