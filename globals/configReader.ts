@@ -163,6 +163,12 @@ class ConfigReader extends EventEmitter {
       },
       backend: {
         type: "awww",
+        selection_mode: "fixed",
+        auto_priorities: {
+          image: ["awww", "hyprpaper", "swaybg", "feh", "wal-qt"],
+          video: ["mpvpaper", "wal-qt"],
+          web: ["wal-qt"],
+        },
         awww: {
           transition_type: "wipe",
           transition_step: 90,
@@ -176,6 +182,7 @@ class ConfigReader extends EventEmitter {
           fill_color: "000000",
           filter_type: "Lanczos3",
           invert_y: false,
+          daemon_format: "",
         },
       },
       monitors: {

@@ -78,6 +78,12 @@ const defaultConfig: UnifiedConfig = {
   },
   backend: {
     type: "awww",
+    selection_mode: "fixed",
+    auto_priorities: {
+      image: ["awww", "hyprpaper", "swaybg", "feh", "wal-qt"],
+      video: ["mpvpaper", "wal-qt"],
+      web: ["wal-qt"],
+    },
   },
   monitors: {
     selected_monitors: [],

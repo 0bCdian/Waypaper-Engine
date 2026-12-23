@@ -147,7 +147,7 @@ describe("fitMonitorLayout", () => {
   const box = { width: 600, height: 400 };
 
   function monitor(name: string, width: number, height: number, x: number, y: number): Monitor {
-    return { name, width, height, x, y, scale: 1, refresh_rate: 60, transform: 0 };
+    return { name, width, height, x, y, scale: 1, refresh_rate: 60, transform: 0, enabled: true };
   }
 
   it("fits stacked monitors by height so the layout never exceeds the box", () => {

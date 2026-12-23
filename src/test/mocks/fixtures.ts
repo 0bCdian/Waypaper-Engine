@@ -27,7 +27,6 @@ export function sampleImage(id: number, overrides?: Partial<Image>): Image {
       "4k": `/tmp/thumbs/${id}_4k.jpg`,
     },
     preview_path: "",
-    web_meta: null,
     folder_id: null,
     ...overrides,
   };
@@ -62,6 +61,7 @@ export function sampleMonitor(name: string, overrides?: Partial<Monitor>): Monit
     scale: 1.0,
     refresh_rate: 60.0,
     transform: 0,
+    enabled: true,
     ...overrides,
   };
 }
