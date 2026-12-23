@@ -151,6 +151,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
               inputRef.current?.focus();
             }}
             type="button"
+            aria-label="Clear search"
           >
             <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path

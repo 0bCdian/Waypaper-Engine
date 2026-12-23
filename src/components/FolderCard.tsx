@@ -192,7 +192,7 @@ function FolderCard({ folder }: FolderCardProps) {
           {isRenaming ? (
             renameInput
           ) : (
-            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- stopPropagation guard so click on the name doesn't activate the card
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- stopPropagation guard so click on the name doesn't activate the card
             <p
               className="neo-folder-name w-full overflow-hidden truncate text-ellipsis text-lg font-medium flex items-center gap-2"
               onClick={(e) => e.stopPropagation()}

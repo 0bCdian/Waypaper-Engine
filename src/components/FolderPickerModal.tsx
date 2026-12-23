@@ -67,6 +67,7 @@ function FolderTreeItem({ folder, level, selectedId, onSelect }: FolderTreeItemP
         <button
           type="button"
           className="btn btn-ghost btn-xs btn-square"
+          aria-label={expanded ? "Collapse folder" : "Expand folder"}
           onClick={(e) => {
             e.stopPropagation();
             void handleToggle();
@@ -146,7 +147,6 @@ function FolderPickerModal() {
   const newFolderInputRef = useRef<HTMLInputElement>(null);
 
   // Bridges global zustand `isOpen` (flipped by external callers via useFolderPickerStore) to imperative <dialog>.
-  // oxlint-disable-next-line react-doctor/no-effect-event-handler
   useEffect(() => {
     if (isOpen) {
       fetchRootFolders().then(setRootFolders);
