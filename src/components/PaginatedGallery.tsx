@@ -3,6 +3,7 @@ import { useDroppable } from "@dnd-kit/react";
 import BottomDock from "./BottomDock";
 import EmptyFolder from "./EmptyFolder";
 import FolderCard from "./FolderCard";
+import { useGalleryControls } from "../hooks/useGalleryControls";
 import { useImagePagination } from "../hooks/useImagePagination";
 import { galleryHasActiveFilters } from "../utils/galleryFilterTokens";
 import { LazyMotion, m, AnimatePresence, domAnimation } from "framer-motion";
@@ -68,6 +69,7 @@ type PaginatedGalleryProps = {
 
 function PaginatedGallery({ onMarqueePointerDown, gridRef, marqueeRef }: PaginatedGalleryProps) {
   const { imagesToShow, handlePageChange, currentPage, totalPages } = useImagePagination();
+  useGalleryControls(gridRef);
   const folders = useFoldersStore((s) => s.folders);
   const currentFolderId = useFoldersStore((s) => s.currentFolderId);
   const createdFolderId = useFoldersStore((s) => s.createdFolderId);

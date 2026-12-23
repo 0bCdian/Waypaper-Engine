@@ -39,7 +39,7 @@ const FolderIconLarge = ({ className }: { className?: string }) => (
 
 const EMPTY_ICON = (
   <div className="flex size-full items-center justify-center">
-    <FolderIconLarge className="size-16 text-primary transition-all duration-300 group-hover:scale-110" />
+    <FolderIconLarge className="card-scaled size-16 text-primary transition-all duration-300 group-hover:scale-110" />
   </div>
 );
 
@@ -202,7 +202,7 @@ function FolderCard({ folder }: FolderCardProps) {
         <div className="neo-folder-preview w-full aspect-[3/2] bg-primary/15 overflow-hidden">
           {previewGrid ?? EMPTY_ICON}
         </div>
-        <div className="neo-folder-caption absolute bottom-0 w-full bg-base-100/90 px-2 py-1.5 text-base-content">
+        <div className="neo-folder-caption card-scaled absolute bottom-0 w-full bg-base-100/90 px-2 py-1.5 text-base-content">
           {isRenaming ? (
             renameInput
           ) : (

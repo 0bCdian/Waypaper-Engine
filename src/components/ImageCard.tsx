@@ -9,6 +9,7 @@ import { usePlaylistStore } from "../stores/playlist";
 import { useDesignSystemStore } from "../stores/designSystemStore";
 import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
+import { useGalleryZoomStore } from "../stores/galleryZoomStore";
 import { useToastStore } from "../stores/toastStore";
 import { useLiveWallpaperStore } from "../stores/liveWallpaperStore";
 import { buildImageMenuItems } from "../utils/contextMenuItems";
@@ -26,10 +27,6 @@ import { Card } from "./ui/Card";
 interface ImageCardProps {
   Image: rendererImage;
 }
-
-// Card width per grid breakpoint in PaginatedGallery; lets the browser pick the smallest adequate thumbnail.
-const THUMB_SIZES =
-  "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, (min-width: 640px) 50vw, 100vw";
 
 function thumbSrcSet(thumbs: rendererImage["thumbnails"]): string | undefined {
   const candidates = [
@@ -57,6 +54,7 @@ function formatDuration(seconds?: number): string {
 
 function ImageCard({ Image }: ImageCardProps) {
   const imgRef = useRef<HTMLImageElement>(null);
+  const thumbSizes = useGalleryZoomStore((s) => `calc(max(12rem, 14vw) * ${s.zoom * 1.25})`);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cancelVideoHoverPlayRef = useRef<(() => void) | null>(null);
   const imgErrorCountRef = useRef(0);
@@ -182,6 +180,7 @@ function ImageCard({ Image }: ImageCardProps) {
       startRename();
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
+      clearGallerySelection();
       handleDoubleClick();
     }
   };
@@ -344,7 +343,7 @@ function ImageCard({ Image }: ImageCardProps) {
         className={rasterClass}
         src={rasterImgSrc}
         srcSet={srcSet}
-        sizes={srcSet ? THUMB_SIZES : undefined}
+        sizes={srcSet ? thumbSizes : undefined}
         alt={Image.name}
         draggable={false}
         loading="lazy"
@@ -361,7 +360,7 @@ function ImageCard({ Image }: ImageCardProps) {
       id={Image.name}
       onChange={handleCheckboxChange}
       type="checkbox"
-      className="checkbox-success checkbox checkbox-sm absolute right-2 top-2 z-20 rounded-xs opacity-0 checked:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100"
+      className="card-scaled checkbox-success checkbox checkbox-sm absolute right-2 top-2 z-20 rounded-xs opacity-0 checked:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100"
     />
   );
 
@@ -369,7 +368,7 @@ function ImageCard({ Image }: ImageCardProps) {
     <button
       type="button"
       onClick={handleOpenDetail}
-      className="btn btn-ghost btn-xs btn-square absolute left-2 top-2 z-20 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100"
+      className="card-scaled btn btn-ghost btn-xs btn-square absolute left-2 top-2 z-20 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100"
       title="Edit details"
     >
       <svg
@@ -388,14 +387,14 @@ function ImageCard({ Image }: ImageCardProps) {
   );
 
   const liveTag = liveDisplays && (
-    <span className="pointer-events-none absolute left-2 top-2 z-10 max-w-[70%] truncate rounded-[var(--wp-radius-sm)] bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-content group-hover:opacity-0 group-has-[:focus-visible]:opacity-0">
+    <span className="card-scaled pointer-events-none absolute left-2 top-2 z-10 max-w-[70%] truncate rounded-[var(--wp-radius-sm)] bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-content group-hover:opacity-0 group-has-[:focus-visible]:opacity-0">
       {liveDisplays}
     </span>
   );
   const liveClass = liveDisplays ? " outline-3 outline-offset-2 outline-primary" : "";
 
   const durationBadge = isVideo && durationLabel && (
-    <div className="pointer-events-none absolute right-2 bottom-2 z-20 rounded bg-base-content/70 px-1.5 py-0.5 text-[10px] font-semibold text-base-100">
+    <div className="card-scaled pointer-events-none absolute right-2 bottom-2 z-20 rounded bg-base-content/70 px-1.5 py-0.5 text-[10px] font-semibold text-base-100">
       {durationLabel}
     </div>
   );
@@ -456,7 +455,7 @@ function ImageCard({ Image }: ImageCardProps) {
         >
           {mediaPreview}
           {durationBadge}
-          <div className="neo-polaroid-caption pointer-events-none group-hover:pointer-events-auto group-has-[:focus-visible]:pointer-events-auto relative z-20">
+          <div className="neo-polaroid-caption card-scaled pointer-events-none group-hover:pointer-events-auto group-has-[:focus-visible]:pointer-events-auto relative z-20">
             {caption}
           </div>
         </div>
@@ -496,7 +495,7 @@ function ImageCard({ Image }: ImageCardProps) {
       >
         {mediaPreview}
         {durationBadge}
-        <div className="pointer-events-none group-hover:pointer-events-auto group-has-[:focus-visible]:pointer-events-auto absolute bottom-0 z-20 w-full bg-base-content/75 p-2 pl-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 text-base-100">
+        <div className="card-scaled pointer-events-none group-hover:pointer-events-auto group-has-[:focus-visible]:pointer-events-auto absolute bottom-0 z-20 w-full bg-base-content/75 p-2 pl-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 text-base-100">
           {caption}
         </div>
         <div

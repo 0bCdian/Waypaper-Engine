@@ -1,4 +1,10 @@
 /* Waypaper design token layer — sits on top of DaisyUI, below components */
+@property --wp-gallery-min-col {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 192px;
+}
+
 :root {
   /* UI Scale — set by designSystemStore; components opt-in via --wp-text-* tokens */
   --wp-font-scale: 1;
@@ -51,13 +57,14 @@
   --wp-display-weight: 700;
 
   /* Gallery (PaginatedGallery): column floor + scroll padding — tightened when vertical space is scarce */
-  --wp-gallery-min-col: max(12rem, 16vw);
+  --wp-gallery-min-col: calc(max(12rem, 16vw) * var(--wp-gallery-zoom, 1));
+  --wp-card-scale: clamp(0.6, var(--wp-gallery-min-col) / 12rem, 1);
   --wp-gallery-scroll-padding: 1rem;
 }
 
 @media (max-height: 1080px) {
   :root {
-    --wp-gallery-min-col: max(12rem, 12vw);
+    --wp-gallery-min-col: calc(max(12rem, 12vw) * var(--wp-gallery-zoom, 1));
     --wp-gallery-scroll-padding: 0.625rem;
   }
 }
@@ -97,6 +104,10 @@
 }
 
 /* ── Component primitives ──────────────────────────────────────── */
+
+.card-scaled {
+  zoom: var(--wp-card-scale);
+}
 
 .btn-control {
   --btn-color: var(--wp-control);
