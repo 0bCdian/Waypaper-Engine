@@ -36,7 +36,7 @@ const PlaylistConfigurationModal = () => {
   const form = useForm({
     defaultValues: {
       type: playlist.configuration.type as PLAYLIST_TYPES_TYPE,
-      order: (playlist.configuration.order ?? null) as PLAYLIST_ORDER_TYPES | null,
+      order: (playlist.configuration.order || null) as PLAYLIST_ORDER_TYPES | null,
       hours: initialHours as string | null,
       minutes: initialMinutes as string | null,
       alwaysStartOnFirstImage: playlist.configuration.always_start_on_first_image,
@@ -117,7 +117,7 @@ const PlaylistConfigurationModal = () => {
       form.setFieldValue("minutes", minutes.toString());
     }
     form.setFieldValue("type", playlist.configuration.type);
-    form.setFieldValue("order", playlist.configuration.order ?? null);
+    form.setFieldValue("order", playlist.configuration.order || null);
     form.setFieldValue(
       "alwaysStartOnFirstImage",
       playlist.configuration.always_start_on_first_image,

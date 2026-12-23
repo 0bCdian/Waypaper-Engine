@@ -18,6 +18,7 @@ describe("useActivePlaylistStore", () => {
   const sampleActive: ActivePlaylistInstance = {
     playlist_id: 1,
     playlist_name: "My Playlist",
+    playlist_type: "manual",
     current_index: 0,
     current_image_id: 42,
     previous_image_id: null,

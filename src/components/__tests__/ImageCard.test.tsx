@@ -136,7 +136,6 @@ function sampleRendererImage(id: number): rendererImage {
       "4k": `/tmp/thumbs/${id}_4k.jpg`,
     },
     preview_path: "",
-    web_meta: null,
     folder_id: null,
     time: null,
   };

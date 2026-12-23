@@ -7,7 +7,7 @@ import {
 } from "../playlistStripReorder";
 
 function rows(ids: number[]): PlaylistImage[] {
-  return ids.map((image_id) => ({ image_id }));
+  return ids.map((image_id) => ({ image_id, time: null }));
 }
 
 describe("reorderPlaylistImagesBySortableMove", () => {

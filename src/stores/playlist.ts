@@ -1,11 +1,11 @@
 import { create } from "zustand";
-import type { PlaylistImage, PlaylistConfiguration } from "../../electron/daemon-go-types";
+import type { PlaylistImage, PlaylistConfigurationInput } from "../../electron/daemon-go-types";
 import type { rendererPlaylist } from "../types/rendererTypes";
 import { sortTimeOfDayPlaylistImages } from "../utils/playlistStripReorder";
 
 const STORAGE_KEY = "waypaper-playlist";
 
-const configurationInitial: PlaylistConfiguration = {
+const configurationInitial: PlaylistConfigurationInput = {
   type: "timer",
   interval: 300,
   order: "ordered",
@@ -51,7 +51,7 @@ interface State {
 
 interface Actions {
   addImagesToPlaylist: (imageIds: number[], insertAt?: number) => void;
-  setConfiguration: (newConfiguration: PlaylistConfiguration) => void;
+  setConfiguration: (newConfiguration: PlaylistConfigurationInput) => void;
   setName: (newName: string) => void;
   movePlaylistArrayOrder: (newlyOrderedArray: PlaylistImage[]) => void;
   removeImagesFromPlaylist: (imageIds: Set<number>) => void;
