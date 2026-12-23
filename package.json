@@ -26,6 +26,7 @@
     "lint:check": "oxlint --deny-warnings src shared electron globals e2e",
     "format": "oxfmt \"src/**/*.{ts,tsx,css}\" \"shared/**/*.{ts,tsx}\" \"electron/**/*.ts\" \"globals/**/*.ts\"",
     "format:check": "oxfmt --check \"src/**/*.{ts,tsx,css}\" \"shared/**/*.{ts,tsx}\" \"electron/**/*.ts\" \"globals/**/*.ts\"",
+    "lint:go": "cd daemon && golangci-lint run",
     "gofmt:check": "bash -c 'out=$(gofmt -l daemon); if [ -n \"$out\" ]; then echo \"$out\"; exit 1; fi'",
     "preview": "vite preview",
     "test": "vitest run",

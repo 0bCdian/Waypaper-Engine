@@ -41,11 +41,11 @@ func newControlClient(cfg *Config) (*controlClient, error) {
 
 	gen, err := walqtclient.NewClient(localHTTPBaseURL, walqtclient.WithHTTPClient(httpClient))
 	if err != nil {
-		return nil, fmt.Errorf("%w: create api client: %v", errUnavailable, err)
+		return nil, fmt.Errorf("%w: create api client: %w", errUnavailable, err)
 	}
 	genLoad, err := walqtclient.NewClient(localHTTPBaseURL, walqtclient.WithHTTPClient(httpLoadClient))
 	if err != nil {
-		return nil, fmt.Errorf("%w: create load api client: %v", errUnavailable, err)
+		return nil, fmt.Errorf("%w: create load api client: %w", errUnavailable, err)
 	}
 
 	return &controlClient{
@@ -69,18 +69,18 @@ func readBody(resp *http.Response) (string, error) {
 func (c *controlClient) checkHealth(ctx context.Context) error {
 	resp, err := c.gen.GetHealth(ctx)
 	if err != nil {
-		return fmt.Errorf("%w: %v", errUnavailable, err)
+		return fmt.Errorf("%w: %w", errUnavailable, err)
 	}
 	body, err := readBody(resp)
 	if err != nil {
-		return fmt.Errorf("%w: %v", errUnavailable, err)
+		return fmt.Errorf("%w: %w", errUnavailable, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return classifyHTTPError(resp.StatusCode, body)
 	}
 	var payload walqtclient.HealthResponse
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
-		return fmt.Errorf("%w: decode health response: %v", errContract, err)
+		return fmt.Errorf("%w: decode health response: %w", errContract, err)
 	}
 	if !payload.Ok {
 		return fmt.Errorf("%w: health returned ok=false", errContract)
@@ -112,7 +112,7 @@ func (c *controlClient) status(ctx context.Context) (*statusResponse, error) {
 	}
 	var sr statusResponse
 	if err := json.Unmarshal([]byte(body), &sr); err != nil {
-		return nil, fmt.Errorf("%w: decode status response: %v", errContract, err)
+		return nil, fmt.Errorf("%w: decode status response: %w", errContract, err)
 	}
 	if !sr.OK {
 		return nil, fmt.Errorf("%w: status returned ok=false", errContract)
@@ -154,7 +154,7 @@ func (c *controlClient) load(ctx context.Context, req loadRequest) (int, string,
 func decodeLoadResult(body string) (loadResult, error) {
 	var payload walqtclient.LoadResponse
 	if err := json.Unmarshal([]byte(body), &payload); err != nil {
-		return loadResult{}, fmt.Errorf("%w: decode load response: %v", errContract, err)
+		return loadResult{}, fmt.Errorf("%w: decode load response: %w", errContract, err)
 	}
 	out := loadResult{
 		OK:        payload.Ok,

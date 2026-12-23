@@ -48,7 +48,11 @@ func startDaemon(configPath string, logLevel string) error {
 	if err := lock.Acquire(); err != nil {
 		return fmt.Errorf("acquire lock: %w", err)
 	}
-	defer lock.Release()
+	defer func() {
+		if err := lock.Release(); err != nil {
+			slog.Warn("failed to release lock", "error", err)
+		}
+	}()
 
 	if configPath == "" {
 		configPath = system.DefaultConfigPath()

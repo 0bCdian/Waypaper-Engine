@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -60,7 +61,7 @@ func OpenDB(dbPath string) (DB, error) {
 	}
 	for coll, fields := range indexes {
 		for _, field := range fields {
-			if err := db.CreateIndex(coll, field); err != nil && err != clover.ErrIndexExist {
+			if err := db.CreateIndex(coll, field); err != nil && !errors.Is(err, clover.ErrIndexExist) {
 				slog.Debug("index creation issue", "collection", coll, "field", field, "err", err)
 			}
 		}

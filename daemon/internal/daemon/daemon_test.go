@@ -181,7 +181,10 @@ func startTestDaemonWith(t *testing.T, setup testDaemonSetup) (*http.Client, str
 	stopFn := func() {
 		cancel()
 		select {
-		case <-errCh:
+		case err := <-errCh:
+			if err != nil {
+				t.Errorf("daemon stopped with error: %v", err)
+			}
 		case <-time.After(5 * time.Second):
 			t.Logf("warning: daemon did not stop within timeout")
 		}

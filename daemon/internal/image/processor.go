@@ -221,7 +221,9 @@ func (p *Processor) ProcessBatchWithFolder(ctx context.Context, paths []string, 
 			p.mu.Unlock()
 			cancel()
 		}()
-		p.processBatchSync(ctx, paths, batchID, folderID)
+		if _, err := p.processBatchSync(ctx, paths, batchID, folderID); err != nil && ctx.Err() == nil {
+			slog.Error("image import failed", "batch_id", batchID, "error", err)
+		}
 	}()
 	return batchID
 }
