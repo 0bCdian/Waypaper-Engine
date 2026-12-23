@@ -112,12 +112,13 @@ class GoDaemonClient extends EventEmitter {
   private handleSSEData(chunk: string): void {
     this.sseBuffer += chunk;
     const lines = this.sseBuffer.split("\n");
+    this.sseBuffer = lines.pop() ?? "";
 
     let currentEvent = "";
     let currentData = "";
 
-    for (let i = 0; i < lines.length - 1; i++) {
-      const line = lines[i].trim();
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
 
       if (line === "") {
         if (currentEvent && currentData) {
@@ -136,8 +137,6 @@ class GoDaemonClient extends EventEmitter {
         currentData = line.substring(5).trim();
       }
     }
-
-    this.sseBuffer = lines[lines.length - 1];
   }
 
   private scheduleSseReconnect(): void {

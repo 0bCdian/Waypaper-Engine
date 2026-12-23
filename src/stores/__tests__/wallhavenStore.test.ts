@@ -57,6 +57,6 @@ describe("wallhavenStore downloads", () => {
     await w.getState().downloadSelected();
     const toasts = t.getState().toasts;
     expect(toasts).toHaveLength(1);
-    expect(toasts[0].message).toBe("Downloaded 0 of 2 wallpapers; 2 failed");
+    expect(toasts[0]?.message).toBe("Downloaded 0 of 2 wallpapers; 2 failed");
   });
 });

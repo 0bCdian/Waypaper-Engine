@@ -221,9 +221,9 @@ function setChannelResolutions(
   p: WebGLProgram,
   res: [number, number, number][],
 ): void {
-  for (let i = 0; i < 4; i++) {
+  for (const [i, [width, height, depth]] of res.entries()) {
     const loc = gl.getUniformLocation(p, `iChannelResolution[${i}]`);
-    if (loc) gl.uniform3f(loc, res[i][0], res[i][1], res[i][2]);
+    if (loc) gl.uniform3f(loc, width, height, depth);
   }
 }
 

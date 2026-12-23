@@ -49,9 +49,10 @@ function parseRangeHeader(
   rangeHeader: string,
   size: number,
 ): { start: number; end: number } | null {
-  const [unit, rest] = rangeHeader.split("=");
+  const [unit = "", rest] = rangeHeader.split("=");
   if (unit.trim().toLowerCase() !== "bytes" || !rest) return null;
-  const spec = rest.trim().split(",")[0].trim();
+  const [firstRange = ""] = rest.split(",");
+  const spec = firstRange.trim();
   if (spec.startsWith("-")) {
     const suffix = parseInt(spec.slice(1), 10);
     if (!Number.isFinite(suffix) || suffix <= 0) return null;

@@ -64,9 +64,9 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
 
   loadMore: async () => {
     const { entries, imageCache, isLoading } = get();
-    if (isLoading || entries.length === 0) return;
+    const oldest = entries.at(-1);
+    if (isLoading || !oldest) return;
 
-    const oldest = entries[entries.length - 1];
     set({ isLoading: true });
     try {
       const all = await daemonClient.getImageHistory(DEFAULT_LIMIT + entries.length);

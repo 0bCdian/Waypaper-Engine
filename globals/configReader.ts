@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, watch, FSWatcher } from "node:fs";
+import { readFileSync, existsSync, watch, type FSWatcher } from "node:fs";
 import { execSync } from "node:child_process";
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
@@ -29,7 +29,7 @@ function defaultSocketPath(): string {
  * Candidate paths for the dev-built daemon when resolving {@link ConfigReader.getDaemonPath}.
  * `cwd` is usually `waypaper-engine/`, but may be a monorepo root that contains `waypaper-engine/`.
  */
-export function waypaperDaemonDevBuildCandidates(cwd: string): string[] {
+export function waypaperDaemonDevBuildCandidates(cwd: string): [string, ...string[]] {
   return [
     join(cwd, "daemon", "build", "waypaper-daemon"),
     join(cwd, "waypaper-engine", "daemon", "build", "waypaper-daemon"),
@@ -194,7 +194,7 @@ class ConfigReader extends EventEmitter {
 
   getDaemonPath(): string {
     const isPackaged = !(process.env.NODE_ENV === "development");
-    const bundledCandidates = isPackaged
+    const bundledCandidates: [string, ...string[]] = isPackaged
       ? [
           // Preferred packaged location (works for AppImage and unpacked installs)
           join(process.resourcesPath, "waypaper-daemon"),

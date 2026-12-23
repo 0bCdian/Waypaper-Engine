@@ -67,7 +67,7 @@ const SORT_CYCLE: SortState[] = [
 ];
 function nextSort(current: SortState): SortState {
   const idx = SORT_CYCLE.findIndex((s) => s.type === current.type && s.order === current.order);
-  return SORT_CYCLE[(idx + 1) % SORT_CYCLE.length];
+  return SORT_CYCLE[(idx + 1) % SORT_CYCLE.length] ?? current;
 }
 function sortLabel(s: SortState) {
   if (s.type === "hue") return "Rainbow";

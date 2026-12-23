@@ -38,7 +38,7 @@ describe("useFoldersStore", () => {
     const state = useFoldersStore.getState();
     expect(mockAPI.goDaemon.getFolders).toHaveBeenCalledWith(null);
     expect(state.folders).toHaveLength(2);
-    expect(state.folders[0].name).toBe("Alpha");
+    expect(state.folders[0]?.name).toBe("Alpha");
     expect(state.isLoading).toBe(false);
   });
 
@@ -73,7 +73,7 @@ describe("useFoldersStore", () => {
     expect(mockAPI.goDaemon.createFolder).toHaveBeenCalledWith("New Folder", null);
     const state = useFoldersStore.getState();
     expect(state.folders).toHaveLength(1);
-    expect(state.folders[0].id).toBe(10);
+    expect(state.folders[0]?.id).toBe(10);
   });
 
   it("renameFolder updates folder in state", async () => {
@@ -97,7 +97,7 @@ describe("useFoldersStore", () => {
     });
 
     const state = useFoldersStore.getState();
-    expect(state.folders[0].name).toBe("New Name");
+    expect(state.folders[0]?.name).toBe("New Name");
     expect(mockAPI.goDaemon.updateFolder).toHaveBeenCalledWith(1, {
       name: "New Name",
     });
@@ -140,7 +140,7 @@ describe("useFoldersStore", () => {
     });
 
     expect(useFoldersStore.getState().searchResults).toHaveLength(1);
-    expect(useFoldersStore.getState().searchResults[0].name).toBe("Nature");
+    expect(useFoldersStore.getState().searchResults[0]?.name).toBe("Nature");
   });
 
   it("clearSearchResults empties array", async () => {

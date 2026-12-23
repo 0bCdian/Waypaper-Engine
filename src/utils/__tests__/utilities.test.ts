@@ -185,8 +185,8 @@ describe("fitMonitorLayout", () => {
     expect(layout.scale).toBeCloseTo(600 / 3840);
     expect(layout.width).toBeCloseTo(600);
     // Position of monitor A relative to origin lands at 0, B at half the width
-    expect((monitors[0].x - layout.origin.x) * layout.scale).toBeCloseTo(0);
-    expect((monitors[1].x - layout.origin.x) * layout.scale).toBeCloseTo(300);
+    expect((monitors[0]!.x - layout.origin.x) * layout.scale).toBeCloseTo(0);
+    expect((monitors[1]!.x - layout.origin.x) * layout.scale).toBeCloseTo(300);
   });
 
   it("fits a single monitor", () => {
