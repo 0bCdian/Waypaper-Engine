@@ -12,6 +12,7 @@ export function atomPathToFs(p: string): string {
 export function sanitizeExportBaseName(name: string): string {
   const s = name
     .trim()
+    // oxlint-disable-next-line no-control-regex -- control characters are not safe in file names
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
     .replace(/\.+$/, "")
     .replace(/^\.+/, "");

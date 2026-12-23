@@ -32,14 +32,14 @@ vi.mock("../../stores/modalStore", () => ({
 }));
 
 vi.mock("../Modal", () => ({
-  default: ({
+  default: function Modal({
     children,
     stripedHeader,
     ref,
   }: React.PropsWithChildren<{
     stripedHeader?: { title?: React.ReactNode };
     ref?: React.Ref<unknown>;
-  }>) => {
+  }>) {
     React.useImperativeHandle(ref, () => ({
       showModal: vi.fn(),
       close: vi.fn(),

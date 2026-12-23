@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { HUE_GROUPS } from "../HueFilterStrip";
 
 const mockSetFilters = vi.fn();
 const mockFetchPage = vi.fn();
@@ -25,7 +24,7 @@ vi.mock("../../stores/images", () => ({
   ),
 }));
 
-import HueFilterStrip from "../HueFilterStrip";
+import HueFilterStrip, { HUE_GROUPS } from "../HueFilterStrip";
 
 beforeEach(() => {
   vi.clearAllMocks();

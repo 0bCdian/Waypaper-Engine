@@ -2,9 +2,9 @@
  * WebGL2 multipass runner for Shadertoy JSON (Common + Buffer + Image).
  */
 
-import type { PreparedMultipass } from "./shadertoyImport";
 import {
   normalizeInputKind,
+  type PreparedMultipass,
   type ShadertoyInput,
   type ShadertoyRenderPass,
 } from "./shadertoyImport";

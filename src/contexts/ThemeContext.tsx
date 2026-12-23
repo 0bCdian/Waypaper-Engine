@@ -294,6 +294,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
       setTheme,
       toggleTheme,
       setSystemThemePreference,
+      setSyncWithSystem,
       resetTheme,
       getThemeByName,
       hasTheme,

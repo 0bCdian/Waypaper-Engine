@@ -70,7 +70,7 @@ function Monitors() {
       disposeConnected();
       disposeDisconnected();
     };
-  }, []);
+  }, [reQueryMonitors]);
 
   const closeModal = () => {
     modalRef.current?.close();

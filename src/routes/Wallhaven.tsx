@@ -112,10 +112,10 @@ function WallhavenPage() {
 
   const configScrollMode = config?.wallhaven?.scroll_mode;
   useEffect(() => {
-    if (configScrollMode && configScrollMode !== scrollMode) {
+    if (configScrollMode && configScrollMode !== useWallhavenStore.getState().scrollMode) {
       setScrollMode(configScrollMode);
     }
-  }, [configScrollMode]);
+  }, [configScrollMode, setScrollMode]);
 
   const [inputValue, setInputValue] = useState(filters.query);
   const [showBackToTop, setShowBackToTop] = useState(false);
@@ -143,10 +143,11 @@ function WallhavenPage() {
   };
 
   useEffect(() => {
-    if (isEnabled && results.length === 0 && !isLoading) {
+    const current = useWallhavenStore.getState();
+    if (isEnabled && current.results.length === 0 && !current.isLoading) {
       doSearch();
     }
-  }, [isEnabled]);
+  }, [isEnabled, doSearch]);
 
   useEffect(() => {
     if (scrollMode !== "infinite") return;

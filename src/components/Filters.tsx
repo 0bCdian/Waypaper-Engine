@@ -9,9 +9,12 @@ import {
   useCallback,
 } from "react";
 import CreatableSelect from "react-select/creatable";
-import type { MultiValue, SelectInstance } from "react-select";
-import { components as builtinSelectComponents } from "react-select";
-import type { InputProps } from "react-select";
+import {
+  components as builtinSelectComponents,
+  type InputProps,
+  type MultiValue,
+  type SelectInstance,
+} from "react-select";
 import useDebounce from "../hooks/useDebounce";
 import { cn } from "../utils/cn";
 import HueFilterStrip from "./HueFilterStrip";

@@ -1,7 +1,6 @@
 import { useCallback, useMemo, type KeyboardEvent } from "react";
 import type { Folder } from "../../electron/daemon-go-types";
-import { useDraggable } from "@dnd-kit/react";
-import { useDroppable } from "@dnd-kit/react";
+import { useDraggable, useDroppable } from "@dnd-kit/react";
 import { useFoldersStore } from "../stores/foldersStore";
 import { useImagesStore } from "../stores/images";
 import { useContextMenuStore } from "../stores/contextMenuStore";
@@ -193,9 +192,9 @@ function FolderCard({ folder }: FolderCardProps) {
           {isRenaming ? (
             renameInput
           ) : (
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- stopPropagation guard so click on the name doesn't activate the card
             <p
               className="neo-folder-name w-full overflow-hidden truncate text-ellipsis text-lg font-medium flex items-center gap-2"
-              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- stopPropagation guard so click on the name doesn't activate the card
               onClick={(e) => e.stopPropagation()}
               onDoubleClick={(e) => {
                 e.stopPropagation();

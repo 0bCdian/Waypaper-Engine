@@ -487,7 +487,6 @@ export default function ShaderStudio() {
         type="file"
         accept=".json,application/json"
         className="hidden"
-        aria-hidden
         onChange={onPickShadertoyJson}
       />
 

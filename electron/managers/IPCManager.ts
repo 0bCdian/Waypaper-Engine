@@ -1,7 +1,6 @@
 import { ipcMain, BrowserWindow, dialog, app, shell } from "electron";
-import { resolve } from "node:path";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { goDaemonClient } from "../goDaemonClient";

@@ -11,9 +11,10 @@ function useDebounceCallback(callback: callback, delay = 500) {
   });
 
   useEffect(() => {
+    const timeout = timeoutRef.current;
     return () => {
-      if (timeoutRef.current.id !== null) {
-        clearTimeout(timeoutRef.current.id);
+      if (timeout.id !== null) {
+        clearTimeout(timeout.id);
       }
     };
   }, []);
