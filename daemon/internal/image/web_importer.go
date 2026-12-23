@@ -232,7 +232,7 @@ func dirSize(root string) int64 {
 	var total int64
 	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info == nil || info.IsDir() {
-			return nil
+			return nil //nolint:nilerr // best-effort size: skip what can't be read
 		}
 		total += info.Size()
 		return nil

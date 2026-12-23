@@ -41,13 +41,13 @@ func (p *walqtMonitorProvider) Detect(ctx context.Context) ([]monitor.Monitor, e
 	}
 	client, err := newControlClient(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("%w: wal-qt control client init: %v", monitor.ErrProviderNotApplicable, err)
+		return nil, fmt.Errorf("%w: wal-qt control client init: %w", monitor.ErrProviderNotApplicable, err)
 	}
 
 	healthCtx, cancel := withHealthTimeout(ctx, cfg)
 	if err := client.checkHealth(healthCtx); err != nil {
 		cancel()
-		return nil, fmt.Errorf("%w: wal-qt health check failed: %v", monitor.ErrProviderNotApplicable, err)
+		return nil, fmt.Errorf("%w: wal-qt health check failed: %w", monitor.ErrProviderNotApplicable, err)
 	}
 	cancel()
 

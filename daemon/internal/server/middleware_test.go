@@ -81,7 +81,7 @@ func TestRecoverer_CatchesPanic(t *testing.T) {
 func TestRecoverer_NormalRequest(t *testing.T) {
 	handler := Recoverer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("all good"))
+		_, _ = w.Write([]byte("all good"))
 	}))
 
 	req := httptest.NewRequest("GET", "/test", nil)

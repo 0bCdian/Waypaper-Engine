@@ -72,9 +72,7 @@ func (l *LockFile) Release() error {
 		return fmt.Errorf("lock: read pid file for release: %w", err)
 	}
 
-	pidStr := strings.TrimSpace(string(data))
-	pid, parseErr := strconv.Atoi(pidStr)
-	if parseErr != nil || pid != os.Getpid() {
+	if strings.TrimSpace(string(data)) != strconv.Itoa(os.Getpid()) {
 		// Not our lock file — don't remove it.
 		return nil
 	}
