@@ -21,7 +21,7 @@ describe("settingsSearchIndex", () => {
   });
 
   it("entryMatchesSettingsSearchQuery requires all tokens", () => {
-    const fromBackend = filterSettingsSearchEntries("backend")[0];
+    const fromBackend = filterSettingsSearchEntries("backend")[0]!;
     expect(entryMatchesSettingsSearchQuery(fromBackend, "backend type")).toBe(true);
     expect(entryMatchesSettingsSearchQuery(fromBackend, "backend xyznotfound")).toBe(false);
   });

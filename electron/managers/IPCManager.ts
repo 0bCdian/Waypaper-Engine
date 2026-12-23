@@ -732,7 +732,7 @@ export class IPCManager {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Download failed: ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
-    const rawExt = url.slice(url.lastIndexOf(".")).split("?")[0].toLowerCase();
+    const [rawExt = ""] = url.slice(url.lastIndexOf(".")).toLowerCase().split("?");
     const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
     const tmpPath = join(tmpdir(), `${prefix}-${randomUUID()}${ext}`);
     await writeFile(tmpPath, buf);

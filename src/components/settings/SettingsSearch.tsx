@@ -89,12 +89,9 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
         break;
       case "Enter":
         event.preventDefault();
-        if (selectedIdx >= 0 && onNavigateToSection) {
-          const e = filtered[selectedIdx];
-          commitNavigate(e.section, e);
-        } else if (onNavigateToSection && filtered[0]) {
-          const e = filtered[0];
-          commitNavigate(e.section, e);
+        if (onNavigateToSection) {
+          const e = filtered[Math.max(selectedIdx, 0)];
+          if (e) commitNavigate(e.section, e);
         }
         break;
       case "Escape":

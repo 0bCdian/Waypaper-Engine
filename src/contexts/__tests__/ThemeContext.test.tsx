@@ -93,7 +93,7 @@ describe("ThemeProvider", () => {
 
     setConfigTheme("nord");
     setConfigTheme("dracula");
-    transitions[0].skip();
+    transitions[0]!.skip();
     await Promise.resolve();
 
     expect(start).toHaveBeenCalledTimes(1);

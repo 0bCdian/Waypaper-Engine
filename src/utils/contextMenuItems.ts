@@ -46,8 +46,7 @@ async function exportWallpapersFromRenderer(images: rendererImage[]) {
 function getParentFolderId(): number | null | undefined {
   const { currentFolderId, breadcrumbPath } = useFoldersStore.getState();
   if (currentFolderId === null) return undefined;
-  if (breadcrumbPath.length <= 1) return null;
-  return breadcrumbPath[breadcrumbPath.length - 2].id;
+  return breadcrumbPath.at(-2)?.id ?? null;
 }
 
 function toFilesystemPath(path: string): string {
@@ -335,8 +334,7 @@ export function buildPlaylistCardMenuItems(
         const idx = playlist.images.findIndex((img) => img.image_id === playlistImage.image_id);
         if (idx <= 0) return;
         const newArr = [...playlist.images];
-        const [item] = newArr.splice(idx, 1);
-        newArr.unshift(item);
+        newArr.unshift(...newArr.splice(idx, 1));
         movePlaylistArrayOrder(newArr);
       },
     },
@@ -348,8 +346,7 @@ export function buildPlaylistCardMenuItems(
         const idx = playlist.images.findIndex((img) => img.image_id === playlistImage.image_id);
         if (idx < 0 || idx === playlist.images.length - 1) return;
         const newArr = [...playlist.images];
-        const [item] = newArr.splice(idx, 1);
-        newArr.push(item);
+        newArr.push(...newArr.splice(idx, 1));
         movePlaylistArrayOrder(newArr);
       },
     },

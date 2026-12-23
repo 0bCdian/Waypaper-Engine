@@ -44,5 +44,5 @@ export function reorderTimeOfDayPlaylistImages(
     return null;
   }
   // Reattach each slot's original time to whichever image now occupies that slot.
-  return moved.map((img, slot) => ({ ...img, time: images[slot].time }));
+  return moved.map((img, slot) => ({ ...img, time: images[slot]?.time ?? null }));
 }

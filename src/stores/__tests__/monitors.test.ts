@@ -91,8 +91,8 @@ describe("useMonitorStore", () => {
 
     const state = useMonitorStore.getState();
     expect(state.monitorsList).toHaveLength(2);
-    expect(state.monitorsList[0].isSelected).toBe(true);
-    expect(state.monitorsList[1].isSelected).toBe(false);
+    expect(state.monitorsList[0]?.isSelected).toBe(true);
+    expect(state.monitorsList[1]?.isSelected).toBe(false);
   });
 
   it("applies the monitors section from the settings store without fetching config", async () => {

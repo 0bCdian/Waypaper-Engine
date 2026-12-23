@@ -17,5 +17,6 @@ export function formatLoopTimeShort(t: number): string {
 export function parseLoopTime(s: string): number {
   const m = (s + "").trim().match(/^(\d+):(\d{1,2})(?:\.(\d{1,3}))?$/);
   if (!m) return Number.NaN;
-  return +m[1] * 60 + +m[2] + (m[3] ? Number.parseInt(m[3].padEnd(3, "0"), 10) / 1000 : 0);
+  const [, minutes = "", seconds = "", fraction = "0"] = m;
+  return +minutes * 60 + +seconds + Number.parseInt(fraction.padEnd(3, "0"), 10) / 1000;
 }

@@ -3,22 +3,22 @@ import { cn } from "../utils/cn";
 
 /** 12 hue groups (30° buckets, group k centered at k*30°) + neutral (99). */
 export const HUE_GROUPS: { value: number; label: string; color: string }[] = [
-  ...Array.from({ length: 12 }, (_, k) => ({
+  ...[
+    "Red",
+    "Orange",
+    "Yellow",
+    "Lime",
+    "Green",
+    "Teal",
+    "Cyan",
+    "Sky",
+    "Blue",
+    "Indigo",
+    "Purple",
+    "Pink",
+  ].map((label, k) => ({
     value: k,
-    label: [
-      "Red",
-      "Orange",
-      "Yellow",
-      "Lime",
-      "Green",
-      "Teal",
-      "Cyan",
-      "Sky",
-      "Blue",
-      "Indigo",
-      "Purple",
-      "Pink",
-    ][k],
+    label,
     color: `hsl(${k * 30} 65% 45%)`,
   })),
   { value: 99, label: "Neutral", color: "hsl(0 0% 45%)" },

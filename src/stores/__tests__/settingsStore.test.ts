@@ -49,7 +49,7 @@ describe("useSettingsStore", () => {
     expect(state.config).not.toBeNull();
     expect(state.isLoading).toBe(false);
     expect(state.errors).toHaveLength(1);
-    expect(state.errors[0].message).toContain("Failed to load");
+    expect(state.errors[0]?.message).toContain("Failed to load");
   });
 
   it("saveConfigSection updates local state and calls API", async () => {

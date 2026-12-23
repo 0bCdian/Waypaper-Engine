@@ -107,6 +107,6 @@ describe("reorderTimeOfDayPlaylistImages", () => {
     ];
     reorderTimeOfDayPlaylistImages(images, 1, 0);
     expect(images.map((r) => r.image_id)).toEqual([1, 2]);
-    expect(images[0].time).toBe(480);
+    expect(images[0]?.time).toBe(480);
   });
 });

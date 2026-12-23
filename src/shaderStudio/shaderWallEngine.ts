@@ -407,9 +407,9 @@ export class ShaderWallEngine {
     for (let i = 0; i < 4; i++) {
       gl.activeTexture(gl.TEXTURE0 + i);
       if (this.currentCubeChans[i]) {
-        gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.defaultTexCube[i]);
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.defaultTexCube[i] ?? null);
       } else {
-        gl.bindTexture(gl.TEXTURE_2D, this.defaultTex2D[i]);
+        gl.bindTexture(gl.TEXTURE_2D, this.defaultTex2D[i] ?? null);
       }
       const loc = this.uni("iChannel" + i);
       if (loc) gl.uniform1i(loc, i);

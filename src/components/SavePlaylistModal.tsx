@@ -31,10 +31,8 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
 
   const checkDuplicateTimes = (images: PlaylistImage[]) => {
     let duplicatesExist = false;
-    const maxImageIndex = images.length;
     let lastTime = -1;
-    for (let current = 0; current < maxImageIndex; current++) {
-      const time = images[current].time;
+    for (const { time } of images) {
       if (time != null && time === lastTime) {
         duplicatesExist = true;
       } else if (time != null) {

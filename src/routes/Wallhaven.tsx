@@ -708,9 +708,9 @@ function WallhavenPage() {
                   onCtrlClick={() => toggleSelection(wp.id)}
                   onDoubleClick={() => {
                     const monitor =
-                      monitorSelection.selectedMonitors.length === 1
+                      (monitorSelection.selectedMonitors.length === 1
                         ? monitorSelection.selectedMonitors[0]
-                        : "*";
+                        : undefined) ?? "*";
                     void downloadImportAndSet(wp, monitor, monitorSelection.mode);
                   }}
                 />

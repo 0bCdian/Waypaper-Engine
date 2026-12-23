@@ -38,7 +38,7 @@ export function toHoursAndMinutes(seconds: number) {
 }
 
 export function parseResolution(resolution: string) {
-  const [width, height] = resolution.split("x");
+  const [width = "", height = ""] = resolution.split("x");
   return { width: parseInt(width, 10), height: parseInt(height, 10) };
 }
 
