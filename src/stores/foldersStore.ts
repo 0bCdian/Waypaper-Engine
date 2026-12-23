@@ -4,6 +4,12 @@ import { getThumbnailSrc } from "../utils/utilities";
 import { logger } from "../utils/logger";
 import { daemonClient } from "@/client";
 
+export interface FolderSpot {
+  folderId: number | null;
+  page: number;
+  scrollTop: number;
+}
+
 interface FoldersState {
   folders: Folder[];
   breadcrumbPath: Folder[];
@@ -11,12 +17,19 @@ interface FoldersState {
   isLoading: boolean;
   searchResults: Folder[];
   folderPreviews: Map<number, string[]>;
+  createdFolderId: number | null;
+  renamingFolderId: number | null;
+  selectedFolderIds: Set<number>;
+  backSpots: FolderSpot[];
+  forwardSpots: FolderSpot[];
+  restoreSpot: FolderSpot | null;
 
   fetchFolders: (parentId?: number | null) => Promise<void>;
   fetchFolderPreviews: (folderIds: number[]) => Promise<void>;
   invalidateFolderPreview: (folderId: number) => void;
   fetchBreadcrumbPath: (folderId: number | null) => Promise<void>;
   navigateToFolder: (folderId: number | null) => void;
+  toggleFolderSelection: (folderId: number) => void;
   createFolder: (name: string, parentId?: number | null) => Promise<Folder>;
   renameFolder: (id: number, newName: string) => Promise<Folder>;
   deleteFolder: (id: number, mode: "keep_contents" | "delete_all") => Promise<void>;
@@ -48,11 +61,18 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
   isLoading: false,
   searchResults: [],
   folderPreviews: new Map(),
+  createdFolderId: null,
+  renamingFolderId: null,
+  selectedFolderIds: new Set(),
+  backSpots: [],
+  forwardSpots: [],
+  restoreSpot: null,
 
   fetchFolders: async (parentId?: number | null) => {
     set({ isLoading: true });
     try {
       const result = await daemonClient.getFolders(parentId);
+      if ((parentId ?? null) !== get().currentFolderId) return;
       const folders = result.data || [];
       set({ folders, isLoading: false });
       void get().fetchFolderPreviews(folders.map((f) => f.id));
@@ -103,6 +123,7 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
     }
     try {
       const result = await daemonClient.getFolderPath(folderId);
+      if (folderId !== get().currentFolderId) return;
       set({ breadcrumbPath: result.data || [] });
     } catch (error) {
       logger.error("FoldersStore: Error fetching path:", error);
@@ -111,9 +132,29 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
   },
 
   navigateToFolder: (folderId: number | null) => {
-    set({ currentFolderId: folderId });
+    set(({ breadcrumbPath, folders }) => {
+      const ancestorIndex = breadcrumbPath.findIndex((f) => f.id === folderId);
+      const child = folders.find((f) => f.id === folderId);
+      return {
+        currentFolderId: folderId,
+        breadcrumbPath: child
+          ? [...breadcrumbPath, child]
+          : breadcrumbPath.slice(0, ancestorIndex + 1),
+        createdFolderId: null,
+        renamingFolderId: null,
+        selectedFolderIds: new Set(),
+      };
+    });
     get().fetchFolders(folderId);
     get().fetchBreadcrumbPath(folderId);
+  },
+
+  toggleFolderSelection: (folderId: number) => {
+    set((state) => {
+      const next = new Set(state.selectedFolderIds);
+      if (!next.delete(folderId)) next.add(folderId);
+      return { selectedFolderIds: next };
+    });
   },
 
   createFolder: async (name: string, parentId?: number | null) => {
@@ -121,7 +162,9 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
     const { currentFolderId } = get();
     const targetParent = parentId !== undefined ? parentId : null;
     if (targetParent === currentFolderId) {
-      set((state) => ({ folders: [...state.folders, folder] }));
+      set((state) => ({
+        folders: [...state.folders.filter((f) => f.id !== folder.id), folder],
+      }));
     }
     return folder;
   },
@@ -139,6 +182,8 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
     await daemonClient.deleteFolder(id, mode);
     set((state) => ({
       folders: state.folders.filter((f) => f.id !== id),
+      backSpots: state.backSpots.filter((spot) => spot.folderId !== id),
+      forwardSpots: state.forwardSpots.filter((spot) => spot.folderId !== id),
     }));
   },
 

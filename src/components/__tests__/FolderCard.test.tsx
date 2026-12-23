@@ -1,102 +1,54 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import type { Folder } from "../../../electron/daemon-go-types";
-
-const mockNavigateToFolder = vi.fn();
-const mockFetchPage = vi.fn();
-const mockOpenContextMenu = vi.fn();
-const mockAddToast = vi.fn();
-
-vi.mock("zustand/react/shallow", () => ({
-  useShallow: (fn: Function) => fn,
-}));
-
-vi.mock("../../hooks/useInlineRename", () => ({
-  useInlineRename: () => ({
-    isRenaming: false,
-    renameName: "",
-    setRenameName: vi.fn(),
-    renameInputRef: { current: null },
-    startRename: vi.fn(),
-    submitRename: vi.fn(),
-    cancelRename: vi.fn(),
-  }),
-}));
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { createMockAPI } from "../../test/mocks/apiRenderer";
+import { sampleFolder } from "../../test/mocks/fixtures";
+import FolderCard from "../FolderCard";
+import { useFoldersStore } from "../../stores/foldersStore";
+import { useContextMenuStore } from "../../stores/contextMenuStore";
 
 vi.mock("@dnd-kit/react", () => ({
   useDraggable: () => ({ ref: vi.fn(), isDragging: false }),
   useDroppable: () => ({ ref: vi.fn(), isDropTarget: false }),
 }));
 
-vi.mock("../../utils/contextMenuItems", () => ({
-  buildFolderMenuItems: vi.fn().mockReturnValue([]),
-}));
+Object.defineProperty(window, "API_RENDERER", { value: createMockAPI(), configurable: true });
 
-vi.mock("../../stores/foldersStore", () => ({
-  useFoldersStore: Object.assign(
-    (selector: Function) =>
-      selector({
-        navigateToFolder: mockNavigateToFolder,
-        folderPreviews: new Map(),
-        renameFolder: vi.fn(),
-      }),
-    {
-      getState: () => ({
-        renameFolder: vi.fn(),
-      }),
-    },
-  ),
-}));
-
-vi.mock("../../stores/images", () => ({
-  useImagesStore: { getState: () => ({ fetchPage: mockFetchPage }) },
-}));
-
-vi.mock("../../stores/contextMenuStore", () => ({
-  useContextMenuStore: (selector: Function) => selector({ open: mockOpenContextMenu }),
-}));
-
-vi.mock("../../stores/toastStore", () => ({
-  useToastStore: (selector: Function) => selector({ addToast: mockAddToast }),
-}));
-
-import FolderCard from "../FolderCard";
-
-function sampleFolder(): Folder {
-  return {
-    id: 1,
-    name: "My Folder",
-    parent_id: null,
-    created_at: "2025-01-01T00:00:00Z",
-    updated_at: "2025-01-01T00:00:00Z",
-  };
-}
+const selected = () => [...useFoldersStore.getState().selectedFolderIds];
+const menuLabels = () =>
+  useContextMenuStore.getState().items.flatMap((i) => (i.type === "separator" ? [] : i.label));
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  useFoldersStore.setState({ currentFolderId: null, selectedFolderIds: new Set() });
+  render(
+    <>
+      <FolderCard folder={sampleFolder(1, "Alpha")} />
+      <FolderCard folder={sampleFolder(2, "Beta")} />
+    </>,
+  );
 });
 
 describe("FolderCard", () => {
-  it("renders folder name", () => {
-    render(<FolderCard folder={sampleFolder()} />);
-
-    expect(screen.getByText("My Folder")).toBeInTheDocument();
+  it("opens on click", () => {
+    fireEvent.click(screen.getByText("Alpha"));
+    expect(useFoldersStore.getState().currentFolderId).toBe(1);
   });
 
-  it("click navigates to folder and fetches first page", () => {
-    render(<FolderCard folder={sampleFolder()} />);
-
-    fireEvent.click(screen.getByRole("button"));
-
-    expect(mockNavigateToFolder).toHaveBeenCalledWith(1);
-    expect(mockFetchPage).toHaveBeenCalledWith(1, { folder_id: 1 });
+  it("selects with ctrl instead of opening", () => {
+    fireEvent.click(screen.getByText("Alpha"), { ctrlKey: true });
+    fireEvent.click(screen.getByText("Beta"), { ctrlKey: true });
+    expect(selected()).toEqual([1, 2]);
+    expect(useFoldersStore.getState().currentFolderId).toBeNull();
+    fireEvent.click(screen.getByText("Alpha"), { ctrlKey: true });
+    expect(selected()).toEqual([2]);
   });
 
-  it("right-click opens context menu", () => {
-    render(<FolderCard folder={sampleFolder()} />);
+  it("offers actions for the whole selection on right-click", () => {
+    fireEvent.contextMenu(screen.getByText("Alpha"));
+    expect(menuLabels()).toContain("Rename folder");
 
-    fireEvent.contextMenu(screen.getByRole("button"));
-
-    expect(mockOpenContextMenu).toHaveBeenCalled();
+    useFoldersStore.setState({ selectedFolderIds: new Set([1, 2]) });
+    fireEvent.contextMenu(screen.getByText("Alpha"));
+    expect(menuLabels()).toContain("Delete 2 selected items");
+    expect(menuLabels()).not.toContain("Rename folder");
   });
 });

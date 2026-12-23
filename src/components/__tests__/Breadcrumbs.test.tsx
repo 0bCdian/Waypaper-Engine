@@ -1,100 +1,67 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-
-const mockNavigateToFolder = vi.fn();
-const mockFetchPage = vi.fn();
-
-let mockFoldersState = {
-  breadcrumbPath: [] as { id: number; name: string }[],
-  currentFolderId: null as number | null,
-  navigateToFolder: mockNavigateToFolder,
-};
-
-vi.mock("../../stores/foldersStore", () => ({
-  useFoldersStore: (selector: (s: typeof mockFoldersState) => unknown) =>
-    selector(mockFoldersState),
-}));
-
-vi.mock("../../stores/images", () => ({
-  useImagesStore: { getState: () => ({ fetchPage: mockFetchPage }) },
-}));
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createMockAPI } from "../../test/mocks/apiRenderer";
+import { sampleFolder } from "../../test/mocks/fixtures";
+import Breadcrumbs from "../Breadcrumbs";
+import { useFoldersStore } from "../../stores/foldersStore";
+import { useImagesStore } from "../../stores/images";
+import { useContextMenuStore } from "../../stores/contextMenuStore";
 
 vi.mock("@dnd-kit/react", () => ({
   useDroppable: () => ({ ref: { current: null }, isDropTarget: false }),
+  useDraggable: () => ({ ref: vi.fn(), isDragging: false }),
 }));
 
-import Breadcrumbs from "../Breadcrumbs";
+Object.defineProperty(window, "API_RENDERER", { value: createMockAPI(), configurable: true });
+
+const path = ["Photos", "Japan", "Kyoto", "Mornings"].map((name, i) => sampleFolder(i + 1, name));
+const currentId = () => useFoldersStore.getState().currentFolderId;
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  mockFoldersState = {
-    breadcrumbPath: [],
+  useFoldersStore.setState({
     currentFolderId: null,
-    navigateToFolder: mockNavigateToFolder,
-  };
+    breadcrumbPath: [],
+    folders: [],
+    backSpots: [],
+    forwardSpots: [],
+  });
+  useImagesStore.setState({ currentPage: 1 });
 });
 
 describe("Breadcrumbs", () => {
-  it("renders Gallery root when at root", () => {
+  it("shows the current folder as the title and folds distant ancestors away", () => {
+    useFoldersStore.setState({ currentFolderId: 4, breadcrumbPath: path });
     render(<Breadcrumbs />);
 
-    expect(screen.getByText("Gallery")).toBeInTheDocument();
-    const galleryEl = screen.getByText("Gallery");
-    expect(galleryEl.tagName).toBe("SPAN");
+    expect(screen.getByRole("heading")).toHaveTextContent("Mornings");
+    expect(screen.getByText("Kyoto")).toBeInTheDocument();
+    expect(screen.queryByText("Photos")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText("More folders"));
+    expect(useContextMenuStore.getState().items).toMatchObject([
+      { label: "Photos" },
+      { label: "Japan" },
+    ]);
   });
 
-  it("renders breadcrumb path with folder names", () => {
-    mockFoldersState = {
-      ...mockFoldersState,
-      currentFolderId: 3,
-      breadcrumbPath: [
-        { id: 1, name: "Photos" },
-        { id: 2, name: "Landscapes" },
-        { id: 3, name: "Mountains" },
-      ],
-    };
-
+  it("goes back to the page it left, then forward again", () => {
+    useImagesStore.setState({ currentPage: 3 });
     render(<Breadcrumbs />);
+    expect(screen.getByLabelText("Back")).toBeDisabled();
 
-    expect(screen.getByText("Gallery")).toBeInTheDocument();
-    expect(screen.getByText("Photos")).toBeInTheDocument();
-    expect(screen.getByText("Landscapes")).toBeInTheDocument();
-    expect(screen.getByText("Mountains")).toBeInTheDocument();
-  });
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(currentId()).toBeNull();
 
-  it("clicking a non-last folder calls navigateToFolder", async () => {
-    const user = userEvent.setup();
+    act(() => useFoldersStore.setState({ currentFolderId: 4, breadcrumbPath: path }));
+    fireEvent.click(screen.getByText("Kyoto"));
+    expect(currentId()).toBe(3);
+    expect(useImagesStore.getState().currentPage).toBe(1);
 
-    mockFoldersState = {
-      ...mockFoldersState,
-      currentFolderId: 2,
-      breadcrumbPath: [
-        { id: 1, name: "Photos" },
-        { id: 2, name: "Landscapes" },
-      ],
-    };
+    fireEvent.keyDown(window, { key: "ArrowLeft", altKey: true });
+    expect(currentId()).toBe(4);
+    expect(useImagesStore.getState().currentPage).toBe(3);
 
-    render(<Breadcrumbs />);
-
-    await user.click(screen.getByText("Photos"));
-    expect(mockNavigateToFolder).toHaveBeenCalledWith(1);
-    expect(mockFetchPage).toHaveBeenCalledWith(1, { folder_id: 1 });
-  });
-
-  it("last breadcrumb is not clickable (rendered as span)", () => {
-    mockFoldersState = {
-      ...mockFoldersState,
-      currentFolderId: 2,
-      breadcrumbPath: [
-        { id: 1, name: "Photos" },
-        { id: 2, name: "Current" },
-      ],
-    };
-
-    render(<Breadcrumbs />);
-
-    const lastItem = screen.getByText("Current");
-    expect(lastItem.tagName).toBe("SPAN");
+    fireEvent.mouseUp(window, { button: 4 });
+    expect(currentId()).toBe(3);
   });
 });

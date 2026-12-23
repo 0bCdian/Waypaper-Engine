@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo } from "react";
 import { useImagesStore } from "../stores/images";
 import { useShallow } from "zustand/react/shallow";
 import { useHotkeys } from "react-hotkeys-hook";
+import { clearGallerySelection } from "../utils/folderNavigation";
 import { parseGalleryFilterTokens, clientImageMatchesFilters } from "../utils/galleryFilterTokens";
 
 /** The current page as sorted by the daemon, narrowed by the filters only the client can apply. */
@@ -41,7 +42,7 @@ export function useFilteredImages() {
   };
 
   useHotkeys(["mod+a", "ctrl+shift+a"], selectAllImages, { preventDefault: true });
-  useHotkeys("escape", () => setSelectedImages(new Set<number>()));
+  useHotkeys("escape", clearGallerySelection);
 
   return { filteredImages };
 }

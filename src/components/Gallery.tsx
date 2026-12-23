@@ -10,6 +10,7 @@ import { collectDroppedPaths, importMediaDrop, downloadAndImportUrls } from "../
 import { useDropZone } from "../hooks/useDropZone";
 import { UrlImportWarningModal } from "./UrlImportWarningModal";
 import AddImagesCard from "./AddImagesCard";
+import AppDragDropProvider from "./AppDragDropProvider";
 import PaginatedGallery from "./PaginatedGallery";
 import Filters from "./Filters";
 import Breadcrumbs from "./Breadcrumbs";
@@ -112,32 +113,32 @@ function Gallery() {
       <div className="h-full flex flex-col items-center justify-center gap-6 p-4">
         <div className="max-w-lg space-y-2 text-center">
           <p className="text-lg font-semibold text-base-content">No images yet</p>
-          <p className="text-sm text-base-content/80">
+          <p className="text-sm text-muted">
             Use the actions below, or drag files or an image URL onto the window to import.
           </p>
         </div>
         <AddImagesCard />
       </div>
     ) : (
-      <div className="h-full flex flex-col overflow-hidden">
-        <Breadcrumbs />
-        <div className="shrink-0" onPointerDown={onMarqueePointerDown}>
-          <Filters />
+      <AppDragDropProvider>
+        <div className="h-full flex flex-col overflow-hidden">
+          <div className="shrink-0 border-b border-base-content/10 bg-chrome">
+            <Breadcrumbs />
+            <div onPointerDown={onMarqueePointerDown}>
+              <Filters />
+            </div>
+          </div>
+          <PaginatedGallery
+            onMarqueePointerDown={onMarqueePointerDown}
+            gridRef={gridRef}
+            marqueeRef={marqueeRef}
+          />
         </div>
-        <PaginatedGallery
-          onMarqueePointerDown={onMarqueePointerDown}
-          gridRef={gridRef}
-          marqueeRef={marqueeRef}
-        />
-      </div>
+      </AppDragDropProvider>
     );
 
   return (
-    <div className="h-full flex flex-col overflow-hidden relative" {...handlers}>
-      <div
-        aria-hidden
-        className="wp-paper-grid pointer-events-none absolute inset-0 z-0 bg-base-100"
-      />
+    <div className="h-full flex flex-col overflow-hidden relative bg-stage" {...handlers}>
       <div className="relative z-[1] flex flex-1 min-h-0 flex-col overflow-hidden">
         {isDragging && (
           <div className="absolute inset-0 z-[200] flex items-center justify-center bg-base-300/80 backdrop-blur-sm pointer-events-none">
@@ -159,9 +160,7 @@ function Gallery() {
               <span className="text-2xl font-bold text-primary">
                 Drop images or folders to import
               </span>
-              <span className="text-sm text-base-content/60">
-                JPG, PNG, GIF, WebP, BMP, SVG, or folders
-              </span>
+              <span className="text-sm text-muted">JPG, PNG, GIF, WebP, BMP, SVG, or folders</span>
             </div>
           </div>
         )}
@@ -177,7 +176,7 @@ function Gallery() {
 
         <Modal ref={shadertoyModalRef} onClose={handleCancelShadertoy} showCloseButton={false}>
           <h3 className="font-semibold text-lg mb-2">Shadertoy JSON detected</h3>
-          <p className="text-sm text-base-content/70 mb-6">
+          <p className="text-sm text-muted mb-6">
             This looks like a Shadertoy export. Open it in Shader Studio?
           </p>
           <div className="flex gap-3 justify-end">

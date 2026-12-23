@@ -36,6 +36,8 @@ interface State {
   fetchMissingImages: (imageIds: number[]) => Promise<void>;
 }
 
+let latestQuery = 0;
+
 export const useImagesStore = create<State>()((set, get) => ({
   imagesArray: [] as rendererImage[],
   imagesMap: new Map<number, rendererImage>(),
@@ -83,9 +85,11 @@ export const useImagesStore = create<State>()((set, get) => ({
     if (mergedParams.folder_id === undefined && !mergedParams.search) {
       mergedParams.folder_id = currentFolderId === null ? "root" : currentFolderId;
     }
+    const query = ++latestQuery;
     void daemonClient
       .getImages(mergedParams)
       .then((response) => {
+        if (query !== latestQuery) return;
         if (!response || !response.data || !Array.isArray(response.data)) {
           logger.warn("ImagesStore: Invalid images response:", response);
           set(() => ({
@@ -127,6 +131,7 @@ export const useImagesStore = create<State>()((set, get) => ({
         }));
       })
       .catch((error) => {
+        if (query !== latestQuery) return;
         logger.error("ImagesStore: Error loading images:", error);
         set(() => ({
           imagesArray: [],

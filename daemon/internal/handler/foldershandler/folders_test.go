@@ -149,6 +149,26 @@ func TestFolderHandler_Create_EmptyName(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
+func TestFolderHandler_Update_RejectsMoveInsideItself(t *testing.T) {
+	fs := &testutil.MockFolderStore{
+		GetPathFn: func(_ context.Context, _ int) ([]store.Folder, error) {
+			return []store.Folder{testutil.SampleFolder(1, "Parent"), testutil.SampleFolder(2, "Child")}, nil
+		},
+		UpdateFn: func(_ context.Context, id int, _ map[string]any) (*store.Folder, error) {
+			f := testutil.SampleFolder(id, "Moved")
+			return &f, nil
+		},
+	}
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+
+	for id, want := range map[string]int{"1": http.StatusBadRequest, "2": http.StatusBadRequest, "3": http.StatusOK} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPatch, "/folders/"+id, strings.NewReader(`{"parent_id":2}`))
+		h.Update(w, testutil.WithChiURLParams(r, map[string]string{"id": id}))
+		assert.Equal(t, want, w.Code, "folder %s", id)
+	}
+}
+
 func TestFolderHandler_Delete(t *testing.T) {
 	fs := &testutil.MockFolderStore{
 		GetByIDFn: func(_ context.Context, id int) (*store.Folder, error) {

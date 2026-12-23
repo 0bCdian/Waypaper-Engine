@@ -12,6 +12,7 @@ import openImagesStore from "../hooks/useOpenImages";
 import { notifyWallpaperApplyFailed } from "./daemonUserFacingError";
 import { buildWallpaperSubmenu, buildClearHistoryItem } from "./sharedContextMenuHelpers";
 import { useToastStore } from "../stores/toastStore";
+import { clearGallerySelection, moveItems, openFolder } from "./folderNavigation";
 import { daemonClient } from "@/client";
 
 async function exportWallpapersFromRenderer(images: rendererImage[]) {
@@ -53,25 +54,37 @@ function toFilesystemPath(path: string): string {
   return path;
 }
 
-function selectionItems(selectedCount: number): MenuItem[] {
-  if (selectedCount === 0) return [];
+function getSelection(): { imageIds: number[]; folderIds: number[] } {
+  return {
+    imageIds: Array.from(useImagesStore.getState().selectedImages),
+    folderIds: Array.from(useFoldersStore.getState().selectedFolderIds),
+  };
+}
+
+async function getSelectedImageIds(): Promise<number[]> {
+  const { imageIds, folderIds } = getSelection();
+  const nested = await Promise.all(folderIds.map(getAllImageIdsInFolder));
+  return [...imageIds, ...nested.flat()];
+}
+
+function reportFailure(message: string) {
+  return () => useToastStore.getState().addToast(message, "error");
+}
+
+function selectionItems(imageCount: number): MenuItem[] {
+  const folderCount = useFoldersStore.getState().selectedFolderIds.size;
+  if (imageCount + folderCount === 0) return [];
+
+  const total = imageCount + folderCount;
+  const deleteLabel = `Delete ${total} selected ${folderCount === 0 ? "image" : "item"}${total === 1 ? "" : "s"}`;
 
   const items: MenuItem[] = [
     {
       type: "action",
       label: "Move selected to folder…",
       onClick: () => {
-        const { selectedImages } = useImagesStore.getState();
-        if (selectedImages.size === 0) return;
-        useFolderPickerStore.getState().open(Array.from(selectedImages));
-      },
-    },
-    {
-      type: "action",
-      label: "Export selected to folder…",
-      onClick: () => {
-        const selected = useImagesStore.getState().getSelectedImages();
-        void exportWallpapersFromRenderer(selected);
+        const { imageIds, folderIds } = getSelection();
+        useFolderPickerStore.getState().open(imageIds, folderIds);
       },
     },
     ...(useFoldersStore.getState().currentFolderId !== null
@@ -79,16 +92,13 @@ function selectionItems(selectedCount: number): MenuItem[] {
           {
             type: "action" as const,
             label: "Move selected to parent folder",
-            onClick: async () => {
+            onClick: () => {
               const parentId = getParentFolderId();
               if (parentId === undefined) return;
-              const { selectedImages, clearSelection } = useImagesStore.getState();
-              if (selectedImages.size === 0) return;
-              await useFoldersStore
-                .getState()
-                .moveImagesToFolder(Array.from(selectedImages), parentId);
-              clearSelection();
-              useImagesStore.getState().reQueryImages();
+              const { imageIds, folderIds } = getSelection();
+              void moveItems(imageIds, folderIds, parentId).catch(
+                reportFailure("Failed to move items"),
+              );
             },
           },
         ]
@@ -96,57 +106,87 @@ function selectionItems(selectedCount: number): MenuItem[] {
     {
       type: "action",
       label: "Add selected to playlist",
-      onClick: () => {
-        const { selectedImages } = useImagesStore.getState();
-        if (selectedImages.size === 0) return;
-        usePlaylistStore.getState().addImagesToPlaylist(Array.from(selectedImages));
-      },
-    },
-    {
-      type: "action",
-      label: "Save selected to saved playlist…",
-      onClick: () => {
-        const modal = document.getElementById("AddToPlaylistModal") as HTMLDialogElement | null;
-        modal?.showModal();
+      onClick: async () => {
+        const ids = await getSelectedImageIds();
+        if (ids.length > 0) usePlaylistStore.getState().addImagesToPlaylist(ids);
       },
     },
     {
       type: "action",
       label: "Remove selected from playlist",
-      onClick: () => {
-        const { selectedImages } = useImagesStore.getState();
+      onClick: async () => {
+        const ids = await getSelectedImageIds();
         const { removeImagesFromPlaylist, playlist } = usePlaylistStore.getState();
-        if (selectedImages.size === 0 || playlist.images.length === 0) return;
-        removeImagesFromPlaylist(selectedImages);
+        if (ids.length > 0 && playlist.images.length > 0) removeImagesFromPlaylist(new Set(ids));
       },
     },
+    ...(imageCount > 0
+      ? [
+          {
+            type: "action" as const,
+            label: "Save selected to saved playlist…",
+            onClick: () => {
+              const modal = document.getElementById(
+                "AddToPlaylistModal",
+              ) as HTMLDialogElement | null;
+              modal?.showModal();
+            },
+          },
+          {
+            type: "action" as const,
+            label: "Export selected to folder…",
+            onClick: () => {
+              void exportWallpapersFromRenderer(useImagesStore.getState().getSelectedImages());
+            },
+          },
+        ]
+      : []),
     {
       type: "action",
-      label: `Delete ${selectedCount} selected images`,
+      label: deleteLabel,
       danger: true,
       onClick: async () => {
+        const { imageIds, folderIds } = getSelection();
+        const subject = [
+          folderIds.length > 0 &&
+            `${folderIds.length} folder${folderIds.length === 1 ? "" : "s"} with everything inside`,
+          imageIds.length > 0 && `${imageIds.length} image${imageIds.length === 1 ? "" : "s"}`,
+        ]
+          .filter(Boolean)
+          .join(" and ");
         const confirmed = await confirmDialog({
-          title: "Delete images",
-          message: `Are you sure you want to delete ${selectedCount} images? This cannot be undone.`,
+          title: folderIds.length > 0 ? "Delete items" : "Delete images",
+          message: `Are you sure you want to delete ${subject}? This cannot be undone.`,
           confirmLabel: "Delete",
           danger: true,
         });
         if (!confirmed) return;
-        const { selectedImages, clearSelection } = useImagesStore.getState();
-        const ids = Array.from(selectedImages);
-        void daemonClient.deleteImages(ids).then(() => clearSelection());
+        try {
+          for (const id of folderIds) {
+            // oxlint-disable-next-line react-doctor/async-await-in-loop -- one recursive delete at a time
+            await useFoldersStore.getState().deleteFolder(id, "delete_all");
+          }
+          if (imageIds.length > 0) await daemonClient.deleteImages(imageIds);
+          clearGallerySelection();
+        } catch {
+          reportFailure("Failed to delete items")();
+        }
       },
     },
     { type: "separator" },
+    ...(imageCount > 0
+      ? [
+          {
+            type: "action" as const,
+            label: "Unselect images in current page",
+            onClick: () => useImagesStore.getState().clearSelectionOnCurrentPage(),
+          },
+        ]
+      : []),
     {
       type: "action",
-      label: "Unselect images in current page",
-      onClick: () => useImagesStore.getState().clearSelectionOnCurrentPage(),
-    },
-    {
-      type: "action",
-      label: "Unselect all images",
-      onClick: () => useImagesStore.getState().clearSelection(),
+      label: "Unselect all",
+      onClick: clearGallerySelection,
     },
   ];
 
@@ -184,7 +224,7 @@ function globalItems(selectedCount: number): MenuItem[] {
   items.push({ type: "separator" });
   items.push(buildClearHistoryItem(() => void useHistoryStore.getState().clearHistory()));
 
-  if (selectedCount > 0) {
+  if (selectedCount + useFoldersStore.getState().selectedFolderIds.size > 0) {
     items.unshift(...selectionItems(selectedCount), { type: "separator" });
   }
 
@@ -400,9 +440,14 @@ export function buildGalleryMenuItems(selectedCount: number): MenuItem[] {
       onClick: async () => {
         const currentFolderId = useFoldersStore.getState().currentFolderId;
         try {
-          await useFoldersStore.getState().createFolder("New folder", currentFolderId);
+          const { id } = await useFoldersStore
+            .getState()
+            .createFolder("New folder", currentFolderId);
+          if (useFoldersStore.getState().currentFolderId !== currentFolderId) return;
+          useFoldersStore.setState({ createdFolderId: id, renamingFolderId: id });
+          if (useImagesStore.getState().currentPage !== 1) useImagesStore.getState().fetchPage(1);
         } catch {
-          // silently fail
+          useToastStore.getState().addToast("Failed to create folder", "error");
         }
       },
     },
@@ -414,19 +459,28 @@ export function buildGalleryMenuItems(selectedCount: number): MenuItem[] {
 }
 
 export function buildFolderMenuItems(folder: Folder, onRename: () => void): MenuItem[] {
+  const { imageIds, folderIds } = getSelection();
+  if (folderIds.includes(folder.id) && imageIds.length + folderIds.length > 1) {
+    return selectionItems(imageIds.length);
+  }
+
   const items: MenuItem[] = [
     {
       type: "action",
       label: "Open folder",
       onClick: () => {
-        useFoldersStore.getState().navigateToFolder(folder.id);
-        useImagesStore.getState().fetchPage(1, { folder_id: folder.id });
+        openFolder(folder.id);
       },
     },
     {
       type: "action",
       label: "Rename folder",
       onClick: onRename,
+    },
+    {
+      type: "action",
+      label: "Move to folder…",
+      onClick: () => useFolderPickerStore.getState().open([], [folder.id]),
     },
     { type: "separator" },
     {

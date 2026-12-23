@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useCallback, useReducer } from "react";
 import type { Folder } from "../../electron/daemon-go-types";
 import { useFoldersStore } from "../stores/foldersStore";
-import { useImagesStore } from "../stores/images";
 import { useFolderPickerStore } from "../stores/folderPickerStore";
 import { useShallow } from "zustand/react/shallow";
 import { useToastStore } from "../stores/toastStore";
+import { moveItems } from "../utils/folderNavigation";
 import { FolderIcon } from "./FolderCard";
 import Modal, { type ModalHandle } from "./Modal";
 import { daemonClient } from "@/client";
@@ -49,6 +49,8 @@ function FolderTreeItem({ folder, level, selectedId, onSelect }: FolderTreeItemP
   };
 
   const isSelected = selectedId === folder.id;
+  const isMoving = useFolderPickerStore((s) => s.folderIds.includes(folder.id));
+  if (isMoving) return null;
 
   return (
     <div>
@@ -131,10 +133,11 @@ function createFolderReducer(
 const CREATE_FOLDER_INITIAL: CreateFolderState = { active: false, name: "" };
 
 function FolderPickerModal() {
-  const { isOpen, imageIds, close } = useFolderPickerStore(
+  const { isOpen, imageIds, folderIds, close } = useFolderPickerStore(
     useShallow((s) => ({
       isOpen: s.isOpen,
       imageIds: s.imageIds,
+      folderIds: s.folderIds,
       close: s.close,
     })),
   );
@@ -165,20 +168,18 @@ function FolderPickerModal() {
     }
   }
 
+  const itemCount = imageIds.length + folderIds.length;
+
   const handleMove = useCallback(async () => {
-    if (imageIds.length === 0) return;
+    if (itemCount === 0) return;
     try {
-      await useFoldersStore.getState().moveImagesToFolder(imageIds, selectedFolderId);
-      useImagesStore.getState().clearSelection();
-      useImagesStore.getState().reQueryImages();
-      const fid = useFoldersStore.getState().currentFolderId;
-      useFoldersStore.getState().fetchFolders(fid);
-      addToast(`Moved ${imageIds.length} image(s)`, "success", 2000);
+      await moveItems(imageIds, folderIds, selectedFolderId);
+      addToast(`Moved ${itemCount} item${itemCount === 1 ? "" : "s"}`, "success", 2000);
       close();
     } catch {
-      addToast("Failed to move images", "error");
+      addToast("Failed to move items", "error");
     }
-  }, [imageIds, selectedFolderId, close, addToast]);
+  }, [imageIds, folderIds, itemCount, selectedFolderId, close, addToast]);
 
   const handleCreateFolder = useCallback(async () => {
     const name = newFolderName.trim();
@@ -198,7 +199,9 @@ function FolderPickerModal() {
   return (
     <Modal ref={modalRef} onClose={close} className="modal-box max-w-sm">
       <h3 className="text-lg font-semibold">Move to folder</h3>
-      <p className="text-sm text-base-content/60 mt-1">Moving {imageIds.length} image(s)</p>
+      <p className="text-sm text-muted mt-1">
+        {itemCount} item{itemCount === 1 ? "" : "s"}
+      </p>
 
       <div className="mt-3 max-h-64 overflow-y-auto border border-base-300 rounded-lg">
         <div

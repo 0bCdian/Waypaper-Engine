@@ -9,7 +9,7 @@ import { useImagesStore } from "../stores/images";
 import { usePlaylistStore } from "../stores/playlist";
 import DragPreview from "./DragPreview";
 import { logger } from "../utils/logger";
-import { daemonClient } from "@/client";
+import { moveItems } from "../utils/folderNavigation";
 import {
   reorderPlaylistImagesBySortableMove,
   reorderTimeOfDayPlaylistImages,
@@ -25,9 +25,27 @@ function getIds(data: DragSourceData): number[] {
     const { selectedImages } = useImagesStore.getState();
     return selectedImages.has(data.imageId) ? Array.from(selectedImages) : [data.imageId];
   }
-  if (data.type === "folder" && data.folderId != null) return [data.folderId];
+  if (data.type === "folder" && data.folderId != null) {
+    const { selectedFolderIds } = useFoldersStore.getState();
+    return selectedFolderIds.has(data.folderId) ? Array.from(selectedFolderIds) : [data.folderId];
+  }
   if (data.type === "playlist-item" && data.imageId != null) return [data.imageId];
   return [];
+}
+
+function getDraggedItems(data: DragSourceData): { imageIds: number[]; folderIds: number[] } {
+  const { selectedImages } = useImagesStore.getState();
+  const { selectedFolderIds } = useFoldersStore.getState();
+  const isSelected =
+    (data.type === "image" && data.imageId != null && selectedImages.has(data.imageId)) ||
+    (data.type === "folder" && data.folderId != null && selectedFolderIds.has(data.folderId));
+  if (isSelected) {
+    return { imageIds: Array.from(selectedImages), folderIds: Array.from(selectedFolderIds) };
+  }
+  const ids = getIds(data);
+  return data.type === "folder"
+    ? { imageIds: [], folderIds: ids }
+    : { imageIds: ids, folderIds: [] };
 }
 
 export default function AppDragDropProvider({ children }: { children: ReactNode }) {
@@ -111,8 +129,6 @@ async function dispatchDrop(
   targetData: DropTargetData,
   operation: DragOperation<Draggable, Droppable>,
 ) {
-  const currentFolderId = useFoldersStore.getState().currentFolderId;
-
   // Reorder within the playlist strip using sortable indices so Zustand matches dnd-kit even when
   // collision resolves to the strip container (`playlist`), not another card.
   if (sourceData.type === "playlist-item" && sourceData.imageId != null) {
@@ -138,21 +154,15 @@ async function dispatchDrop(
     }
   }
 
-  if (targetData.type === "folder" && targetData.folderId != null) {
-    if (sourceData.type === "image") {
-      const ids = getIds(sourceData);
-      await useFoldersStore.getState().moveImagesToFolder(ids, targetData.folderId);
-      useImagesStore.getState().reQueryImages();
-      useFoldersStore.getState().fetchFolders(currentFolderId);
-      useFoldersStore.getState().invalidateFolderPreview(targetData.folderId);
-    } else if (sourceData.type === "folder" && sourceData.folderId != null) {
-      if (sourceData.folderId !== targetData.folderId) {
-        await daemonClient.updateFolder(sourceData.folderId, {
-          parent_id: targetData.folderId,
-        });
-        useFoldersStore.getState().fetchFolders(currentFolderId);
-      }
-    }
+  if (targetData.type === "folder" || targetData.type === "breadcrumb") {
+    if (sourceData.type === "playlist-item") return;
+    const destination = targetData.folderId ?? null;
+    const { imageIds, folderIds } = getDraggedItems(sourceData);
+    await moveItems(
+      imageIds,
+      folderIds.filter((id) => id !== destination),
+      destination,
+    );
     return;
   }
 
@@ -162,31 +172,14 @@ async function dispatchDrop(
         ? targetData.insertIndex
         : undefined;
 
-    if (sourceData.type === "image") {
-      usePlaylistStore.getState().addImagesToPlaylist(getIds(sourceData), insertAt);
-      return;
-    }
-    if (sourceData.type === "folder" && sourceData.folderId != null) {
-      const ids = await getAllImageIdsInFolder(sourceData.folderId);
+    if (sourceData.type !== "playlist-item") {
+      const { imageIds, folderIds } = getDraggedItems(sourceData);
+      const nested = await Promise.all(folderIds.map(getAllImageIdsInFolder));
+      const ids = [...imageIds, ...nested.flat()];
       if (ids.length > 0) usePlaylistStore.getState().addImagesToPlaylist(ids, insertAt);
       return;
     }
     if (targetData.type === "playlist") return;
-  }
-
-  if (targetData.type === "breadcrumb") {
-    const destFolderId = targetData.folderId ?? null;
-    if (sourceData.type === "image") {
-      await useFoldersStore.getState().moveImagesToFolder(getIds(sourceData), destFolderId);
-      useImagesStore.getState().reQueryImages();
-      useFoldersStore.getState().fetchFolders(currentFolderId);
-    } else if (sourceData.type === "folder" && sourceData.folderId != null) {
-      await daemonClient.updateFolder(sourceData.folderId, {
-        parent_id: destFolderId,
-      });
-      useFoldersStore.getState().fetchFolders(currentFolderId);
-    }
-    return;
   }
 
   if (targetData.type === "gallery") {
