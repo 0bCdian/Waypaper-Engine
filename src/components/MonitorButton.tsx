@@ -31,7 +31,7 @@ export const MonitorButton: React.FC = () => {
       aria-label="Select display monitor"
       title={label}
       className={cn(
-        "neo-icon-box flex h-10 max-w-full min-h-10 min-w-0 shrink-0 items-center gap-2 rounded-[var(--wp-radius-md)] px-3 text-sm font-semibold transition-all duration-150",
+        "neo-icon-box flex h-10 max-w-full min-h-10 min-w-16 shrink-[1000] items-center gap-2 rounded-[var(--wp-radius-md)] px-3 text-sm font-semibold transition-all duration-150",
         hasMonitors
           ? "bg-primary text-primary-content hover:brightness-110"
           : "bg-control text-base-content hover:bg-primary hover:text-primary-content",

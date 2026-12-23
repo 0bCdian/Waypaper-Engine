@@ -55,7 +55,8 @@ function DroppableBreadcrumb({
     <span
       ref={ref}
       className={cn(
-        "flex min-w-0 rounded transition-colors duration-150",
+        "flex rounded transition-colors duration-150",
+        folderId !== null && "min-w-0",
         isDropTarget && "bg-primary/20",
       )}
     >
@@ -137,7 +138,7 @@ function FolderTitle({ folder }: { folder: Folder }) {
 
   return (
     <h2 className="flex min-w-0 items-center gap-2 text-xl font-bold text-base-content">
-      <FolderIcon className="size-6 shrink-0 text-primary" />
+      <FolderIcon className="size-6 shrink-0 text-primary @max-xs:hidden" />
       {rename.isRenaming ? (
         <input
           ref={rename.renameInputRef}
@@ -165,7 +166,7 @@ function FolderTitle({ folder }: { folder: Folder }) {
       {imageCount > 0 && (
         <span
           aria-label={`${imageCount} images`}
-          className="shrink-0 text-sm font-medium tabular-nums text-faint"
+          className="shrink-0 text-sm font-medium tabular-nums text-faint @max-xs:hidden"
         >
           {imageCount}
         </span>
@@ -189,12 +190,12 @@ function Breadcrumbs() {
   return (
     <nav
       className={cn(
-        "grid min-h-13 items-center gap-3 px-3 py-1.5 text-sm",
-        showFullPath ? "grid-cols-1" : "grid-cols-[1fr_auto_1fr]",
+        "grid min-h-13 items-center px-3 py-1.5 text-sm",
+        !showFullPath && "grid-cols-[minmax(min(30rem,100%-4rem),1fr)_auto_minmax(0,1fr)]",
       )}
       aria-label="Breadcrumb"
     >
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-1 pr-3">
         <HistoryButtons />
         <DroppableBreadcrumb folderId={null}>
           <button
@@ -237,14 +238,17 @@ function Breadcrumbs() {
         )}
 
         {visibleAncestors.map((folder) => (
-          <span key={folder.id} className="flex min-w-14 max-w-48 shrink-[4] items-center gap-1">
+          <span
+            key={folder.id}
+            className="flex min-w-14 max-w-48 shrink-[4] items-center gap-1 @max-sm:hidden"
+          >
             {SEPARATOR}
             <DroppableBreadcrumb folderId={folder.id}>
               <button
                 type="button"
                 title={folder.name}
                 onClick={() => openFolder(folder.id)}
-                className="btn btn-ghost btn-sm block min-w-0 truncate px-2 text-muted"
+                className="btn btn-ghost btn-sm block min-w-0 shrink truncate px-2 text-muted"
               >
                 {folder.name}
               </button>
@@ -260,12 +264,7 @@ function Breadcrumbs() {
         )}
       </div>
 
-      {!showFullPath && (
-        <>
-          <MonitorButton />
-          <div />
-        </>
-      )}
+      {!showFullPath && <MonitorButton />}
     </nav>
   );
 }

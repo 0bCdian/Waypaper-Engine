@@ -373,10 +373,10 @@ function Filters() {
 
   return (
     <section data-prevent-gallery-marquee="true" className="px-4 pt-3 pb-2 neo-filters-strip">
-      <div className="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-center gap-3 md:flex-row md:flex-wrap md:gap-x-4">
+      <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-center gap-x-3 gap-y-3">
         {/* Media / sort / advanced — grouped and centered with search */}
-        <div className="flex w-full flex-wrap items-center justify-center gap-2 md:w-auto md:shrink-0">
-          <div className="flex gap-0.5 rounded-[var(--wp-radius-lg)] bg-stage p-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-0.5 rounded-[var(--wp-radius-lg)] bg-stage p-1">
             {MEDIA_TYPES.map((type) => (
               <button
                 key={type}
@@ -405,13 +405,14 @@ function Filters() {
           >
             Filters
           </button>
+        </div>
 
+        <div className="flex items-center gap-2">
           <HueFilterStrip />
-
           <ColorPickerButtons activeNear={hasNearToken} onPickColor={handlePickColor} />
         </div>
 
-        <div className="w-full min-w-0 md:min-w-80 md:max-w-4xl md:flex-1">
+        <div className="min-w-0 max-w-4xl flex-[1_1_20rem]">
           {/* neo-rs-control-wrapper scoped to [data-design="neobrutalist"]; modern classes are the base */}
           <div className="neo-rs-control-wrapper relative flex w-full items-center gap-0 overflow-visible rounded-[var(--wp-radius-lg)] bg-stage border border-base-content/15 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100">
             {/* Search icon */}
@@ -477,14 +478,14 @@ function Filters() {
             {hasPaletteSimilar && (
               <div
                 className={cn(
-                  "animate-fade-in hidden min-h-0 shrink-0 items-center justify-center border-base-content/20 py-0 md:flex md:self-stretch",
+                  "animate-fade-in hidden min-h-0 shrink-0 items-center justify-center border-base-content/20 py-0 @2xl:flex @2xl:self-stretch",
                   "border-l-[length:var(--wp-border-w)] border-current/40 pl-2 pr-1",
                 )}
                 title={`Similar palette: ${paletteRefLabel}. Lower ΔE is stricter; higher includes more images.`}
               >
-                <div className="flex min-h-0 flex-1 items-center gap-1.5 lg:gap-2">
+                <div className="flex min-h-0 flex-1 items-center gap-1.5 @4xl:gap-2">
                   <span
-                    className="max-w-[4.25rem] truncate leading-none lg:max-w-[6rem] text-[11px] font-medium text-muted"
+                    className="max-w-[4.25rem] truncate leading-none @4xl:max-w-[6rem] text-[11px] font-medium text-muted"
                     title={paletteRefLabel}
                   >
                     {paletteRefLabel}
@@ -501,7 +502,7 @@ function Filters() {
                     aria-valuenow={paletteDeltaDraft}
                     aria-describedby={`${paletteDeltaSliderId}-hint`}
                     aria-label="Palette similarity closeness"
-                    className="range range-primary range-sm mx-0 h-4 min-w-[3.5rem] flex-1 lg:min-w-[5rem]"
+                    className="range range-primary range-sm mx-0 h-4 min-w-[3.5rem] flex-1 @4xl:min-w-[5rem]"
                     onChange={(e) => setPaletteDeltaDraft(Number(e.target.value))}
                     onPointerUp={(e) =>
                       commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value))
@@ -512,7 +513,7 @@ function Filters() {
                     }}
                   />
                   <span
-                    className="w-6 shrink-0 text-center tabular-nums leading-none lg:w-7 text-[10px] font-semibold opacity-90"
+                    className="w-6 shrink-0 text-center tabular-nums leading-none @4xl:w-7 text-[10px] font-semibold opacity-90"
                     title={`ΔE ≤ ${paletteDeltaDraft}`}
                   >
                     {paletteDeltaDraft}
@@ -586,7 +587,7 @@ function Filters() {
             {hasPaletteSimilar && (
               <div
                 className={cn(
-                  "animate-fade-in md:hidden absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[45]",
+                  "animate-fade-in @2xl:hidden absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[45]",
                   "rounded-[var(--wp-radius-md)] border border-base-content/15 bg-base-100/95 p-2.5 shadow-lg backdrop-blur-sm",
                 )}
                 role="region"

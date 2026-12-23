@@ -320,8 +320,11 @@ function WallhavenPage() {
         style={{ borderColor: "var(--wp-hairline)" }}
       >
         {/* Row A: search + scroll-mode toggle */}
-        <div className="px-3 py-2 flex items-center gap-2">
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="px-3 py-2 flex flex-wrap items-center gap-2">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex min-w-0 flex-[1_1_18rem] items-center gap-2"
+          >
             <input
               ref={searchInputRef}
               type="text"
@@ -401,11 +404,11 @@ function WallhavenPage() {
 
         {/* Row B: filter groups with hairline separators */}
         <div
-          className="px-3 py-1.5 flex flex-wrap items-center gap-y-2 border-t"
+          className="px-3 py-1.5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t"
           style={{ borderColor: "var(--wp-hairline)" }}
         >
           {/* Category group */}
-          <div className="flex items-center gap-1.5 pr-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -417,14 +420,8 @@ function WallhavenPage() {
             {categoryBtn("people", "People")}
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Purity group */}
-          <div className="flex items-center gap-1.5 px-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -436,14 +433,8 @@ function WallhavenPage() {
             {hasApiKey && purityBtn("nsfw", "NSFW")}
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Sort group */}
-          <div className="flex items-center gap-1.5 pl-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -466,14 +457,8 @@ function WallhavenPage() {
             </select>
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Ratio group */}
-          <div className="flex items-center gap-1.5 px-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -498,14 +483,8 @@ function WallhavenPage() {
             ))}
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Color group */}
-          <div className="flex items-center gap-1.5 px-3 wp-toolbar-group relative">
+          <div className="flex flex-wrap items-center gap-1.5 relative">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -666,7 +645,7 @@ function WallhavenPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-[repeat(auto-fill,minmax(14vw,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(12rem,14vw),100%),1fr))] gap-3">
               {displayResults.map((wp) => (
                 <WallhavenCard
                   key={wp.id}

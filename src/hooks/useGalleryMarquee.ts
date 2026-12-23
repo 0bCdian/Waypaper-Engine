@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useImagesStore } from "../stores/images";
 import { useFoldersStore } from "../stores/foldersStore";
+import { clearGallerySelection } from "../utils/folderNavigation";
 import { shouldBlockGalleryMarqueeStart } from "../utils/galleryMarqueeStart";
 
 type MarqueeBox = { x1: number; y1: number; x2: number; y2: number };
@@ -135,7 +136,10 @@ export function useGalleryMarquee() {
         const bottom = Math.max(origin.y, docY2);
         const w = right - left;
         const h = bottom - top;
-        if (w < 4 && h < 4) return;
+        if (w < 4 && h < 4) {
+          if (!shiftDuringMarqueeRef.current) clearGallerySelection();
+          return;
+        }
 
         const selRect = { left, top, right, bottom };
         const roots = gridRef.current.querySelectorAll<HTMLElement>("[data-gallery-image-root]");

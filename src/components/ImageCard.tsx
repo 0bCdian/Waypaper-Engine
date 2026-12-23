@@ -10,7 +10,9 @@ import { useDesignSystemStore } from "../stores/designSystemStore";
 import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
 import { useToastStore } from "../stores/toastStore";
+import { useLiveWallpaperStore } from "../stores/liveWallpaperStore";
 import { buildImageMenuItems } from "../utils/contextMenuItems";
+import { clearGallerySelection, selectOnlyImage } from "../utils/folderNavigation";
 import { webPreviewPlaybackKind } from "../utils/webPreviewPlayback";
 import { playMutedVideoWhenReady } from "../utils/videoPreview";
 import { useInlineRename } from "../hooks/useInlineRename";
@@ -62,6 +64,8 @@ function ImageCard({ Image }: ImageCardProps) {
   const [imgBroken, setImgBroken] = useState(false);
   const isChecked = usePlaylistStore((s) => !s.isEmpty && s.playlistImagesSet.has(Image.id));
   const isSelected = useImagesStore((s) => s.selectedImages.has(Image.id));
+
+  const liveDisplays = useLiveWallpaperStore((s) => s.displaysByImage.get(Image.id));
 
   const isPolaroid = useDesignSystemStore(
     (s) => s.designMode === "neobrutalist" && s.neoConfig.polaroidCards,
@@ -147,8 +151,9 @@ function ImageCard({ Image }: ImageCardProps) {
     }
   };
 
-  const toggleImageSelection = (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (e.target instanceof HTMLInputElement) return;
     const multi = isHotkeyPressed("mod") || e.metaKey || e.ctrlKey;
     if (multi) {
       const images = useImagesStore.getState();
@@ -157,12 +162,15 @@ function ImageCard({ Image }: ImageCardProps) {
       } else {
         images.addToSelectedImages(Image);
       }
+    } else {
+      selectOnlyImage(Image.id);
     }
   };
 
   const openContextMenu = useContextMenuStore((s) => s.open);
 
   const handleRightClick = (e: React.MouseEvent) => {
+    if (!isSelected) selectOnlyImage(Image.id);
     const { monitorsList } = useMonitorStore.getState();
     const { selectedImages } = useImagesStore.getState();
     openContextMenu(e, buildImageMenuItems(Image, monitorsList, selectedImages.size, startRename));
@@ -353,7 +361,7 @@ function ImageCard({ Image }: ImageCardProps) {
       id={Image.name}
       onChange={handleCheckboxChange}
       type="checkbox"
-      className="checkbox-success checkbox checkbox-sm absolute right-2 top-2 z-20 rounded-xs opacity-0 checked:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+      className="checkbox-success checkbox checkbox-sm absolute right-2 top-2 z-20 rounded-xs opacity-0 checked:opacity-100 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100"
     />
   );
 
@@ -361,7 +369,7 @@ function ImageCard({ Image }: ImageCardProps) {
     <button
       type="button"
       onClick={handleOpenDetail}
-      className="btn btn-ghost btn-xs btn-square absolute left-2 top-2 z-20 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+      className="btn btn-ghost btn-xs btn-square absolute left-2 top-2 z-20 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 focus-visible:opacity-100"
       title="Edit details"
     >
       <svg
@@ -379,6 +387,13 @@ function ImageCard({ Image }: ImageCardProps) {
     </button>
   );
 
+  const liveTag = liveDisplays && (
+    <span className="pointer-events-none absolute left-2 top-2 z-10 max-w-[70%] truncate rounded-[var(--wp-radius-sm)] bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-content group-hover:opacity-0 group-has-[:focus-visible]:opacity-0">
+      {liveDisplays}
+    </span>
+  );
+  const liveClass = liveDisplays ? " outline-3 outline-offset-2 outline-primary" : "";
+
   const durationBadge = isVideo && durationLabel && (
     <div className="pointer-events-none absolute right-2 bottom-2 z-20 rounded bg-base-content/70 px-1.5 py-0.5 text-[10px] font-semibold text-base-100">
       {durationLabel}
@@ -395,7 +410,6 @@ function ImageCard({ Image }: ImageCardProps) {
           ? "neo-polaroid-name"
           : "w-full overflow-hidden truncate text-ellipsis text-justify text-lg font-medium"
       }
-      onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => {
         e.stopPropagation();
         startRename();
@@ -422,23 +436,27 @@ function ImageCard({ Image }: ImageCardProps) {
         data-gallery-image-root=""
         data-image-id={String(Image.id)}
         onContextMenu={handleRightClick}
-        onClick={toggleImageSelection}
-        className={`neo-polaroid group relative w-full animate-fade-in${isDragging ? " opacity-50" : ""}`}
+        onClick={handleClick}
+        className={`neo-polaroid group relative w-full animate-fade-in${isDragging ? " opacity-50" : ""}${liveClass}`}
       >
         {playlistCheckbox}
         {detailButton}
+        {liveTag}
         <div
           role="button"
           tabIndex={0}
-          onDoubleClick={handleDoubleClick}
+          onDoubleClick={() => {
+            clearGallerySelection();
+            handleDoubleClick();
+          }}
           onKeyDown={handleKeyDown}
-          className="group/card neo-polaroid-inner"
+          className="group/card neo-polaroid-inner -outline-offset-2"
           aria-label={`Set ${Image.name} as wallpaper`}
           {...videoCardHoverHandlers}
         >
           {mediaPreview}
           {durationBadge}
-          <div className="neo-polaroid-caption pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto relative z-20">
+          <div className="neo-polaroid-caption pointer-events-none group-hover:pointer-events-auto group-has-[:focus-visible]:pointer-events-auto relative z-20">
             {caption}
           </div>
         </div>
@@ -458,23 +476,27 @@ function ImageCard({ Image }: ImageCardProps) {
       data-gallery-image-root=""
       data-image-id={String(Image.id)}
       onContextMenu={handleRightClick}
-      onClick={toggleImageSelection}
-      className={`group relative w-full overflow-hidden rounded-[var(--wp-radius-md)] duration-200 animate-fade-in${isDragging ? " opacity-50" : ""}`}
+      onClick={handleClick}
+      className={`group relative w-full overflow-hidden rounded-[var(--wp-radius-md)] duration-200 animate-fade-in${isDragging ? " opacity-50" : ""}${liveClass}`}
     >
       {playlistCheckbox}
       {detailButton}
+      {liveTag}
       <div
         role="button"
         tabIndex={0}
-        onDoubleClick={handleDoubleClick}
+        onDoubleClick={() => {
+          clearGallerySelection();
+          handleDoubleClick();
+        }}
         onKeyDown={handleKeyDown}
-        className="group/card relative size-full border-0 bg-transparent p-0 cursor-pointer"
+        className="group/card relative size-full rounded-[inherit] -outline-offset-2 border-0 bg-transparent p-0 cursor-pointer"
         aria-label={`Set ${Image.name} as wallpaper`}
         {...videoCardHoverHandlers}
       >
         {mediaPreview}
         {durationBadge}
-        <div className="pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto absolute bottom-0 z-20 w-full bg-base-content/75 p-2 pl-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100 text-base-100">
+        <div className="pointer-events-none group-hover:pointer-events-auto group-has-[:focus-visible]:pointer-events-auto absolute bottom-0 z-20 w-full bg-base-content/75 p-2 pl-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 text-base-100">
           {caption}
         </div>
         <div

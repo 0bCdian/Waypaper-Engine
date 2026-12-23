@@ -51,13 +51,13 @@
   --wp-display-weight: 700;
 
   /* Gallery (PaginatedGallery): column floor + scroll padding — tightened when vertical space is scarce */
-  --wp-gallery-min-col: 16vw;
+  --wp-gallery-min-col: max(12rem, 16vw);
   --wp-gallery-scroll-padding: 1rem;
 }
 
 @media (max-height: 1080px) {
   :root {
-    --wp-gallery-min-col: 12vw;
+    --wp-gallery-min-col: max(12rem, 12vw);
     --wp-gallery-scroll-padding: 0.625rem;
   }
 }
@@ -167,11 +167,6 @@
   box-shadow: 2px 2px 0 0 #000;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-/* Wallhaven toolbar: drop vertical hairline separators in neobrutalist — heavy borders carry enough structure */
-[data-design="neobrutalist"] .wp-toolbar-hairline {
-  display: none;
 }
 
 /* Containment: when inside a tinted alert, derive colors from currentColor

@@ -187,7 +187,7 @@ function PlaylistController() {
   const monitors = activePlaylist.monitors.join(", ");
 
   const shellClass = cn(
-    "neo-now-playing relative isolate flex w-full min-w-0 items-center overflow-hidden rounded-[var(--wp-radius-lg)] border border-base-content/10 bg-stage",
+    "neo-now-playing @container relative isolate flex w-full min-w-0 items-center overflow-hidden rounded-[var(--wp-radius-lg)] border border-base-content/10 bg-stage",
     viewportCompact ? "gap-2 px-2 py-2 lg:gap-3" : "gap-3 px-3 py-2.5 lg:gap-4",
   );
 
@@ -264,8 +264,8 @@ function PlaylistController() {
           </span>
           {monitors && (
             <>
-              <span className="shrink-0 opacity-50">·</span>
-              <span className="neo-monitor-chip shrink-0 truncate rounded-sm px-1.5 py-px text-[0.65rem] font-semibold uppercase tracking-wide bg-base-content/10 text-muted">
+              <span className="shrink-0 opacity-50 @max-md:hidden">·</span>
+              <span className="neo-monitor-chip @max-md:hidden shrink-0 truncate rounded-sm px-1.5 py-px text-[0.65rem] font-semibold uppercase tracking-wide bg-base-content/10 text-muted">
                 {monitors}
               </span>
             </>

@@ -50,6 +50,11 @@ export function clearGallerySelection() {
   useFoldersStore.setState({ selectedFolderIds: new Set() });
 }
 
+export function selectOnlyImage(imageId: number) {
+  clearGallerySelection();
+  useImagesStore.getState().setSelectedImages(new Set([imageId]));
+}
+
 export async function moveItems(
   imageIds: number[],
   folderIds: number[],

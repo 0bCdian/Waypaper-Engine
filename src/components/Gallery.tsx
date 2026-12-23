@@ -12,6 +12,8 @@ import { UrlImportWarningModal } from "./UrlImportWarningModal";
 import AddImagesCard from "./AddImagesCard";
 import AppDragDropProvider from "./AppDragDropProvider";
 import PaginatedGallery from "./PaginatedGallery";
+import { useLiveWallpaperStore } from "../stores/liveWallpaperStore";
+import { useMonitorStore } from "../stores/monitors";
 import Filters from "./Filters";
 import Breadcrumbs from "./Breadcrumbs";
 import Modal, { type ModalHandle } from "./Modal";
@@ -37,6 +39,18 @@ function Gallery() {
     });
     return dispose;
   }, []);
+
+  const monitorsList = useMonitorStore((s) => s.monitorsList);
+  useEffect(() => {
+    const { refresh } = useLiveWallpaperStore.getState();
+    void refresh();
+    const disposeChanged = daemonClient.on("wallpaper_changed", refresh);
+    const disposeReconnected = daemonClient.on("sse_reconnected", refresh);
+    return () => {
+      disposeChanged();
+      disposeReconnected();
+    };
+  }, [monitorsList]);
 
   const folders = useFoldersStore((s) => s.folders);
   const hasActiveFilters = galleryHasActiveFilters(filters);
@@ -122,7 +136,7 @@ function Gallery() {
     ) : (
       <AppDragDropProvider>
         <div className="h-full flex flex-col overflow-hidden">
-          <div className="shrink-0 border-b border-base-content/10 bg-chrome">
+          <div className="@container shrink-0 border-b border-base-content/10 bg-chrome">
             <Breadcrumbs />
             <div onPointerDown={onMarqueePointerDown}>
               <Filters />

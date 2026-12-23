@@ -189,7 +189,7 @@ function FolderCard({ folder }: FolderCardProps) {
       onContextMenu={handleContextMenu}
       data-drop-target={isDropTarget || undefined}
       className={cn(
-        "neo-folder-card group relative w-full overflow-hidden cursor-pointer animate-fade-in transition-all duration-200 hover:border-primary/50 hover:shadow-lg",
+        "neo-folder-card group relative -outline-offset-2 w-full overflow-hidden cursor-pointer animate-fade-in transition-all duration-200 hover:border-primary/50 hover:shadow-lg",
         dropHighlight,
         dragFade,
       )}

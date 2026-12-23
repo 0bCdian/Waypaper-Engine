@@ -384,7 +384,7 @@ function PlaylistTrack() {
         )
       : "";
 
-  const editCardClass = "neo-playlist-toolbar";
+  const editCardClass = "neo-playlist-toolbar @container";
 
   return (
     <div
@@ -483,6 +483,7 @@ function PlaylistTrack() {
               </ul>
             </div>
             <button
+              title="Load Playlist"
               type="button"
               onClick={() => {
                 useModalStore.getState().open("LoadPlaylistModal");
@@ -490,9 +491,10 @@ function PlaylistTrack() {
               className={btnClass}
             >
               <ButtonIcon path="M4 6h16M4 12h10M4 18h10M18 11v8l4-4z" />
-              Load Playlist
+              <span className="@max-4xl:sr-only">Load Playlist</span>
             </button>
             <button
+              title="Random Image"
               type="button"
               onClick={() => {
                 const monitor =
@@ -504,48 +506,51 @@ function PlaylistTrack() {
               className={btnClass}
             >
               <ButtonIcon path="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.7 0 2.8-1.1 3.7-2.5M13.3 9.5C14.2 8.1 15.3 7 17 7h3M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" />
-              Random Image
+              <span className="@max-4xl:sr-only">Random Image</span>
             </button>
-          </div>
 
-          {playlist.images.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  useModalStore.getState().open("savePlaylistModal");
-                }}
-                className={isDirty ? cn(btnBase, "btn-primary") : btnClass}
-              >
-                <ButtonIcon path="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" />
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  useModalStore.getState().open("playlistConfigurationModal");
-                }}
-                className={btnClass}
-              >
-                <ButtonIcon path="M4 8h8M18 8h2M4 16h2M12 16h8M12 8a3 3 0 106 0 3 3 0 10-6 0M6 16a3 3 0 106 0 3 3 0 10-6 0" />
-                Configure
-              </button>
-              <button
-                type="button"
-                className={cn(btnClass, "[&>svg]:text-error")}
-                onClick={async () => {
-                  if (playlist.id) {
-                    await stopPlaylistSilent(playlist.id);
-                  }
-                  clearPlaylist();
-                  useActivePlaylistStore.getState().clear();
-                }}
-              >
-                <ButtonIcon path="M6 6l12 12M18 6L6 18" />
-                Clear
-              </button>
-            </div>
-          )}
+            {playlist.images.length > 1 && (
+              <>
+                <button
+                  title="Save"
+                  type="button"
+                  onClick={() => {
+                    useModalStore.getState().open("savePlaylistModal");
+                  }}
+                  className={isDirty ? cn(btnBase, "btn-primary") : btnClass}
+                >
+                  <ButtonIcon path="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" />
+                  <span className="@max-4xl:sr-only">Save</span>
+                </button>
+                <button
+                  title="Configure"
+                  type="button"
+                  onClick={() => {
+                    useModalStore.getState().open("playlistConfigurationModal");
+                  }}
+                  className={btnClass}
+                >
+                  <ButtonIcon path="M4 8h8M18 8h2M4 16h2M12 16h8M12 8a3 3 0 106 0 3 3 0 10-6 0M6 16a3 3 0 106 0 3 3 0 10-6 0" />
+                  <span className="@max-4xl:sr-only">Configure</span>
+                </button>
+                <button
+                  title="Clear"
+                  type="button"
+                  className={cn(btnClass, "[&>svg]:text-error")}
+                  onClick={async () => {
+                    if (playlist.id) {
+                      await stopPlaylistSilent(playlist.id);
+                    }
+                    clearPlaylist();
+                    useActivePlaylistStore.getState().clear();
+                  }}
+                >
+                  <ButtonIcon path="M6 6l12 12M18 6L6 18" />
+                  <span className="@max-4xl:sr-only">Clear</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

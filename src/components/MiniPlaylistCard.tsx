@@ -11,6 +11,7 @@ import useDebounceCallback from "../hooks/useDebounceCallback";
 import type { PlaylistImage } from "../../electron/daemon-go-types";
 import type { DragSourceData } from "../stores/dragStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
+import { useLiveWallpaperStore } from "../stores/liveWallpaperStore";
 import { cn } from "../utils/cn";
 import { Card } from "./ui/Card";
 import { buildPlaylistCardMenuItems } from "../utils/contextMenuItems";
@@ -53,6 +54,7 @@ function MiniPlaylistCard({
     })),
   );
   const imagesMap = useImagesStore((s) => s.imagesMap);
+  const isOnScreen = useLiveWallpaperStore((s) => s.displaysByImage.has(playlistImage.image_id));
   const reduceMotion = useReducedMotion();
   const openContextMenu = useContextMenuStore((s) => s.open);
   const monitorsList = useMonitorStore((s) => s.monitorsList);
@@ -145,8 +147,8 @@ function MiniPlaylistCard({
   const cardClass = cn(
     "mx-1 mb-2 shrink-0 relative group neo-mini-card rounded-[var(--wp-radius-md)] shadow-xl transition-shadow duration-300 ease-out motion-reduce:transition-none",
     stripWidths,
-    isCurrentTrack &&
-      "neo-mini-card--current z-[2] outline-2 -outline-offset-2 outline-primary shadow-[0_14px_28px_-6px_rgba(0,0,0,0.28)]",
+    isCurrentTrack && "z-[2] shadow-[0_14px_28px_-6px_rgba(0,0,0,0.28)]",
+    isOnScreen && "neo-mini-card--current outline-2 -outline-offset-2 outline-primary",
   );
 
   const imgClass = cn(
@@ -211,7 +213,7 @@ function MiniPlaylistCard({
             aria-current={isCurrentTrack ? "true" : undefined}
             data-active-playlist-item={isCurrentTrack ? "true" : undefined}
             data-playlist-image-id={playlistImage.image_id}
-            title={isCurrentTrack ? "Current wallpaper" : undefined}
+            title={isOnScreen ? "Current wallpaper" : undefined}
           >
             {removeButton}
             <div className="overflow-hidden">

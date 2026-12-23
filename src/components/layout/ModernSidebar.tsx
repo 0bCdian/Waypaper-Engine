@@ -9,6 +9,7 @@ import type React from "react";
 import { useState, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LazyMotion, m, AnimatePresence, domAnimation } from "framer-motion";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { confirmDialog } from "../ConfirmDialog";
 import { cn } from "../../utils/cn";
 import { useSettingsModalStore } from "../../stores/settingsModalStore";
@@ -160,7 +161,8 @@ export const IconRailSidebar: React.FC = () => {
     }
   });
 
-  const expanded = pinned || (hoverRevealEnabled && hovered);
+  const isNarrow = useMediaQuery("(max-width: 1023px)");
+  const expanded = (pinned && !isNarrow) || (hoverRevealEnabled && hovered);
 
   const handlePinToggle = useCallback(() => {
     setPinned((p) => {

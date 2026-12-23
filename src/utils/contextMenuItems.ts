@@ -193,7 +193,7 @@ function selectionItems(imageCount: number): MenuItem[] {
   return items;
 }
 
-function globalItems(selectedCount: number): MenuItem[] {
+function globalItems(selectedCount: number, minSelected = 1): MenuItem[] {
   const items: MenuItem[] = [
     {
       type: "action",
@@ -224,7 +224,7 @@ function globalItems(selectedCount: number): MenuItem[] {
   items.push({ type: "separator" });
   items.push(buildClearHistoryItem(() => void useHistoryStore.getState().clearHistory()));
 
-  if (selectedCount + useFoldersStore.getState().selectedFolderIds.size > 0) {
+  if (selectedCount + useFoldersStore.getState().selectedFolderIds.size >= minSelected) {
     items.unshift(...selectionItems(selectedCount), { type: "separator" });
   }
 
@@ -345,7 +345,7 @@ export function buildImageMenuItems(
       },
     },
     { type: "separator" },
-    ...globalItems(selectedCount),
+    ...globalItems(selectedCount, 2),
   ];
 
   return items;

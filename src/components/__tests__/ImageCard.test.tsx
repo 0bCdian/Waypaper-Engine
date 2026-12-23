@@ -10,6 +10,7 @@ const mockReadPlaylist = vi.fn().mockReturnValue({
 const mockRemoveImagesFromPlaylist = vi.fn();
 const mockAddToSelectedImages = vi.fn();
 const mockRemoveFromSelectedImages = vi.fn();
+const mockSetSelectedImages = vi.fn();
 const mockOpenDetail = vi.fn();
 const mockOpenContextMenu = vi.fn();
 const mockAddToast = vi.fn();
@@ -27,6 +28,8 @@ let mockImagesState = {
   addToSelectedImages: mockAddToSelectedImages,
   removeFromSelectedImages: mockRemoveFromSelectedImages,
   selectedImages: new Set<number>(),
+  setSelectedImages: mockSetSelectedImages,
+  clearSelection: vi.fn(),
   renameImage: vi.fn(),
 };
 
@@ -109,6 +112,7 @@ vi.mock("../../utils/logger", () => ({
 }));
 
 import ImageCard from "../ImageCard";
+import { useLiveWallpaperStore } from "../../stores/liveWallpaperStore";
 
 function sampleRendererImage(id: number): rendererImage {
   return {
@@ -156,6 +160,8 @@ beforeEach(() => {
     addToSelectedImages: mockAddToSelectedImages,
     removeFromSelectedImages: mockRemoveFromSelectedImages,
     selectedImages: new Set<number>(),
+    setSelectedImages: mockSetSelectedImages,
+    clearSelection: vi.fn(),
     renameImage: vi.fn(),
   };
 
@@ -191,6 +197,24 @@ describe("ImageCard", () => {
       "HDMI-A-1",
       "individual",
     );
+  });
+
+  it("click and right-click select only this image, the checkbox does not", () => {
+    render(<ImageCard Image={sampleRendererImage(1)} />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(mockSetSelectedImages).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("image_1.jpg"));
+    fireEvent.contextMenu(screen.getByText("image_1.jpg"));
+    expect(mockSetSelectedImages.mock.calls).toEqual([[new Set([1])], [new Set([1])]]);
+  });
+
+  it("tags the image with the displays showing it", () => {
+    useLiveWallpaperStore.setState({ displaysByImage: new Map([[1, "DP-1, DP-2"]]) });
+    render(<ImageCard Image={sampleRendererImage(1)} />);
+    render(<ImageCard Image={sampleRendererImage(2)} />);
+    expect(screen.getAllByText("DP-1, DP-2")).toHaveLength(1);
+    useLiveWallpaperStore.setState({ displaysByImage: new Map() });
   });
 
   it("checking checkbox calls addImagesToPlaylist", () => {
