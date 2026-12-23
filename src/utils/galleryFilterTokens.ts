@@ -1,6 +1,5 @@
 import type { ImageQueryParams } from "../../electron/daemon-go-types";
-import type { Filters, rendererImage } from "../types/rendererTypes";
-import type { resolutionConstraints } from "../types/rendererTypes";
+import type { Filters, rendererImage, resolutionConstraints } from "../types/rendererTypes";
 
 const VALID_MEDIA = new Set(["image", "video", "gif", "web"]);
 

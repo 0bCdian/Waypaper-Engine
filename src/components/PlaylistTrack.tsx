@@ -197,7 +197,7 @@ function PlaylistTrack() {
         return;
       }
 
-      if (!isThisPlaylistActive || !activePlaylist) {
+      if (!isThisPlaylistActive) {
         return;
       }
       const activeEl = root.querySelector<HTMLElement>('[data-active-playlist-item="true"]');
