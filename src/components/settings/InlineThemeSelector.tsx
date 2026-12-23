@@ -115,10 +115,10 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
         <label
           htmlFor={searchId}
-          className="input input-sm input-bordered relative flex flex-1 min-w-0 items-center gap-2 rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] shadow-[var(--wp-elev-1,none)] sm:min-w-[min(100%,16rem)] sm:max-w-md"
+          className="input input-sm input-bordered relative flex flex-1 min-w-0 items-center gap-2 rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] shadow-[var(--wp-elev-1,none)] @md:min-w-[min(100%,16rem)] @md:max-w-md"
         >
           <span className="sr-only">Filter themes</span>
           <svg
@@ -152,7 +152,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
           <span id={toneGroupLabelId} className="sr-only">
             Filter themes by appearance
           </span>
-          <div className="grid w-full min-w-[12rem] grid-cols-3 gap-0 overflow-hidden rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/70 p-0.5 shadow-[var(--wp-elev-1,none)] sm:w-auto sm:min-w-fit">
+          <div className="grid w-full min-w-[12rem] grid-cols-3 gap-0 overflow-hidden rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/70 p-0.5 shadow-[var(--wp-elev-1,none)] @md:w-auto @md:min-w-fit">
             {TONE_OPTIONS.map((opt) => {
               const active = tone === opt.id;
               return (
@@ -164,7 +164,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
                   aria-label={opt.label}
                   title={opt.hint}
                   className={cn(
-                    "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-[10px] font-semibold uppercase tracking-wide sm:btn-sm sm:min-h-9 sm:px-3 sm:text-[11px]",
+                    "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-[10px] font-semibold uppercase tracking-wide @md:btn-sm @md:min-h-9 @md:px-3 @md:text-[11px]",
                     active
                       ? "bg-base-100 text-base-content shadow-sm"
                       : "text-faint hover:bg-base-300/70 hover:text-base-content",

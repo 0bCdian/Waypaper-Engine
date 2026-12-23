@@ -175,9 +175,9 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
 
   if (isModal) {
     return (
-      <div className={cn("size-full flex flex-row", className)}>
+      <div className={cn("size-full flex flex-col @2xl:flex-row", className)}>
         {/* Left rail */}
-        <aside className="shrink-0 w-48 flex flex-col neo-settings-rail border-r border-base-content/8 bg-base-200/60">
+        <aside className="shrink-0 @2xl:w-48 flex flex-col neo-settings-rail border-b @2xl:border-b-0 @2xl:border-r border-base-content/8 bg-base-200/60">
           {/* Search */}
           <div className="p-3 neo-settings-search-wrap border-b border-base-content/5">
             <SettingsSearch
@@ -190,7 +190,7 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
           </div>
 
           {/* Nav */}
-          <nav className="flex flex-col flex-1 overflow-y-auto p-2 gap-1">
+          <nav className="grid grid-cols-2 @xl:grid-cols-4 @2xl:flex @2xl:flex-col flex-1 overflow-y-auto p-2 gap-1">
             {visibleNav.map((item) => (
               <button
                 key={item.id}
@@ -231,8 +231,10 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
         {/* Content pane */}
         <main className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarGutter: "stable" }}>
           {ActiveComponent && (
-            <div className="max-w-2xl mx-auto px-8 py-6">
-              <ActiveComponent />
+            <div className="max-w-2xl mx-auto px-4 @2xl:px-8 py-6">
+              <div className="@container">
+                <ActiveComponent />
+              </div>
             </div>
           )}
         </main>

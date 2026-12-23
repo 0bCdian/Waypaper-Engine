@@ -285,7 +285,7 @@ const PlaylistConfigurationModal = () => {
                 {(field) => (
                   <label
                     htmlFor="alwaysStartOnFirstImage"
-                    className="label cursor-pointer justify-between"
+                    className="label cursor-pointer justify-between whitespace-normal"
                   >
                     <span className="text-sm xl:text-base 2xl:text-lg font-medium">
                       Always start on the first image

@@ -1098,7 +1098,10 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
       return (
         <SettingRow key={field.key} label={field.label} description={field.description} error={err}>
           <select
-            className={cn("select select-bordered select-sm w-full lg:w-44", err && "select-error")}
+            className={cn(
+              "select select-bordered select-sm w-full @md:w-44",
+              err && "select-error",
+            )}
             value={(raw as string) ?? ""}
             onChange={(e) => void commit(e.target.value)}
           >
@@ -1132,7 +1135,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
       return (
         <SettingRow key={field.key} label={field.label} description={field.description} error={err}>
           <Input
-            className={cn("input input-bordered input-sm w-full lg:w-28", err && "input-error")}
+            className={cn("input input-bordered input-sm w-full @md:w-28", err && "input-error")}
             value={numValue}
             onCommit={(v) => void commit(v)}
             min={field.min}
@@ -1146,7 +1149,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
     return (
       <SettingRow key={field.key} label={field.label} description={field.description} error={err}>
         <DebouncedTextInput
-          className={cn("input input-bordered input-sm w-full lg:w-48", err && "input-error")}
+          className={cn("input input-bordered input-sm w-full @md:w-48", err && "input-error")}
           value={(raw as string) ?? ""}
           onCommit={(v) => void commit(v)}
           placeholder={field.placeholder}
@@ -1204,7 +1207,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
       </div>
 
       <div className="mb-4 flex flex-col gap-2">
-        <label className="form-control w-full max-w-xs lg:hidden">
+        <label className="form-control w-full max-w-xs @xl:hidden">
           <span className="label-text text-xs text-muted">Panel</span>
           <select
             className="select select-bordered select-sm w-full"
@@ -1222,7 +1225,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
         </label>
         <div
           role="tablist"
-          className="tabs tabs-boxed w-full overflow-x-auto hidden lg:flex flex-nowrap"
+          className="tabs tabs-boxed w-full overflow-x-auto hidden @xl:flex flex-nowrap"
         >
           <button
             type="button"
@@ -1322,7 +1325,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
                 description="Reorder backends per media type. Higher priority backends are tried first."
                 stacked
               >
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+                <div className="grid grid-cols-1 @md:grid-cols-3 gap-4 mt-2">
                   {MEDIA_CATEGORIES.map((cat) => (
                     <PriorityList
                       key={cat}

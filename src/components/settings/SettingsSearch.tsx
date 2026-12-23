@@ -112,7 +112,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
   return (
     <div className={cn("relative", className)}>
       <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+        <div className="absolute inset-y-0 left-0 z-10 pl-2.5 flex items-center pointer-events-none">
           <svg
             className="size-3.5"
             style={{ color: "var(--wp-text-faint)" }}
@@ -145,7 +145,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
         />
         {searchTerm && (
           <button
-            className="absolute inset-y-0 right-0 pr-2.5 flex items-center hover:text-base-content transition-colors"
+            className="absolute inset-y-0 right-0 z-10 pr-2.5 flex items-center hover:text-base-content transition-colors"
             onClick={() => {
               onSearchClear();
               inputRef.current?.focus();

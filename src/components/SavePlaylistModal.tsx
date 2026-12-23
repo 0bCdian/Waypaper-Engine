@@ -154,7 +154,7 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
       }}
       className="flex flex-col gap-5"
     >
-      <label htmlFor="playlistName" className="label italic text-warning">
+      <label htmlFor="playlistName" className="label whitespace-normal italic text-warning">
         Playlists with the same name will be overwritten.
       </label>
 

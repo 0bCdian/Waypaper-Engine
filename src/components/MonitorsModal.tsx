@@ -10,6 +10,11 @@ import { cn } from "../utils/cn";
 import { daemonClient } from "@/client";
 import { useLiveWallpapers } from "../hooks/useLiveWallpapers";
 
+const getPreviewBox = () => ({
+  width: Math.min(window.innerWidth * 0.7, 920),
+  height: Math.min(window.innerHeight * 0.55, 480),
+});
+
 function Monitors() {
   const { monitorSelection, monitorsList, setMonitorSelection, reQueryMonitors } = useMonitorStore(
     useShallow((s) => ({
@@ -28,6 +33,13 @@ function Monitors() {
   });
   const modalRef = useRef<ModalHandle>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [previewBox, setPreviewBox] = useState(getPreviewBox);
+  useEffect(() => {
+    const onResize = () => setPreviewBox(getPreviewBox());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const live = useLiveWallpapers(monitorsList, refreshKey);
 
@@ -118,10 +130,6 @@ function Monitors() {
     closeModal();
   };
 
-  const previewBox = {
-    width: Math.min(window.innerWidth * 0.7, 920),
-    height: Math.min(window.innerHeight * 0.55, 480),
-  };
   const layout = fitMonitorLayout(monitorsList, previewBox);
   const styles: React.CSSProperties = {
     width: layout.width,
@@ -142,7 +150,7 @@ function Monitors() {
         title: "Choose Display",
         bleedInsetDefault: false,
       }}
-      className="modal-box flex min-w-max flex-col max-h-[92vh] overflow-hidden p-0"
+      className="modal-box flex w-fit max-w-[92vw] flex-col max-h-[92vh] overflow-hidden p-0"
     >
       <div className="m-auto flex max-w-fit flex-col justify-center gap-6 xl:gap-7 2xl:gap-8 max-h-none min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-8 md:px-8 md:pt-10">
         <fieldset className={neoFieldset}>

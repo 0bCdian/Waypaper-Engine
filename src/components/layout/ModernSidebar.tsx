@@ -272,6 +272,7 @@ export const IconRailSidebar: React.FC = () => {
                   key={item.to}
                   type="button"
                   onClick={() => openSettings()}
+                  aria-label={item.label}
                   aria-pressed={settingsOpen}
                   className={cn(
                     "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden w-full neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",
@@ -311,6 +312,7 @@ export const IconRailSidebar: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
+                aria-label={item.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",

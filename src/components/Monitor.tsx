@@ -88,7 +88,7 @@ export function MonitorComponent({ monitor, scale, selectType, monitorsList, liv
         <div
           draggable={false}
           className={cn(
-            "neo-monitor-chip absolute left-0 top-0 px-2 py-1 md:text-lg xl:text-3xl",
+            "neo-monitor-chip absolute left-0 top-0 max-w-full truncate px-2 py-1 text-xs md:text-lg xl:text-3xl",
             "bg-base-content/70 font-mono text-base-100",
           )}
         >

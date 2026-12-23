@@ -26,8 +26,8 @@ export const SettingRow: React.FC<SettingRowProps> = ({
   return (
     <div
       className={cn(
-        "flex gap-3 lg:gap-4 py-4 border-b border-base-content/5",
-        stacked ? "flex-col" : "flex-col lg:flex-row lg:items-center lg:justify-between",
+        "flex gap-3 @md:gap-4 py-4 border-b border-base-content/5",
+        stacked ? "flex-col" : "flex-col @md:flex-row @md:items-center @md:justify-between",
         className,
       )}
       title={description}
@@ -47,7 +47,7 @@ export const SettingRow: React.FC<SettingRowProps> = ({
         role="group"
         aria-labelledby={labelId}
         aria-describedby={description ? descId : undefined}
-        className={cn("flex-shrink-0", stacked ? "w-full" : "w-full lg:w-auto")}
+        className={cn("flex-shrink-0", stacked ? "w-full" : "w-full @md:w-auto")}
       >
         {children}
       </div>
