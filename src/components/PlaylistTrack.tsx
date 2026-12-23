@@ -483,7 +483,7 @@ function PlaylistTrack() {
               </ul>
             </div>
             <button
-              title="Load Playlist"
+              title="Load playlist"
               type="button"
               onClick={() => {
                 useModalStore.getState().open("LoadPlaylistModal");

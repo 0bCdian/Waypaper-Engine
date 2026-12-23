@@ -464,7 +464,7 @@ export default function ShaderStudio() {
         </div>
       )}
       <header className="shrink-0 space-y-1">
-        <h1 className="text-xl font-semibold text-base-content sm:text-2xl">Shader Studio</h1>
+        <h1 className="text-xl font-semibold text-base-content">Shader Studio</h1>
       </header>
 
       <input
@@ -529,7 +529,7 @@ export default function ShaderStudio() {
       </div>
 
       {passList.length > 0 ? (
-        <div className="shrink-0 rounded border border-base-300 bg-base-200 px-2 py-1 text-[11px] text-muted sm:text-xs">
+        <div className="shrink-0 rounded border border-base-300 bg-base-200 px-2 py-1 text-2xs text-muted sm:text-xs">
           <span className="font-semibold text-muted">Passes: </span>
           {passList.join(" → ")}
         </div>
@@ -537,7 +537,7 @@ export default function ShaderStudio() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 lg:flex-row lg:gap-3">
         <section className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-hidden rounded-lg border border-base-300 bg-base-200 lg:max-w-[55%]">
-          <div className="shrink-0 border-b border-base-300 px-2 py-1 text-[10px] uppercase tracking-wide text-faint">
+          <div className="shrink-0 border-b border-base-300 px-2 py-1 text-2xs uppercase tracking-wide text-faint">
             {importMode === "multipass" ? "import (read-only)" : "fragment.glsl"}
           </div>
           <textarea
@@ -551,13 +551,13 @@ export default function ShaderStudio() {
             disabled={importMode === "multipass"}
           />
           <pre
-            className={`max-h-24 shrink-0 overflow-auto border-t border-base-300 bg-base-300/30 p-2 font-mono text-[11px] whitespace-pre-wrap break-all sm:max-h-28 sm:text-xs ${logClass}`}
+            className={`max-h-24 shrink-0 overflow-auto border-t border-base-300 bg-base-300/30 p-2 font-mono text-2xs whitespace-pre-wrap break-all sm:max-h-28 sm:text-xs ${logClass}`}
           >
             {logMsg}
           </pre>
         </section>
         <section className="flex min-h-0 min-w-0 flex-1 basis-0 flex-col overflow-hidden rounded-lg border border-base-300 bg-neutral-950">
-          <div className="shrink-0 border-b border-base-300 bg-base-200 px-2 py-1 text-[10px] uppercase tracking-wide text-faint">
+          <div className="shrink-0 border-b border-base-300 bg-base-200 px-2 py-1 text-2xs uppercase tracking-wide text-faint">
             Preview
           </div>
           <div className="relative min-h-0 flex-1">

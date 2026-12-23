@@ -188,16 +188,17 @@ function Gallery() {
           onCancel={() => setPendingUrls([])}
         />
 
-        <Modal ref={shadertoyModalRef} onClose={handleCancelShadertoy} showCloseButton={false}>
-          <h3 className="font-semibold text-lg mb-2">Shadertoy JSON detected</h3>
-          <p className="text-sm text-muted mb-6">
-            This looks like a Shadertoy export. Open it in Shader Studio?
-          </p>
-          <div className="flex gap-3 justify-end">
-            <button className="btn btn-ghost btn-sm" onClick={handleCancelShadertoy}>
+        <Modal
+          ref={shadertoyModalRef}
+          title="Shadertoy JSON detected"
+          onClose={handleCancelShadertoy}
+        >
+          <p className="text-muted">Open it in Shader Studio?</p>
+          <div className="modal-action">
+            <button type="button" className="btn btn-ghost" onClick={handleCancelShadertoy}>
               Cancel
             </button>
-            <button className="btn btn-primary btn-sm" onClick={handleOpenInShaderStudio}>
+            <button type="button" className="btn btn-primary" onClick={handleOpenInShaderStudio}>
               Open in Shader Studio
             </button>
           </div>

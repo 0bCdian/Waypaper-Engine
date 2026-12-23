@@ -222,7 +222,7 @@ function MiniPlaylistCard({
                 />
               ) : (
                 <div
-                  className={`${imgClass} bg-base-300 flex items-center justify-center text-[10px] font-semibold uppercase text-faint`}
+                  className={`${imgClass} bg-base-300 flex items-center justify-center text-2xs font-semibold uppercase text-faint`}
                   aria-hidden
                 >
                   {imageInfo?.media_type === "web"
@@ -250,7 +250,7 @@ function MiniPlaylistCard({
                   onBlur={commitTime}
                 />
                 {isInvalid && (
-                  <span className="text-[0.6rem] font-semibold italic text-error leading-tight">
+                  <span className="text-2xs font-semibold italic text-error leading-tight">
                     Duplicate time
                   </span>
                 )}
@@ -258,7 +258,7 @@ function MiniPlaylistCard({
             )}
             {type === "day_of_week" && (
               <div className={captionClass}>
-                <span className="w-full truncate text-center text-[0.65rem] font-bold uppercase tracking-wide text-base-content">
+                <span className="w-full truncate text-center text-2xs font-bold uppercase tracking-wide text-base-content">
                   {text}
                 </span>
               </div>

@@ -418,7 +418,7 @@ const UiScaleSection: React.FC = () => {
           )}
         >
           <span className="font-medium">{opt.label}</span>
-          <span className="text-[11px]" style={{ color: "var(--wp-text-faint)" }}>
+          <span className="text-2xs" style={{ color: "var(--wp-text-faint)" }}>
             {opt.description}
           </span>
         </button>

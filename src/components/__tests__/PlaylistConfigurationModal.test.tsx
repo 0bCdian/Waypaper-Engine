@@ -34,10 +34,10 @@ vi.mock("../../stores/modalStore", () => ({
 vi.mock("../Modal", () => ({
   default: function Modal({
     children,
-    stripedHeader,
+    title,
     ref,
   }: React.PropsWithChildren<{
-    stripedHeader?: { title?: React.ReactNode };
+    title?: React.ReactNode;
     ref?: React.Ref<unknown>;
   }>) {
     React.useImperativeHandle(ref, () => ({
@@ -46,7 +46,7 @@ vi.mock("../Modal", () => ({
     }));
     return (
       <div>
-        {stripedHeader?.title != null ? <h2>{stripedHeader.title}</h2> : null}
+        {title != null ? <h2>{title}</h2> : null}
         {children}
       </div>
     );

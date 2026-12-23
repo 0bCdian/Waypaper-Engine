@@ -101,7 +101,7 @@ function TrackProgress({
       <span
         className={cn(
           "shrink-0 text-right tabular-nums text-muted",
-          compact ? "w-8 text-[0.6rem]" : "w-9 text-[0.65rem]",
+          compact ? "w-8 text-2xs" : "w-9 text-2xs",
         )}
       >
         {hasWindow ? formatClock(elapsedSec) : "—"}
@@ -128,7 +128,7 @@ function TrackProgress({
       <span
         className={cn(
           "shrink-0 tabular-nums text-muted",
-          compact ? "w-8 text-[0.6rem]" : "w-9 text-[0.65rem]",
+          compact ? "w-8 text-2xs" : "w-9 text-2xs",
         )}
       >
         {hasWindow ? `-${formatClock(remainingSec)}` : "—"}
@@ -249,7 +249,7 @@ function PlaylistController() {
           <span className={titleClass} title={activePlaylist.playlist_name}>
             {activePlaylist.playlist_name}
           </span>
-          <span className="shrink-0 text-[0.65rem] font-semibold uppercase tracking-widest text-faint">
+          <span className="shrink-0 text-2xs font-semibold uppercase tracking-widest text-faint">
             {activePlaylist.paused ? "paused" : "now playing"}
           </span>
         </div>
@@ -265,7 +265,7 @@ function PlaylistController() {
           {monitors && (
             <>
               <span className="shrink-0 opacity-50 @max-md:hidden">·</span>
-              <span className="neo-monitor-chip @max-md:hidden shrink-0 truncate rounded-sm px-1.5 py-px text-[0.65rem] font-semibold uppercase tracking-wide bg-base-content/10 text-muted">
+              <span className="neo-monitor-chip @max-md:hidden shrink-0 truncate rounded-sm px-1.5 py-px text-2xs font-semibold uppercase tracking-wide bg-base-content/10 text-muted">
                 {monitors}
               </span>
             </>

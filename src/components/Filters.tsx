@@ -485,7 +485,7 @@ function Filters() {
               >
                 <div className="flex min-h-0 flex-1 items-center gap-1.5 @4xl:gap-2">
                   <span
-                    className="max-w-[4.25rem] truncate leading-none @4xl:max-w-[6rem] text-[11px] font-medium text-muted"
+                    className="max-w-[4.25rem] truncate leading-none @4xl:max-w-[6rem] text-2xs font-medium text-muted"
                     title={paletteRefLabel}
                   >
                     {paletteRefLabel}
@@ -513,7 +513,7 @@ function Filters() {
                     }}
                   />
                   <span
-                    className="w-6 shrink-0 text-center tabular-nums leading-none @4xl:w-7 text-[10px] font-semibold opacity-90"
+                    className="w-6 shrink-0 text-center tabular-nums leading-none @4xl:w-7 text-2xs font-semibold opacity-90"
                     title={`ΔE ≤ ${paletteDeltaDraft}`}
                   >
                     {paletteDeltaDraft}
@@ -615,7 +615,7 @@ function Filters() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2 opacity-80">
-                    <span className="text-[11px]">Closeness · ΔE ≤ {paletteDeltaDraft}</span>
+                    <span className="text-2xs">Closeness · ΔE ≤ {paletteDeltaDraft}</span>
                   </div>
                   <input
                     id={`${paletteDeltaSliderId}-touch`}
@@ -639,7 +639,7 @@ function Filters() {
                       commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value));
                     }}
                   />
-                  <div className="flex justify-between opacity-55 text-[11px]">
+                  <div className="flex justify-between opacity-55 text-2xs">
                     <span>Tighter</span>
                     <span>Looser</span>
                   </div>

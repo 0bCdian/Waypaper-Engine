@@ -9,7 +9,6 @@ import Modal, { type ModalHandle } from "./Modal";
 import { useModalStore } from "../stores/modalStore";
 import { confirmDialog } from "./ConfirmDialog";
 import { logger } from "../utils/logger";
-import { cn } from "../utils/cn";
 import { daemonClient } from "@/client";
 
 interface Props {
@@ -112,148 +111,125 @@ const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged, currentPlaylistNa
   };
 
   return (
-    <Modal
-      id="LoadPlaylistModal"
-      ref={modalRef}
-      stripedHeader={{
-        title: "Load Playlist",
-        bleedInsetDefault: false,
-      }}
-      className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"
-    >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-8 pt-8">
-        {error.length > 0 && (
-          <div role="alert" className="alert alert-error m-0 shadow-none">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="size-6 shrink-0 stroke-current"
-              fill="none"
-              viewBox="0 0 24 24"
-              aria-hidden
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            <span className="text-left font-[family-name:var(--font-body)] text-sm font-semibold leading-relaxed md:text-base">
-              {error}
-            </span>
-          </div>
-        )}
+    <Modal id="LoadPlaylistModal" ref={modalRef} title="Load playlist">
+      {error.length > 0 && (
+        <div role="alert" className="alert alert-error m-0 shadow-none">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="size-6 shrink-0 stroke-current"
+            fill="none"
+            viewBox="0 0 24 24"
+            aria-hidden
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+          <span className="text-sm">{error}</span>
+        </div>
+      )}
 
-        {playlistsInDB && playlistsInDB.length === 0 && (
-          <section className="flex flex-col gap-4 rounded-[var(--wp-radius-md)] bg-base-200 p-6">
-            <p className="text-left font-[family-name:var(--font-body)] text-base font-medium leading-[1.6] text-base-content md:text-lg">
-              No playlists in the library yet. Save one from the strip or refresh after syncing.
-            </p>
+      {playlistsInDB && playlistsInDB.length === 0 && (
+        <section className="flex flex-col gap-3">
+          <p>No playlists in the library</p>
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            onClick={() => {
+              onPlaylistChanged();
+            }}
+          >
+            Refresh playlists
+          </button>
+        </section>
+      )}
+
+      {playlistsInDB && playlistsInDB.length > 0 && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void form.handleSubmit();
+          }}
+          className="form-control flex flex-col gap-5"
+        >
+          <div className="flex gap-2">
+            <form.Field name="selectPlaylist">
+              {(field) => (
+                <select
+                  id="selectPlaylist"
+                  aria-label="Playlist"
+                  className="select select-bordered min-w-0 flex-1"
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                >
+                  <option value="" disabled>
+                    Choose a playlist…
+                  </option>
+                  {playlistsInDB.map((playlist) => (
+                    <option key={playlist.id} value={String(playlist.id)}>
+                      {playlist.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </form.Field>
             <button
               type="button"
-              className="btn btn-primary btn-block"
-              onClick={() => {
-                onPlaylistChanged();
+              className="btn btn-error shrink-0"
+              onClick={async () => {
+                const currentId = Number(currentSelection);
+                if (!currentSelection || Number.isNaN(currentId)) {
+                  setError("Please select a playlist to delete");
+                  return;
+                }
+
+                const playlistToDelete = playlistsInDB.find((p) => p.id === currentId);
+                if (!playlistToDelete) return;
+
+                const shouldDelete = await confirmDialog({
+                  title: "Delete playlist",
+                  message: `Are you sure you want to delete "${playlistToDelete.name}"? This action cannot be undone.`,
+                  confirmLabel: "Delete",
+                  cancelLabel: "Cancel",
+                  danger: true,
+                });
+                if (shouldDelete) {
+                  try {
+                    await daemonClient.stopPlaylist(playlistToDelete.id).catch(() => {});
+                    await daemonClient.deletePlaylist(playlistToDelete.id);
+                    onPlaylistChanged();
+                    setError("");
+
+                    if (currentPlaylistName !== "") {
+                      clearPlaylist();
+                    }
+                  } catch (deleteErr) {
+                    logger.error("Failed to delete playlist:", deleteErr);
+                    setError(
+                      `Failed to delete playlist: ${deleteErr instanceof Error ? deleteErr.message : "Unknown error"}`,
+                    );
+                  }
+                }
               }}
             >
-              Refresh playlists
+              Delete
             </button>
-          </section>
-        )}
+          </div>
 
-        {playlistsInDB && playlistsInDB.length > 0 && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void form.handleSubmit();
-            }}
-            className="form-control flex flex-col gap-6 rounded-[var(--wp-radius-md)] bg-base-200 p-6"
-          >
-            <div className="flex flex-col gap-2">
-              <label
-                htmlFor="selectPlaylist"
-                className={cn(
-                  "label cursor-pointer justify-start p-0 font-[family-name:var(--font-display)] text-sm font-extrabold uppercase tracking-wide text-base-content md:text-base",
-                )}
-              >
-                Select playlist
-              </label>
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch">
-                <form.Field name="selectPlaylist">
-                  {(field) => (
-                    <select
-                      id="selectPlaylist"
-                      className="select select-bordered min-h-12 w-full flex-1 text-base md:text-lg"
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      onBlur={field.handleBlur}
-                    >
-                      <option value="" disabled>
-                        Choose a playlist…
-                      </option>
-                      {playlistsInDB.map((playlist) => (
-                        <option key={playlist.id} value={String(playlist.id)}>
-                          {playlist.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </form.Field>
-                <button
-                  type="button"
-                  className="btn btn-error shrink-0 sm:w-auto sm:min-w-[7.5rem]"
-                  onClick={async () => {
-                    const currentId = Number(currentSelection);
-                    if (!currentSelection || Number.isNaN(currentId)) {
-                      setError("Please select a playlist to delete");
-                      return;
-                    }
-
-                    const playlistToDelete = playlistsInDB.find((p) => p.id === currentId);
-                    if (!playlistToDelete) return;
-
-                    const shouldDelete = await confirmDialog({
-                      title: "Delete Playlist",
-                      message: `Are you sure you want to delete "${playlistToDelete.name}"? This action cannot be undone.`,
-                      confirmLabel: "Delete",
-                      cancelLabel: "Cancel",
-                      danger: true,
-                    });
-                    if (shouldDelete) {
-                      try {
-                        await daemonClient.stopPlaylist(playlistToDelete.id).catch(() => {});
-                        await daemonClient.deletePlaylist(playlistToDelete.id);
-                        onPlaylistChanged();
-                        setError("");
-
-                        if (currentPlaylistName !== "") {
-                          clearPlaylist();
-                        }
-                      } catch (deleteErr) {
-                        logger.error("Failed to delete playlist:", deleteErr);
-                        setError(
-                          `Failed to delete playlist: ${deleteErr instanceof Error ? deleteErr.message : "Unknown error"}`,
-                        );
-                      }
-                    }
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 border-t-4 border-base-content/15 pt-6 sm:gap-4">
-              <button type="button" className="btn btn-ghost min-w-[6.5rem]" onClick={closeModal}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary min-w-[6.5rem]">
-                Load
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
+          <div className="modal-action">
+            <button type="button" className="btn btn-ghost" onClick={closeModal}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Load
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 };

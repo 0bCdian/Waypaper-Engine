@@ -19,6 +19,8 @@ import { formatLoopTime, formatLoopTimeShort, parseLoopTime } from "@/utils/loop
 import { isVideoFilePath } from "@/utils/videoFileExtensions";
 import { isAllowedYoutubeUrl } from "@/shared/youtubeUrl";
 import { daemonClient } from "@/client";
+import { confirmDialog } from "@/components/ConfirmDialog";
+import Modal, { type ModalHandle } from "@/components/Modal";
 import { Kbd } from "@/components/ui";
 
 async function tryVideoLoopExport(
@@ -97,7 +99,7 @@ export default function LoopStudio() {
   const [inPoint, setInPoint] = useState(0);
   const [outPoint, setOutPoint] = useState(0);
   const [playhead, setPlayhead] = useState(0);
-  const [exportOpen, setExportOpen] = useState(false);
+  const exportModalRef = useRef<ModalHandle>(null);
   const [exporting, setExporting] = useState(false);
   const [preset, setPreset] = useState<VideoLoopExportRequest["preset"]>("webm_vp9");
   const [exportAction, setExportAction] = useState<"replace" | "import_new">("import_new");
@@ -107,7 +109,6 @@ export default function LoopStudio() {
   const [previewMuted, setPreviewMuted] = useState(false);
   const [paletteBusy, setPaletteBusy] = useState(false);
   const [attaching, setAttaching] = useState(false);
-  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   const trimmedMedia = mediaSrc?.trim();
   const playbackSrc = trimmedMedia ? trimmedMedia : null;
@@ -423,15 +424,22 @@ export default function LoopStudio() {
     setOutPoint(0);
     setPlayhead(0);
     setYoutubeUrl("");
-    setExportOpen(false);
+    exportModalRef.current?.close();
     setAttaching(false);
     setReloadToken((t) => t + 1);
-    setClearConfirmOpen(false);
   }, [cancelDownload]);
 
-  const onClearClick = useCallback(() => {
-    if (downloading) {
-      setClearConfirmOpen(true);
+  const onClearClick = useCallback(async () => {
+    if (
+      downloading &&
+      !(await confirmDialog({
+        title: "Clear workspace?",
+        message: "This cancels the YouTube download in progress.",
+        confirmLabel: "Cancel download & clear",
+        cancelLabel: "Keep downloading",
+        danger: true,
+      }))
+    ) {
       return;
     }
     clearWorkspace();
@@ -461,7 +469,7 @@ export default function LoopStudio() {
         "success",
         4000,
       );
-      setExportOpen(false);
+      exportModalRef.current?.close();
       reQueryImages();
       if (exportAction === "import_new") {
         setImageId(res.image_id);
@@ -582,12 +590,12 @@ export default function LoopStudio() {
     >
       <header className="flex shrink-0 items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold text-base-content sm:text-2xl">Loop Studio</h1>
+          <h1 className="text-xl font-semibold text-base-content">Loop Studio</h1>
         </div>
         <button
           type="button"
           className="btn btn-outline btn-sm shrink-0"
-          onClick={onClearClick}
+          onClick={() => void onClearClick()}
           title="Discard everything in Loop Studio and start from scratch"
         >
           Clear workspace
@@ -651,9 +659,9 @@ export default function LoopStudio() {
               <span className="badge badge-warning">Preview only (not in gallery)</span>
             )}
             {ytDlpMissing && (
-              <p className="w-full text-[11px] text-warning">
-                <code className="text-[10px]">yt-dlp</code> is not installed — the YouTube download
-                is disabled. Local videos and the gallery still work.
+              <p className="w-full text-2xs text-warning">
+                <code className="text-2xs">yt-dlp</code> is not installed — the YouTube download is
+                disabled. Local videos and the gallery still work.
               </p>
             )}
           </div>
@@ -731,7 +739,7 @@ export default function LoopStudio() {
                 role="presentation"
               >
                 <div
-                  className="flex justify-between text-[11px] tabular-nums mb-1"
+                  className="flex justify-between text-2xs tabular-nums mb-1"
                   style={{ color: "var(--wp-text-faint)" }}
                 >
                   <span>{formatLoopTimeShort(0)}</span>
@@ -867,7 +875,7 @@ export default function LoopStudio() {
                       ? "ffmpeg not found — install it and reopen this page"
                       : undefined
                   }
-                  onClick={() => setExportOpen(true)}
+                  onClick={() => exportModalRef.current?.showModal()}
                 >
                   Export with FFmpeg…
                 </button>
@@ -880,109 +888,76 @@ export default function LoopStudio() {
         </div>
       </div>
 
-      <dialog className={`modal ${exportOpen ? "modal-open" : ""}`}>
-        <div className="modal-box">
-          <h3 className="font-semibold text-lg">Export loop</h3>
-          <p className="text-sm py-2" style={{ color: "var(--wp-text-muted)" }}>
-            Re-encodes the trim for WebKit <code>video loop</code>. Audio is stripped. Plain trim is
-            a hard cut; with midpoint crossfade, FFmpeg splits the span in two and xfades the join
-            (output is slightly shorter than the span). Falls back to trim if xfade fails.
-          </p>
-          <label className="label cursor-pointer justify-start gap-2 py-1">
-            <input
-              type="checkbox"
-              className="checkbox checkbox-sm"
-              checked={blendHalvesExport}
-              onChange={(e) => setBlendHalvesExport(e.target.checked)}
-            />
-            <span className="label-text text-sm">
-              Midpoint crossfade (smoother join; recommended)
-            </span>
-          </label>
-          <div className="form-control">
-            <span className="label-text">Preset</span>
-            <select
-              className="select select-bordered select-sm"
-              value={preset}
-              onChange={(e) => setPreset(e.target.value as VideoLoopExportRequest["preset"])}
-            >
-              <option value="webm_vp9">WebM VP9 (smaller)</option>
-              <option value="mp4_h264">MP4 H.264 (compatible)</option>
-            </select>
-          </div>
-          <div className="form-control mt-2">
-            <span className="label-text">Apply</span>
-            <div className="flex flex-col gap-2">
-              <label className="label cursor-pointer justify-start gap-2">
-                <input
-                  type="radio"
-                  className="radio radio-sm"
-                  checked={exportAction === "import_new"}
-                  onChange={() => setExportAction("import_new")}
-                />
-                <span className="label-text">Import new copy to gallery</span>
-              </label>
-              <label className="label cursor-pointer justify-start gap-2">
-                <input
-                  type="radio"
-                  className="radio radio-sm"
-                  checked={exportAction === "replace"}
-                  onChange={() => setExportAction("replace")}
-                />
-                <span className="label-text">Replace gallery file (same id)</span>
-              </label>
-            </div>
-          </div>
-          <div className="modal-action">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setExportOpen(false)}
-              disabled={exporting}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={exporting}
-              onClick={() => void runExport()}
-            >
-              {exporting ? <span className="loading loading-spinner loading-sm" /> : "Export"}
-            </button>
+      <Modal ref={exportModalRef} title="Export loop">
+        <p className="text-sm py-2" style={{ color: "var(--wp-text-muted)" }}>
+          Re-encodes the trim for WebKit <code>video loop</code>. Audio is stripped. Plain trim is a
+          hard cut; with midpoint crossfade, FFmpeg splits the span in two and xfades the join
+          (output is slightly shorter than the span). Falls back to trim if xfade fails.
+        </p>
+        <label className="label cursor-pointer justify-start gap-2 py-1">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-sm"
+            checked={blendHalvesExport}
+            onChange={(e) => setBlendHalvesExport(e.target.checked)}
+          />
+          <span className="label-text text-sm">
+            Midpoint crossfade (smoother join; recommended)
+          </span>
+        </label>
+        <div className="form-control">
+          <span className="label-text">Preset</span>
+          <select
+            className="select select-bordered select-sm"
+            value={preset}
+            onChange={(e) => setPreset(e.target.value as VideoLoopExportRequest["preset"])}
+          >
+            <option value="webm_vp9">WebM VP9 (smaller)</option>
+            <option value="mp4_h264">MP4 H.264 (compatible)</option>
+          </select>
+        </div>
+        <div className="form-control mt-2">
+          <span className="label-text">Apply</span>
+          <div className="flex flex-col gap-2">
+            <label className="label cursor-pointer justify-start gap-2">
+              <input
+                type="radio"
+                className="radio radio-sm"
+                checked={exportAction === "import_new"}
+                onChange={() => setExportAction("import_new")}
+              />
+              <span className="label-text">Import new copy to gallery</span>
+            </label>
+            <label className="label cursor-pointer justify-start gap-2">
+              <input
+                type="radio"
+                className="radio radio-sm"
+                checked={exportAction === "replace"}
+                onChange={() => setExportAction("replace")}
+              />
+              <span className="label-text">Replace gallery file (same id)</span>
+            </label>
           </div>
         </div>
-        <button
-          type="button"
-          className="modal-backdrop bg-black/50"
-          aria-label="close"
-          onClick={() => setExportOpen(false)}
-        />
-      </dialog>
-
-      <dialog className={`modal ${clearConfirmOpen ? "modal-open" : ""}`}>
-        <div className="modal-box">
-          <h3 className="font-semibold text-lg">Clear workspace?</h3>
-          <p className="text-sm py-2" style={{ color: "var(--wp-text-muted)" }}>
-            A YouTube download is still in progress. Clearing the workspace cancels it and discards
-            everything currently in Loop Studio.
-          </p>
-          <div className="modal-action">
-            <button type="button" className="btn" onClick={() => setClearConfirmOpen(false)}>
-              Keep downloading
-            </button>
-            <button type="button" className="btn btn-error" onClick={() => clearWorkspace()}>
-              Cancel download &amp; clear
-            </button>
-          </div>
+        <div className="modal-action">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => exportModalRef.current?.close()}
+            disabled={exporting}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={exporting}
+            onClick={() => void runExport()}
+          >
+            {exporting ? <span className="loading loading-spinner loading-sm" /> : "Export"}
+          </button>
         </div>
-        <button
-          type="button"
-          className="modal-backdrop bg-black/50"
-          aria-label="close"
-          onClick={() => setClearConfirmOpen(false)}
-        />
-      </dialog>
+      </Modal>
     </div>
   );
 }

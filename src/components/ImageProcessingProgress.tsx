@@ -10,7 +10,7 @@ function BatchCard({ batchId, batch }: { batchId: string; batch: BatchProgress }
 
   const handleCancel = async () => {
     const confirmed = await confirmDialog({
-      title: "Cancel Import?",
+      title: "Cancel import?",
       message:
         "This will stop importing the remaining images. Images already processed will be kept.",
       confirmLabel: "Cancel Import",

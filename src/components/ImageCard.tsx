@@ -393,7 +393,7 @@ function ImageCard({ Image }: ImageCardProps) {
   const liveClass = liveDisplays ? " outline-3 outline-offset-2 outline-primary" : "";
 
   const durationBadge = isVideo && durationLabel && (
-    <div className="card-scaled pointer-events-none absolute right-2 bottom-2 z-20 rounded bg-base-content/70 px-1.5 py-0.5 text-[10px] font-semibold text-base-100">
+    <div className="card-scaled pointer-events-none absolute right-2 bottom-2 z-20 rounded bg-base-content/70 px-1.5 py-0.5 text-2xs font-semibold text-base-100">
       {durationLabel}
     </div>
   );
@@ -416,7 +416,7 @@ function ImageCard({ Image }: ImageCardProps) {
       {Image.name}
       {Image.format && (
         <span
-          className={`ml-1.5 inline-block rounded px-1 py-0.5 align-middle text-[0.6rem] font-semibold uppercase leading-none ${isPolaroid ? "bg-base-300/80" : "bg-base-100/20"}`}
+          className={`ml-1.5 inline-block rounded px-1 py-0.5 align-middle text-2xs font-semibold uppercase leading-none ${isPolaroid ? "bg-base-300/80" : "bg-base-100/20"}`}
           style={isPolaroid ? { color: "var(--wp-text-muted)" } : undefined}
         >
           {Image.format}

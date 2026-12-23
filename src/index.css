@@ -22,6 +22,12 @@
   --color-stage: var(--wp-stage);
   --color-chrome: var(--wp-chrome);
   --color-control: var(--wp-control);
+  --text-2xs: 0.6875rem;
+}
+
+.modal-action {
+  flex-wrap: wrap;
+  margin-top: 0;
 }
 
 @layer base {

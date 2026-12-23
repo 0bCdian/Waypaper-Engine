@@ -29,25 +29,31 @@ export const UrlImportWarningModal: React.FC<UrlImportWarningModalProps> = ({
   }, [isOpen]);
 
   return (
-    <Modal ref={modalRef} onClose={onCancel} className="modal-box max-w-md">
-      <h3 className="font-semibold text-lg flex items-center gap-2 text-warning">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="size-6"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          />
-        </svg>
-        Import from the internet
-      </h3>
-      <p className="py-4 text-sm text-muted">
+    <Modal
+      ref={modalRef}
+      title={
+        <span className="flex items-center gap-2 text-warning">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="size-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+            />
+          </svg>
+          Import from the internet
+        </span>
+      }
+      onClose={onCancel}
+      className="max-w-md"
+    >
+      <p className="text-sm text-muted">
         You are about to download and import{" "}
         <strong>
           {urls.length} image{urls.length > 1 ? "s" : ""}
@@ -61,7 +67,7 @@ export const UrlImportWarningModal: React.FC<UrlImportWarningModalProps> = ({
           </div>
         ))}
       </div>
-      <div className="form-control mt-4">
+      <div className="form-control">
         <label className="label cursor-pointer justify-start gap-2">
           <input
             type="checkbox"

@@ -127,26 +127,20 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
         </div>
       )}
 
-      {selectedImages.size === 0 && (
-        <section className="flex flex-col gap-3">
-          <span className="text-center text-xl font-medium italic">No images selected</span>
-        </section>
-      )}
+      {selectedImages.size === 0 && <p>No images selected</p>}
 
       {selectedImages.size > 0 && (
-        <section className="mb-3">
-          <span className="text-lg">Selected images: {selectedImages.size}</span>
-        </section>
+        <p className="text-sm text-muted">
+          {selectedImages.size} image{selectedImages.size === 1 ? "" : "s"}
+        </p>
       )}
 
       {playlistsInDB && playlistsInDB.length === 0 && (
         <section className="flex flex-col gap-3">
-          <span className="text-center text-xl font-medium italic">
-            No playlists found, create a new one first
-          </span>
+          <p>No playlists in the library</p>
           <button
             type="button"
-            className="btn btn-active btn-block uppercase"
+            className="btn btn-primary btn-block"
             onClick={() => {
               onPlaylistChanged();
             }}
@@ -164,15 +158,12 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
           }}
           className="form-control flex flex-col gap-5"
         >
-          <label htmlFor="selectPlaylist" className="label text-lg">
-            Select Playlist
-          </label>
-
           <form.Field name="selectPlaylist">
             {(field) => (
               <select
                 id="selectPlaylist"
-                className="select select-bordered w-full text-lg rounded-[var(--wp-radius-md)]"
+                aria-label="Playlist"
+                className="select select-bordered w-full"
                 value={field.state.value}
                 onChange={(e) => field.handleChange(e.target.value)}
                 onBlur={field.handleBlur}
@@ -186,10 +177,10 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
             )}
           </form.Field>
 
-          <div className="mt-3 flex justify-center gap-3">
+          <div className="modal-action">
             <button
               type="button"
-              className="btn btn-md uppercase rounded-[var(--wp-radius-md)]"
+              className="btn btn-ghost"
               onClick={() => {
                 clearModalFeedback();
                 modalRef.current?.close();
@@ -197,11 +188,8 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="btn btn-active btn-md uppercase rounded-[var(--wp-radius-md)]"
-            >
-              Add to Playlist
+            <button type="submit" className="btn btn-primary">
+              Add
             </button>
           </div>
         </form>
@@ -214,15 +202,9 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
       id="AddToPlaylistModal"
       ref={modalRef}
       onClose={clearModalFeedback}
-      stripedHeader={{
-        title: "Add to Playlist",
-        bleedInsetDefault: false,
-      }}
-      className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"
+      title="Add to playlist"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-8 pt-6">
-        {content}
-      </div>
+      {content}
     </Modal>
   );
 };

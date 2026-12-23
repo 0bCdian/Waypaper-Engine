@@ -197,13 +197,12 @@ function FolderPickerModal() {
   const isRootSelected = selectedFolderId === null;
 
   return (
-    <Modal ref={modalRef} onClose={close} className="modal-box max-w-sm">
-      <h3 className="text-lg font-semibold">Move to folder</h3>
-      <p className="text-sm text-muted mt-1">
+    <Modal ref={modalRef} title="Move to folder" onClose={close} className="max-w-sm">
+      <p className="text-sm text-muted">
         {itemCount} item{itemCount === 1 ? "" : "s"}
       </p>
 
-      <div className="mt-3 max-h-64 overflow-y-auto border border-base-300 rounded-lg">
+      <div className="max-h-64 shrink-0 overflow-y-auto border border-base-300 rounded-lg">
         <div
           className={`flex items-center gap-2 rounded-md px-3 py-2 cursor-pointer transition-colors ${
             isRootSelected ? "bg-primary/15 text-primary" : "hover:bg-base-200"
@@ -241,7 +240,7 @@ function FolderPickerModal() {
       </div>
 
       {isCreating ? (
-        <div className="flex items-center gap-2 mt-3">
+        <div className="flex items-center gap-2">
           <input
             ref={newFolderInputRef}
             type="text"
@@ -275,7 +274,7 @@ function FolderPickerModal() {
       ) : (
         <button
           type="button"
-          className="btn btn-sm btn-ghost gap-1 mt-3"
+          className="btn btn-sm btn-ghost gap-1 self-start"
           onClick={() => {
             dispatchCreate({ type: "start" });
             requestAnimationFrame(() => newFolderInputRef.current?.focus());
@@ -294,7 +293,7 @@ function FolderPickerModal() {
       )}
 
       <div className="modal-action">
-        <button type="button" className="btn" onClick={close}>
+        <button type="button" className="btn btn-ghost" onClick={close}>
           Cancel
         </button>
         <button type="button" className="btn btn-primary" onClick={() => void handleMove()}>

@@ -154,10 +154,6 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
       }}
       className="flex flex-col gap-5"
     >
-      <label htmlFor="playlistName" className="label whitespace-normal italic text-warning">
-        Playlists with the same name will be overwritten.
-      </label>
-
       <form.Field name="playlistName">
         {(field) => (
           <input
@@ -169,34 +165,31 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
             onBlur={field.handleBlur}
             required
             draggable={false}
-            className="input input-bordered mb-3 w-full text-lg rounded-[var(--wp-radius-md)]"
-            placeholder="Playlist Name"
+            className="input input-bordered w-full"
+            placeholder="Playlist name"
+            aria-label="Playlist name"
           />
         )}
       </form.Field>
-      <div className="divider"></div>
       {error.state && (
-        <label htmlFor="playlistName" className="label italic text-lg text-error">
+        <p role="alert" className="text-sm text-error">
           {error.message}
-        </label>
+        </p>
       )}
-      <button type="submit" className="btn btn-active uppercase rounded-[var(--wp-radius-md)]">
-        Save
-      </button>
+      <div className="modal-action">
+        <button type="button" className="btn btn-ghost" onClick={() => modalRef.current?.close()}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary">
+          Save
+        </button>
+      </div>
     </form>
   );
 
   return (
-    <Modal
-      id="savePlaylistModal"
-      ref={modalRef}
-      stripedHeader={{
-        title: "Save Playlist",
-        bleedInsetDefault: false,
-      }}
-      className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"
-    >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-8 pt-6">{formBody}</div>
+    <Modal id="savePlaylistModal" ref={modalRef} title="Save playlist">
+      {formBody}
     </Modal>
   );
 };

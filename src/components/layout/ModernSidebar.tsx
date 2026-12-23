@@ -454,7 +454,7 @@ export const IconRailSidebar: React.FC = () => {
             type="button"
             onClick={async () => {
               const quit = await confirmDialog({
-                title: "Quit Application",
+                title: "Quit application",
                 message: "Are you sure you want to quit?",
                 confirmLabel: "Quit",
                 danger: true,

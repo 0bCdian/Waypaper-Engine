@@ -164,7 +164,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
                   aria-label={opt.label}
                   title={opt.hint}
                   className={cn(
-                    "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-[10px] font-semibold uppercase tracking-wide @md:btn-sm @md:min-h-9 @md:px-3 @md:text-[11px]",
+                    "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-2xs font-semibold uppercase tracking-wide @md:btn-sm @md:min-h-9 @md:px-3 @md:text-2xs",
                     active
                       ? "bg-base-100 text-base-content shadow-sm"
                       : "text-faint hover:bg-base-300/70 hover:text-base-content",
@@ -180,9 +180,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/40 px-3 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
-          Active
-        </span>
+        <span className="text-2xs font-semibold uppercase tracking-wider text-faint">Active</span>
         <span className="badge badge-primary badge-sm rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] capitalize font-[family-name:var(--font-display)] font-semibold">
           {currentThemeMeta?.displayName ?? currentTheme}
         </span>
@@ -207,7 +205,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
           >
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-faint">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-faint">
                   {group.label}
                 </span>
                 <div className="flex flex-wrap gap-2">
