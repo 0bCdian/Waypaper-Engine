@@ -315,7 +315,7 @@ function WebWallpaperConfigForm({
 
   const serverCapsKey = useMemo(
     () => JSON.stringify(normalizeWebCaps(meta?.capabilities)),
-    [image.id, meta?.capabilities],
+    [meta?.capabilities],
   );
 
   const [overrides, setOverrides] = useState<Record<string, unknown>>(() => ({

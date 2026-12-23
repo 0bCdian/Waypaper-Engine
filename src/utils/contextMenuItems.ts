@@ -1,6 +1,6 @@
 import type { MenuItem } from "../stores/contextMenuStore";
 import type { rendererImage } from "../types/rendererTypes";
-import type { Monitor, PlaylistImage, Folder } from "../../electron/daemon-go-types";
+import type { Monitor, PlaylistImage, Folder, Image } from "../../electron/daemon-go-types";
 import { useImagesStore } from "../stores/images";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImageDetailStore } from "../stores/imageDetailStore";
@@ -9,7 +9,6 @@ import { useFoldersStore, getAllImageIdsInFolder } from "../stores/foldersStore"
 import { useFolderPickerStore } from "../stores/folderPickerStore";
 import { confirmDialog } from "../components/ConfirmDialog";
 import openImagesStore from "../hooks/useOpenImages";
-import type { Image } from "../../electron/daemon-go-types";
 import { notifyWallpaperApplyFailed } from "./daemonUserFacingError";
 import { buildWallpaperSubmenu, buildClearHistoryItem } from "./sharedContextMenuHelpers";
 import { useToastStore } from "../stores/toastStore";

@@ -7,6 +7,7 @@ vi.mock("@/client", () => ({
 }));
 
 import { daemonClient } from "@/client";
+import type { Image } from "../../../../electron/daemon-go-types";
 import { waitForGalleryVideoBySourcePath } from "../waitGalleryImport";
 
 describe("waitForGalleryVideoBySourcePath (immediate match)", () => {
@@ -22,7 +23,7 @@ describe("waitForGalleryVideoBySourcePath (immediate match)", () => {
           media_type: "video",
           source_path: "/tmp/clip.mp4",
           path: "/g/a.mp4",
-        } as any,
+        } as Image,
       ],
       pagination: { page: 1, per_page: 80, total_items: 1, total_pages: 1 },
     });
@@ -42,7 +43,7 @@ describe("waitForGalleryVideoBySourcePath (immediate match)", () => {
           media_type: "video",
           source_path: "/other/a.mp4",
           path: "/g/a.mp4",
-        } as any,
+        } as Image,
       ],
       pagination: { page: 1, per_page: 80, total_items: 1, total_pages: 1 },
     });
@@ -81,7 +82,7 @@ describe("waitForGalleryVideoBySourcePath", () => {
             media_type: "video",
             source_path: "/home/user//clips//a.mp4",
             path: "/data/gallery/a-1.mp4",
-          } as any,
+          } as Image,
         ],
         pagination: { page: 1, per_page: 80, total_items: 1, total_pages: 1 },
       });

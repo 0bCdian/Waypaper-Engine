@@ -43,11 +43,11 @@ export async function initWaypaperDaemon() {
           logger.info("Existing daemon is responsive, using it");
           return; // Use existing daemon
         }
-      } catch (error) {
+      } catch {
         logger.info("Existing daemon is not responsive, cleaning up socket");
         await unlink(WAYPAPER_ENGINE_SOCKET_PATH);
       }
-    } catch (error) {
+    } catch {
       // Socket doesn't exist, proceed to start daemon
       logger.info("No existing socket file found");
     }
