@@ -148,8 +148,7 @@ function MenuItems({
   const rendered: React.ReactNode[] = [];
   let actionCount = 0;
   let lastActionLabel: string | null = null;
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i];
+  for (const [i, item] of items.entries()) {
     if (item.type === "separator") {
       // Stable key: derive from neighbouring action labels which don't reorder within a menu.
       const next = items.slice(i + 1).find((it) => it.type !== "separator");

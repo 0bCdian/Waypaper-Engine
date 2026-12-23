@@ -1,6 +1,6 @@
 import type {
   Image,
-  PlaylistConfiguration,
+  PlaylistConfigurationInput,
   PlaylistImage,
   MonitorMode,
 } from "../../electron/daemon-go-types";
@@ -14,7 +14,7 @@ export interface rendererPlaylist {
   id?: number; // Undefined for new playlists, set for existing
   name: string;
   images: PlaylistImage[];
-  configuration: PlaylistConfiguration;
+  configuration: PlaylistConfigurationInput;
 }
 
 export type monitorSelectType = MonitorMode;

@@ -88,16 +88,8 @@ function MiniPlaylistCard({
     collisionPriority: CollisionPriority.Normal,
   });
 
-  let text: string;
-  if (isLast === undefined) {
-    if (index < 6) {
-      text = `${daysOfWeek[index]}-Sunday`;
-    } else {
-      text = daysOfWeek[index];
-    }
-  } else {
-    text = daysOfWeek[index];
-  }
+  const day = daysOfWeek[index] ?? "";
+  const text = isLast === undefined && index < 6 ? `${day}-Sunday` : day;
 
   const onRemove = () => {
     removeImagesFromPlaylist(new Set<number>().add(playlistImage.image_id));

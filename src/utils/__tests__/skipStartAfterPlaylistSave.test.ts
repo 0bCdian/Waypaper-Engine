@@ -5,6 +5,7 @@ import { shouldSkipPlaylistStartAfterUpdate } from "../skipStartAfterPlaylistSav
 const baseActive = (over: Partial<ActivePlaylistInstance>): ActivePlaylistInstance => ({
   playlist_id: 1,
   playlist_name: "P",
+  playlist_type: "manual",
   current_index: 0,
   current_image_id: 10,
   previous_image_id: null,

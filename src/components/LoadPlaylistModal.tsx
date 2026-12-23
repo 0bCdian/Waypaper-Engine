@@ -61,7 +61,7 @@ const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged, currentPlaylistNa
 
   const form = useForm({
     defaultValues: {
-      selectPlaylist: playlistsInDB.length > 0 ? String(playlistsInDB[0].id) : "",
+      selectPlaylist: playlistsInDB[0] ? String(playlistsInDB[0].id) : "",
     },
     onSubmit: async ({ value }) => {
       const selectedId = Number(value.selectPlaylist);

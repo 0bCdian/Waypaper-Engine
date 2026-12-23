@@ -36,7 +36,8 @@ export default function DragPreview({ source }: DragPreviewProps) {
 
   if (dragType === "image" || dragType === "playlist-item") {
     const count = dragIds.length;
-    const firstImage = imagesMap.get(dragIds[0]);
+    const [firstId, secondId] = dragIds;
+    const firstImage = firstId !== undefined ? imagesMap.get(firstId) : undefined;
     const thumbSrc = firstImage ? getThumbnailSrc(firstImage) : undefined;
 
     if (count === 1) {
@@ -61,7 +62,7 @@ export default function DragPreview({ source }: DragPreviewProps) {
       );
     }
 
-    const secondImage = dragIds.length > 1 ? imagesMap.get(dragIds[1]) : null;
+    const secondImage = secondId !== undefined ? imagesMap.get(secondId) : undefined;
     const secondSrc = secondImage ? getThumbnailSrc(secondImage) : undefined;
 
     return (

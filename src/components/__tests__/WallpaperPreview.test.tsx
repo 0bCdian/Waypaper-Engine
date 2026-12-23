@@ -13,6 +13,7 @@ function makeMonitor(name: string, partial: Partial<Monitor> = {}): Monitor {
     scale: 1,
     refresh_rate: 60,
     transform: 0,
+    enabled: true,
     ...partial,
   };
 }
@@ -42,6 +43,7 @@ function makeImage(partial: Partial<Image> = {}): Image {
       "1440p": "",
       "4k": "",
     },
+    preview_path: "",
     folder_id: null,
     ...partial,
   };

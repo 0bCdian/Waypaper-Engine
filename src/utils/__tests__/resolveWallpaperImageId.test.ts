@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { WallpaperCurrent } from "../../../electron/daemon-go-types";
+import type { WallpaperCurrent, WallpaperCurrentSlot } from "../../../electron/daemon-go-types";
 import { resolveWallpaperImageId } from "../resolveWallpaperImageId";
 
-function slot(
-  monitor_name: string,
-  image_id: number,
-): NonNullable<WallpaperCurrent["monitors"]>[number] {
+function slot(monitor_name: string, image_id: number): WallpaperCurrentSlot {
   return {
     monitor_name,
     image_id,
@@ -24,6 +21,7 @@ describe("resolveWallpaperImageId", () => {
       image_path: "/a",
       mode: "individual",
       monitors: [slot("DP-1", 2), slot("HDMI-A-1", 3)],
+      set_at: "2026-01-01T00:00:00Z",
     };
     expect(resolveWallpaperImageId(current, "HDMI-A-1")).toBe(3);
   });
@@ -36,6 +34,7 @@ describe("resolveWallpaperImageId", () => {
       image_path: "/c",
       mode: "clone",
       monitors: [slot("DP-1", 42)],
+      set_at: "2026-01-01T00:00:00Z",
     };
     expect(resolveWallpaperImageId(current, "HDMI-A-1")).toBe(42);
   });
@@ -48,6 +47,7 @@ describe("resolveWallpaperImageId", () => {
       image_path: "/e",
       mode: "extend",
       monitors: [slot("DP-1", 7)],
+      set_at: "2026-01-01T00:00:00Z",
     };
     expect(resolveWallpaperImageId(current, "DP-2")).toBe(7);
   });
@@ -60,6 +60,7 @@ describe("resolveWallpaperImageId", () => {
       image_path: "/a",
       mode: "individual",
       monitors: [slot("DP-1", 1)],
+      set_at: "2026-01-01T00:00:00Z",
     };
     expect(resolveWallpaperImageId(current, "OTHER")).toBeNull();
   });

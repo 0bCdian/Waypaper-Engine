@@ -38,9 +38,9 @@ describe("HUE_GROUPS", () => {
   });
 
   it("centers group k at k*30 degrees", () => {
-    expect(HUE_GROUPS[0].color).toBe("hsl(0 65% 45%)");
-    expect(HUE_GROUPS[8].color).toBe("hsl(240 65% 45%)");
-    expect(HUE_GROUPS[12].color).toBe("hsl(0 0% 45%)");
+    expect(HUE_GROUPS[0]?.color).toBe("hsl(0 65% 45%)");
+    expect(HUE_GROUPS[8]?.color).toBe("hsl(240 65% 45%)");
+    expect(HUE_GROUPS[12]?.color).toBe("hsl(0 0% 45%)");
   });
 });
 

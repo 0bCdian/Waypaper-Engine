@@ -26,7 +26,7 @@ describe("userThemesStore", () => {
     const { useUserThemesStore } = await import("../userThemesStore");
     await useUserThemesStore.getState().loadFromDaemon();
     expect(useUserThemesStore.getState().themes.length).toBe(1);
-    expect(useUserThemesStore.getState().themes[0].name).toBe("neon");
+    expect(useUserThemesStore.getState().themes[0]?.name).toBe("neon");
   });
 
   it("loadFromDaemon is a no-op on fetch error", async () => {

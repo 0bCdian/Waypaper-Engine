@@ -56,13 +56,12 @@ function Gallery() {
 
     if (shadertoyPaths.length > 0) {
       // Find the first .json File object from the drop event
-      const files = e.dataTransfer.files;
-      for (let i = 0; i < files.length; i++) {
-        if (files[i].name.toLowerCase().endsWith(".json")) {
-          setPendingShadertoyFile(files[i]);
-          shadertoyModalRef.current?.showModal();
-          return;
-        }
+      const jsonFile = Array.from(e.dataTransfer.files).find((file) =>
+        file.name.toLowerCase().endsWith(".json"),
+      );
+      if (jsonFile) {
+        setPendingShadertoyFile(jsonFile);
+        shadertoyModalRef.current?.showModal();
       }
       return;
     }

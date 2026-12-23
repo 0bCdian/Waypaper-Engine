@@ -61,8 +61,7 @@ export function collectDroppedPaths(
     else otherPaths.push(filePath);
   }
 
-  for (let i = 0; i < (files?.length ?? 0); i++) {
-    const file = files[i];
+  for (const file of Array.from(files ?? [])) {
     let filePath: string | undefined;
     try {
       filePath = window.API_RENDERER.getPathForFile(file);

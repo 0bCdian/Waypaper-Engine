@@ -952,10 +952,13 @@ function PriorityList({
   ];
 
   const move = (idx: number, dir: -1 | 1) => {
-    const next = [...normalized];
     const target = idx + dir;
-    if (target < 0 || target >= next.length) return;
-    [next[idx], next[target]] = [next[target], next[idx]];
+    const moved = normalized[idx];
+    const displaced = normalized[target];
+    if (moved === undefined || displaced === undefined) return;
+    const next = [...normalized];
+    next[idx] = displaced;
+    next[target] = moved;
     onChange(next);
   };
 

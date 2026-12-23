@@ -36,7 +36,7 @@ describe("playMutedVideoWhenReady", () => {
       once: true,
     });
     cancel();
-    const handler = addEventListener.mock.calls[0][1] as () => void;
+    const handler = addEventListener.mock.calls[0]![1] as () => void;
     handler();
     expect(video.play).not.toHaveBeenCalled();
   });

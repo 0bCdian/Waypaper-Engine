@@ -132,7 +132,7 @@ type WebMeta struct {
 	Description     string          `json:"description"`
 	Author          string          `json:"author"`
 	Capabilities    WebCapabilities `json:"capabilities"`
-	WallpaperConfig json.RawMessage `json:"wallpaper_config,omitempty"`
+	WallpaperConfig json.RawMessage `json:"wallpaper_config,omitempty" ts:"Record<string, { type: string; default?: unknown; label?: string; min?: number; max?: number; step?: number }>"`
 }
 
 // ImageUpdate contains the mutable fields for PATCH /images/{id}.
@@ -194,7 +194,7 @@ type ImageHistoryEntry struct {
 	Monitors []string `json:"monitors"`
 
 	// Mode is the monitor mode used: "individual", "clone", or "extend".
-	Mode string `json:"mode"`
+	Mode string `json:"mode" ts:"MonitorMode"`
 
 	// SetAt is when this wallpaper change occurred.
 	SetAt time.Time `json:"set_at"`
@@ -209,7 +209,7 @@ type ImageHistoryEntry struct {
 // HistorySource identifies the origin of a wallpaper change.
 type HistorySource struct {
 	// Type is the source category: "manual", "playlist", "random", or "history".
-	Type string `json:"type"`
+	Type string `json:"type" ts:"'manual' | 'random' | 'playlist' | 'history' | 'restore'"`
 
 	// PlaylistID is set when Type is "playlist".
 	PlaylistID *int `json:"playlist_id,omitempty"`
@@ -269,13 +269,13 @@ type PlaylistPlayback struct {
 // PlaylistConfiguration defines how a playlist rotates through its images.
 type PlaylistConfiguration struct {
 	// Type is the rotation strategy: "timer", "manual", "time_of_day", "day_of_week".
-	Type string `json:"type"`
+	Type string `json:"type" ts:"'timer' | 'manual' | 'time_of_day' | 'day_of_week'"`
 
 	// Interval is the rotation period in seconds (only used for "timer" type).
 	Interval int `json:"interval"`
 
 	// Order is the playback order: "ordered" or "random" (only used for "timer" type).
-	Order string `json:"order"`
+	Order string `json:"order" ts:"'ordered' | 'random' | ''"`
 
 	// AlwaysStartOnFirstImage forces the playlist to start from index 0 every time.
 	AlwaysStartOnFirstImage bool `json:"always_start_on_first_image"`
@@ -334,7 +334,7 @@ type MonitorState struct {
 type ActivePlaylistState struct {
 	PlaylistID      int        `json:"playlist_id"`
 	PlaylistName    string     `json:"playlist_name"`
-	PlaylistType    string     `json:"playlist_type"`
+	PlaylistType    string     `json:"playlist_type" ts:"PlaylistConfiguration['type']"`
 	CurrentIndex    int        `json:"current_index"`
 	CurrentImageID  int        `json:"current_image_id"`
 	PreviousImageID *int       `json:"previous_image_id"`

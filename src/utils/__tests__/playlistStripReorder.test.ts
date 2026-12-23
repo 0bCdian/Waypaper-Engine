@@ -7,7 +7,7 @@ import {
 } from "../playlistStripReorder";
 
 function rows(ids: number[]): PlaylistImage[] {
-  return ids.map((image_id) => ({ image_id }));
+  return ids.map((image_id) => ({ image_id, time: null }));
 }
 
 describe("reorderPlaylistImagesBySortableMove", () => {
@@ -107,6 +107,6 @@ describe("reorderTimeOfDayPlaylistImages", () => {
     ];
     reorderTimeOfDayPlaylistImages(images, 1, 0);
     expect(images.map((r) => r.image_id)).toEqual([1, 2]);
-    expect(images[0].time).toBe(480);
+    expect(images[0]?.time).toBe(480);
   });
 });
