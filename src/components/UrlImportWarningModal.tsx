@@ -1,7 +1,7 @@
 import type React from "react";
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 
-import Modal, { type ModalHandle } from "./Modal";
+import Modal from "./Modal";
 import { AlertIcon } from "@/components/ui/icons";
 
 interface UrlImportWarningModalProps {
@@ -17,21 +17,11 @@ export const UrlImportWarningModal: React.FC<UrlImportWarningModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
-  const modalRef = useRef<ModalHandle>(null);
   const [dontShowAgain, setDontShowAgain] = useState(false);
-
-  // Bridges parent-controlled `isOpen` prop (toggled from multiple handlers in Gallery) to imperative <dialog>.
-  useEffect(() => {
-    if (isOpen) {
-      modalRef.current?.showModal();
-    } else {
-      modalRef.current?.close();
-    }
-  }, [isOpen]);
 
   return (
     <Modal
-      ref={modalRef}
+      isOpen={isOpen}
       title={
         <span className="flex items-center gap-2 text-warning">
           <AlertIcon type="warning" className="size-6" />

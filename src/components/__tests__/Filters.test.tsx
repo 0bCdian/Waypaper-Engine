@@ -2,12 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const mockSetFilters = vi.fn();
-const mockFetchPage = vi.fn();
+const mockApplyFilters = vi.fn();
 const mockModalOpen = vi.fn();
 
 const mockImagesState = {
-  setFilters: mockSetFilters,
+  applyFilters: mockApplyFilters,
   filters: {
     order: "desc" as "asc" | "desc",
     type: "id" as "name" | "id",
@@ -31,9 +30,8 @@ vi.mock("../../stores/images", () => ({
     (selector: (s: typeof mockImagesState) => unknown) => selector(mockImagesState),
     {
       getState: () => ({
-        fetchPage: mockFetchPage,
         filters: mockImagesState.filters,
-        setFilters: mockSetFilters,
+        applyFilters: mockApplyFilters,
         imagesMap: mockImagesState.imagesMap,
       }),
     },
@@ -96,14 +94,12 @@ describe("Filters", () => {
 
     await user.click(screen.getByRole("button", { name: "Clear search and history" }));
 
-    expect(mockSetFilters).toHaveBeenCalledWith(
+    expect(mockApplyFilters).toHaveBeenCalledWith(
       expect.objectContaining({
         filterTokens: [],
         paletteSimilarToId: null,
-        advancedFilters: mockImagesState.filters.advancedFilters,
       }),
     );
-    expect(mockFetchPage).toHaveBeenCalled();
     expect(localStorage.getItem(GALLERY_FILTER_INPUT_HISTORY_KEY)).toBeNull();
   });
 

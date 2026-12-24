@@ -1,20 +1,20 @@
 import { create } from "zustand";
 import type { ModalHandle } from "../components/Modal";
 
-type ModalId =
+export type ModalId =
   | "LoadPlaylistModal"
   | "savePlaylistModal"
   | "playlistConfigurationModal"
   | "AdvancedFiltersModal"
   | "GalleryFilterCheatsheetModal"
-  | "monitors";
+  | "monitors"
+  | "AddToPlaylistModal";
 
 interface ModalStoreState {
   refs: Map<ModalId, ModalHandle>;
   register: (id: ModalId, handle: ModalHandle) => void;
   unregister: (id: ModalId) => void;
   open: (id: ModalId) => void;
-  close: (id: ModalId) => void;
 }
 
 export const useModalStore = create<ModalStoreState>((set, get) => ({
@@ -30,5 +30,4 @@ export const useModalStore = create<ModalStoreState>((set, get) => ({
     set({ refs });
   },
   open: (id) => get().refs.get(id)?.showModal(),
-  close: (id) => get().refs.get(id)?.close(),
 }));

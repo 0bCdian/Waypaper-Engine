@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, type ComponentProps } from "react";
 
 interface UseInlineRenameOpts {
   currentName: string;
@@ -28,13 +28,22 @@ export function useInlineRename({ currentName, onSubmit }: UseInlineRenameOpts) 
     setRenameName(currentName);
   }, [currentName]);
 
-  return {
-    isRenaming,
-    renameName,
-    setRenameName,
-    renameInputRef,
-    startRename,
-    submitRename,
-    cancelRename,
+  const inputProps: ComponentProps<"input"> = {
+    ref: renameInputRef,
+    type: "text",
+    value: renameName,
+    onChange: (e) => setRenameName(e.target.value),
+    onBlur: () => void submitRename(),
+    onKeyDown: (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        e.currentTarget.blur();
+      } else if (e.key === "Escape") {
+        cancelRename();
+      }
+    },
   };
+
+  return { isRenaming, startRename, inputProps };
 }

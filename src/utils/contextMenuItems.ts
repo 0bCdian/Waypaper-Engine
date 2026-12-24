@@ -1,3 +1,4 @@
+import { useModalStore } from "../stores/modalStore";
 import type { MenuItem } from "../stores/contextMenuStore";
 import type { rendererImage } from "../types/rendererTypes";
 import type { Monitor, Folder, Image } from "../../electron/daemon-go-types";
@@ -162,8 +163,7 @@ function selectionItems(): MenuItem[] {
       type: "action",
       label: "Add to saved playlist…",
       onClick: () => {
-        const modal = document.getElementById("AddToPlaylistModal") as HTMLDialogElement | null;
-        modal?.showModal();
+        useModalStore.getState().open("AddToPlaylistModal");
       },
     });
   }
@@ -235,9 +235,7 @@ export function buildImageMenuItems(
       type: "action",
       label: "Show similar palette",
       onClick: () => {
-        const images = useImagesStore.getState();
-        images.setFilters({ ...images.filters, paletteSimilarToId: image.id });
-        useImagesStore.getState().fetchPage(1);
+        useImagesStore.getState().applyFilters({ paletteSimilarToId: image.id });
       },
     });
   }

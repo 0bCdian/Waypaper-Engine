@@ -1,4 +1,9 @@
 import {
+  clampPaletteDelta,
+  PALETTE_SIMILAR_DELTA_MAX,
+  PALETTE_SIMILAR_DELTA_MIN,
+} from "../utils/galleryFilterStorage";
+import {
   createContext,
   use,
   useEffect,
@@ -26,11 +31,7 @@ import type { Filters as FiltersType } from "../types/rendererTypes";
 import { useImagesStore } from "../stores/images";
 import { useShallow } from "zustand/react/shallow";
 import { useModalStore } from "../stores/modalStore";
-import {
-  mapFiltersToImageQueryParams,
-  replaceToken,
-  upsertNearToken,
-} from "../utils/galleryFilterTokens";
+import { replaceToken, upsertNearToken } from "../utils/galleryFilterTokens";
 import {
   clearGalleryFilterInputHistory,
   loadGalleryFilterInputHistory,
@@ -57,8 +58,6 @@ type TokenOption = { label: string; value: string };
 const TOKEN_PLACEHOLDER = "Search…";
 
 /** Slider bounds for palette similarity (CIE76 ΔE); daemon still accepts any ≥ 0 on the wire. */
-const PALETTE_SIMILAR_DELTA_MIN = 4;
-const PALETTE_SIMILAR_DELTA_MAX = 50;
 
 /** CIE76 ΔE tolerance for picker-injected near: tokens (~same color family); editable in the token. */
 const NEAR_PICK_DELTA_E = 25;
@@ -173,31 +172,59 @@ function PillLabel(props: MultiValueGenericProps<TokenOption, true>) {
   );
 }
 
+function PaletteDeltaSlider({
+  id,
+  hintId,
+  className,
+  value,
+  onDraft,
+  onCommit,
+}: {
+  id: string;
+  hintId: string;
+  className: string;
+  value: number;
+  onDraft: (value: number) => void;
+  onCommit: (value: number) => void;
+}) {
+  return (
+    <input
+      id={id}
+      type="range"
+      min={PALETTE_SIMILAR_DELTA_MIN}
+      max={PALETTE_SIMILAR_DELTA_MAX}
+      step={1}
+      value={value}
+      aria-valuemin={PALETTE_SIMILAR_DELTA_MIN}
+      aria-valuemax={PALETTE_SIMILAR_DELTA_MAX}
+      aria-valuenow={value}
+      aria-describedby={hintId}
+      aria-label="Palette similarity closeness"
+      className={className}
+      onChange={(e) => onDraft(Number(e.target.value))}
+      onPointerUp={(e) => onCommit(Number(e.currentTarget.value))}
+      onKeyUp={(e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        onCommit(Number(e.currentTarget.value));
+      }}
+    />
+  );
+}
+
 function Filters() {
   const reactSelectId = useId();
   const paletteDeltaSliderId = `${reactSelectId}-palette-delta`;
   const filterInputName = `gallery-filter-${reactSelectId}`;
-  const { setFilters, filters } = useImagesStore(
-    useShallow((s) => ({
-      setFilters: s.setFilters,
-      filters: s.filters,
-    })),
-  );
+  const filters = useImagesStore((s) => s.filters);
   const [partialFilters, setPartialFilters] = useState<PartialFilters>(() =>
     partialFromStore(useImagesStore.getState().filters),
   );
-  const partialFiltersRef = useRef(partialFilters);
   // useLoadImages already queried with these on mount; only re-query once the user changes them.
   const initialPartialFiltersRef = useRef(partialFilters);
-  const appliedAdvancedFiltersRef = useRef(filters.advancedFilters);
   const prevTokensRef = useRef<string[]>(partialFilters.filterTokens);
   const [inputHistoryTick, setInputHistoryTick] = useState(0);
   const [filterInput, setFilterInput] = useState("");
   const selectRef = useRef<SelectInstance<TokenOption, true>>(null);
-
-  useEffect(() => {
-    partialFiltersRef.current = partialFilters;
-  });
 
   const inputHistoryCount = useMemo(() => {
     void inputHistoryTick;
@@ -291,51 +318,28 @@ function Filters() {
       prevTokensRef.current = next.filterTokens;
       return next;
     });
-    const base = useImagesStore.getState().filters;
-    useImagesStore.getState().setFilters({
-      ...base,
+    useImagesStore.getState().applyFilters({
       filterTokens: [],
       paletteSimilarToId: null,
       hueGroup: null,
     });
     clearGalleryFilterInputHistory();
     setInputHistoryTick((n) => n + 1);
-    useImagesStore.getState().fetchPage(1);
   }, []);
 
   useDebounce(
     () => {
       if (partialFilters === initialPartialFiltersRef.current) return;
-      const base = useImagesStore.getState().filters;
-      const newFilters: FiltersType = {
-        ...base,
+      useImagesStore.getState().applyFilters({
         order: partialFilters.order,
         type: partialFilters.type,
         mediaType: partialFilters.mediaType,
         filterTokens: partialFilters.filterTokens,
-      };
-      setFilters(newFilters);
-      useImagesStore.getState().fetchPage(1, mapFiltersToImageQueryParams(newFilters));
+      });
     },
     200,
     [partialFilters],
   );
-
-  useEffect(() => {
-    if (appliedAdvancedFiltersRef.current === filters.advancedFilters) return;
-    appliedAdvancedFiltersRef.current = filters.advancedFilters;
-    const base = useImagesStore.getState().filters;
-    const resetFilters: FiltersType = {
-      ...base,
-      order: partialFiltersRef.current.order,
-      type: partialFiltersRef.current.type,
-      mediaType: partialFiltersRef.current.mediaType,
-      filterTokens: partialFiltersRef.current.filterTokens,
-      advancedFilters: filters.advancedFilters,
-    };
-    setFilters(resetFilters);
-    useImagesStore.getState().fetchPage(1, mapFiltersToImageQueryParams(resetFilters));
-  }, [filters.advancedFilters, setFilters]);
 
   const { paletteRefId, paletteRefLabel, paletteMaxDeltaE } = useImagesStore(
     useShallow((s) => {
@@ -350,46 +354,21 @@ function Filters() {
   );
 
   const clearPaletteSimilar = useCallback(() => {
-    const base = useImagesStore.getState().filters;
-    useImagesStore.getState().setFilters({
-      ...base,
-      paletteSimilarToId: null,
-    });
-    useImagesStore.getState().fetchPage(1);
+    useImagesStore.getState().applyFilters({ paletteSimilarToId: null });
   }, []);
 
   const [paletteDeltaDraft, setPaletteDeltaDraft] = useState(paletteMaxDeltaE);
 
   useEffect(() => {
-    if (paletteRefId == null) return;
-    const clamped = Math.min(
-      PALETTE_SIMILAR_DELTA_MAX,
-      Math.max(PALETTE_SIMILAR_DELTA_MIN, Math.round(paletteMaxDeltaE)),
-    );
-    setPaletteDeltaDraft(clamped);
-    if (clamped !== paletteMaxDeltaE) {
-      const base = useImagesStore.getState().filters;
-      useImagesStore.getState().setFilters({
-        ...base,
-        paletteSimilarMaxDeltaE: clamped,
-      });
-      useImagesStore.getState().fetchPage(1);
-    }
-  }, [paletteRefId, paletteMaxDeltaE]);
+    setPaletteDeltaDraft(paletteMaxDeltaE);
+  }, [paletteMaxDeltaE]);
 
   const commitPaletteDeltaE = useCallback((raw: number) => {
-    const clamped = Math.min(
-      PALETTE_SIMILAR_DELTA_MAX,
-      Math.max(PALETTE_SIMILAR_DELTA_MIN, Math.round(raw)),
-    );
+    const clamped = clampPaletteDelta(raw);
     setPaletteDeltaDraft(clamped);
-    const base = useImagesStore.getState().filters;
-    if (base.paletteSimilarMaxDeltaE === clamped) return;
-    useImagesStore.getState().setFilters({
-      ...base,
-      paletteSimilarMaxDeltaE: clamped,
-    });
-    useImagesStore.getState().fetchPage(1);
+    const { filters, applyFilters } = useImagesStore.getState();
+    if (filters.paletteSimilarMaxDeltaE === clamped) return;
+    applyFilters({ paletteSimilarMaxDeltaE: clamped });
   }, []);
 
   const hasPaletteSimilar = paletteRefId != null;
@@ -584,27 +563,13 @@ function Filters() {
                   >
                     {paletteRefLabel}
                   </span>
-                  <input
+                  <PaletteDeltaSlider
                     id={paletteDeltaSliderId}
-                    type="range"
-                    min={PALETTE_SIMILAR_DELTA_MIN}
-                    max={PALETTE_SIMILAR_DELTA_MAX}
-                    step={1}
-                    value={paletteDeltaDraft}
-                    aria-valuemin={PALETTE_SIMILAR_DELTA_MIN}
-                    aria-valuemax={PALETTE_SIMILAR_DELTA_MAX}
-                    aria-valuenow={paletteDeltaDraft}
-                    aria-describedby={`${paletteDeltaSliderId}-hint`}
-                    aria-label="Palette similarity closeness"
+                    hintId={`${paletteDeltaSliderId}-hint`}
                     className="range range-primary range-sm mx-0 h-4 min-w-[3.5rem] flex-1 @4xl:min-w-[5rem]"
-                    onChange={(e) => setPaletteDeltaDraft(Number(e.target.value))}
-                    onPointerUp={(e) =>
-                      commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value))
-                    }
-                    onKeyUp={(e) => {
-                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                      commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value));
-                    }}
+                    value={paletteDeltaDraft}
+                    onDraft={setPaletteDeltaDraft}
+                    onCommit={commitPaletteDeltaE}
                   />
                   <span
                     className="w-6 shrink-0 text-center tabular-nums leading-none @4xl:w-7 text-2xs font-semibold opacity-90"
@@ -711,27 +676,13 @@ function Filters() {
                   <div className="flex items-center justify-between gap-2 opacity-80">
                     <span className="text-2xs">Closeness · ΔE ≤ {paletteDeltaDraft}</span>
                   </div>
-                  <input
+                  <PaletteDeltaSlider
                     id={`${paletteDeltaSliderId}-touch`}
-                    type="range"
-                    min={PALETTE_SIMILAR_DELTA_MIN}
-                    max={PALETTE_SIMILAR_DELTA_MAX}
-                    step={1}
-                    value={paletteDeltaDraft}
-                    aria-valuemin={PALETTE_SIMILAR_DELTA_MIN}
-                    aria-valuemax={PALETTE_SIMILAR_DELTA_MAX}
-                    aria-valuenow={paletteDeltaDraft}
-                    aria-describedby={`${paletteDeltaSliderId}-hint`}
-                    aria-label="Palette similarity closeness"
+                    hintId={`${paletteDeltaSliderId}-hint`}
                     className="range range-primary range-sm w-full"
-                    onChange={(e) => setPaletteDeltaDraft(Number(e.target.value))}
-                    onPointerUp={(e) =>
-                      commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value))
-                    }
-                    onKeyUp={(e) => {
-                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                      commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value));
-                    }}
+                    value={paletteDeltaDraft}
+                    onDraft={setPaletteDeltaDraft}
+                    onCommit={commitPaletteDeltaE}
                   />
                   <div className="flex justify-between opacity-55 text-2xs">
                     <span>Tighter</span>

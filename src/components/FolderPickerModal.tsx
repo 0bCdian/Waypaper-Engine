@@ -5,7 +5,7 @@ import { useFolderPickerStore } from "../stores/folderPickerStore";
 import { useShallow } from "zustand/react/shallow";
 import { useToastStore } from "../stores/toastStore";
 import { moveItems } from "../utils/folderNavigation";
-import Modal, { type ModalHandle } from "./Modal";
+import Modal from "./Modal";
 import { daemonClient } from "@/client";
 import { ChevronIcon, FolderIcon, HomeIcon } from "@/components/ui/icons";
 
@@ -131,21 +131,14 @@ function FolderPickerModal() {
     })),
   );
   const addToast = useToastStore((s) => s.addToast);
-  const modalRef = useRef<ModalHandle>(null);
   const [rootFolders, setRootFolders] = useState<Folder[]>([]);
   const [selectedFolderId, setSelectedFolderId] = useState<number | null>(null);
   const [createState, dispatchCreate] = useReducer(createFolderReducer, CREATE_FOLDER_INITIAL);
   const { active: isCreating, name: newFolderName } = createState;
   const newFolderInputRef = useRef<HTMLInputElement>(null);
 
-  // Bridges global zustand `isOpen` (flipped by external callers via useFolderPickerStore) to imperative <dialog>.
   useEffect(() => {
-    if (isOpen) {
-      fetchRootFolders().then(setRootFolders);
-      modalRef.current?.showModal();
-    } else {
-      modalRef.current?.close();
-    }
+    if (isOpen) fetchRootFolders().then(setRootFolders);
   }, [isOpen]);
 
   const lastOpenStateRef = useRef(isOpen);
@@ -186,7 +179,7 @@ function FolderPickerModal() {
   const isRootSelected = selectedFolderId === null;
 
   return (
-    <Modal ref={modalRef} title="Move to folder" onClose={close} className="max-w-sm">
+    <Modal isOpen={isOpen} title="Move to folder" onClose={close} className="max-w-sm">
       <p className="text-sm text-muted">
         {itemCount} item{itemCount === 1 ? "" : "s"}
       </p>

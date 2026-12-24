@@ -293,18 +293,9 @@ function PlaylistTrack() {
             {playlist.images.length > 0 &&
               (rename.isRenaming ? (
                 <input
-                  ref={rename.renameInputRef}
-                  type="text"
+                  {...rename.inputProps}
                   aria-label="Playlist name"
                   className="input input-sm min-w-0 font-bold font-[family-name:var(--font-display)] tracking-tight"
-                  value={rename.renameName}
-                  onChange={(e) => rename.setRenameName(e.target.value)}
-                  onBlur={() => void rename.submitRename()}
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter") rename.renameInputRef.current?.blur();
-                    else if (e.key === "Escape") rename.cancelRename();
-                  }}
                 />
               ) : (
                 <button

@@ -81,15 +81,7 @@ function ImageCard({ Image }: ImageCardProps) {
     [Image.id, addToast],
   );
 
-  const {
-    isRenaming,
-    renameName,
-    setRenameName,
-    renameInputRef,
-    startRename,
-    submitRename,
-    cancelRename,
-  } = useInlineRename({
+  const { isRenaming, startRename, inputProps } = useInlineRename({
     currentName: Image.name,
     onSubmit: handleRenameSubmit,
   });
@@ -212,21 +204,8 @@ function ImageCard({ Image }: ImageCardProps) {
 
   const renameInput = (
     <input
-      ref={renameInputRef}
-      type="text"
+      {...inputProps}
       className="input input-xs w-full bg-base-100 text-base-content font-medium"
-      value={renameName}
-      onChange={(e) => setRenameName(e.target.value)}
-      onBlur={() => void submitRename()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter") {
-          e.preventDefault();
-          renameInputRef.current?.blur();
-        } else if (e.key === "Escape") {
-          cancelRename();
-        }
-      }}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     />

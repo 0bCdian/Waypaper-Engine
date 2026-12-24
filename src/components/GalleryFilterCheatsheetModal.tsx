@@ -1,6 +1,4 @@
-import { useEffect, useRef } from "react";
-import Modal, { type ModalHandle } from "./Modal";
-import { useModalStore } from "../stores/modalStore";
+import Modal from "./Modal";
 import { GALLERY_FILTER_CHEATSHEET_CARDS } from "../utils/galleryFilterCheatsheetContent";
 
 const badgeClass: Record<(typeof GALLERY_FILTER_CHEATSHEET_CARDS)[number]["badgeVariant"], string> =
@@ -38,22 +36,8 @@ function InfoIcon() {
 }
 
 const GalleryFilterCheatsheetModal = () => {
-  const containerRef = useRef<ModalHandle>(null);
-
-  useEffect(() => {
-    if (containerRef.current) {
-      useModalStore.getState().register("GalleryFilterCheatsheetModal", containerRef.current);
-    }
-    return () => useModalStore.getState().unregister("GalleryFilterCheatsheetModal");
-  }, []);
-
   return (
-    <Modal
-      id="GalleryFilterCheatsheetModal"
-      ref={containerRef}
-      title="Gallery filter syntax"
-      className="max-w-4xl"
-    >
+    <Modal id="GalleryFilterCheatsheetModal" title="Gallery filter syntax" className="max-w-4xl">
       <section className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
         {GALLERY_FILTER_CHEATSHEET_CARDS.map((card) => (
           <article

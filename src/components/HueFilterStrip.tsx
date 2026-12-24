@@ -28,12 +28,8 @@ function HueFilterStrip() {
   const hueGroup = useImagesStore((s) => s.filters.hueGroup);
 
   const toggle = (value: number) => {
-    const base = useImagesStore.getState().filters;
-    useImagesStore.getState().setFilters({
-      ...base,
-      hueGroup: base.hueGroup === value ? null : value,
-    });
-    useImagesStore.getState().fetchPage(1);
+    const { filters, applyFilters } = useImagesStore.getState();
+    applyFilters({ hueGroup: filters.hueGroup === value ? null : value });
   };
 
   return (

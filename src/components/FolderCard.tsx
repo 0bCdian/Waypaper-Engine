@@ -69,15 +69,7 @@ function FolderCard({ folder }: FolderCardProps) {
     [folder.id, addToast],
   );
 
-  const {
-    isRenaming,
-    renameName,
-    setRenameName,
-    renameInputRef,
-    startRename,
-    submitRename,
-    cancelRename,
-  } = useInlineRename({
+  const { isRenaming, startRename, inputProps } = useInlineRename({
     currentName: folder.name,
     onSubmit: handleRenameSubmit,
   });
@@ -126,21 +118,8 @@ function FolderCard({ folder }: FolderCardProps) {
 
   const renameInput = (
     <input
-      ref={renameInputRef}
-      type="text"
+      {...inputProps}
       className="input input-xs w-full bg-base-100 text-base-content font-medium"
-      value={renameName}
-      onChange={(e) => setRenameName(e.target.value)}
-      onBlur={() => void submitRename()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Enter") {
-          e.preventDefault();
-          renameInputRef.current?.blur();
-        } else if (e.key === "Escape") {
-          cancelRename();
-        }
-      }}
       onClick={(e) => e.stopPropagation()}
     />
   );

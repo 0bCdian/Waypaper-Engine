@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const mockSetFilters = vi.fn();
-const mockFetchPage = vi.fn();
+const mockApplyFilters = vi.fn();
 
 const mockImagesState = {
   filters: {
@@ -16,9 +15,8 @@ vi.mock("../../stores/images", () => ({
     (selector: (s: typeof mockImagesState) => unknown) => selector(mockImagesState),
     {
       getState: () => ({
-        fetchPage: mockFetchPage,
         filters: mockImagesState.filters,
-        setFilters: mockSetFilters,
+        applyFilters: mockApplyFilters,
       }),
     },
   ),
@@ -51,8 +49,7 @@ describe("HueFilterStrip", () => {
 
     await user.click(screen.getByRole("button", { name: "Filter by red" }));
 
-    expect(mockSetFilters).toHaveBeenCalledWith(expect.objectContaining({ hueGroup: 0 }));
-    expect(mockFetchPage).toHaveBeenCalledWith(1);
+    expect(mockApplyFilters).toHaveBeenCalledWith(expect.objectContaining({ hueGroup: 0 }));
   });
 
   it("clicking the selected swatch again clears the filter to null", async () => {
@@ -62,6 +59,6 @@ describe("HueFilterStrip", () => {
 
     await user.click(screen.getByRole("button", { name: "Filter by red" }));
 
-    expect(mockSetFilters).toHaveBeenCalledWith(expect.objectContaining({ hueGroup: null }));
+    expect(mockApplyFilters).toHaveBeenCalledWith(expect.objectContaining({ hueGroup: null }));
   });
 });

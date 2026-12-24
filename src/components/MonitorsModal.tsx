@@ -42,22 +42,13 @@ function Monitors() {
 
   const live = useLiveWallpapers(monitorsList, refreshKey);
 
-  useEffect(() => {
-    if (modalRef.current) {
-      useModalStore.getState().register("monitors", {
-        // The list stays current through monitor_connected/disconnected, so opening needs no fetch.
-        showModal: () => {
-          const saved = useMonitorStore.getState().monitorSelection;
-          setSelectType(saved.mode);
-          setSelected(new Set(saved.selectedMonitors));
-          setRefreshKey((k) => k + 1);
-          modalRef.current?.showModal();
-        },
-        close: () => modalRef.current?.close(),
-      });
-    }
-    return () => useModalStore.getState().unregister("monitors");
-  }, []);
+  // The list stays current through monitor_connected/disconnected, so opening needs no fetch.
+  const onOpen = () => {
+    const saved = useMonitorStore.getState().monitorSelection;
+    setSelectType(saved.mode);
+    setSelected(new Set(saved.selectedMonitors));
+    setRefreshKey((k) => k + 1);
+  };
 
   useEffect(() => {
     const disposeConnected = daemonClient.on("monitor_connected", () => {
@@ -151,7 +142,13 @@ function Monitors() {
   );
 
   return (
-    <Modal id="monitors" ref={modalRef} title="Choose display" className="w-fit max-w-[92vw]">
+    <Modal
+      id="monitors"
+      ref={modalRef}
+      onOpen={onOpen}
+      title="Choose display"
+      className="w-fit max-w-[92vw]"
+    >
       <fieldset className={neoFieldset}>
         <legend className="fieldset-legend text-sm">Display Mode</legend>
         <select

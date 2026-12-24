@@ -1,13 +1,12 @@
-import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
+import { useState, useRef, useCallback, useSyncExternalStore } from "react";
 import openImagesStore from "../hooks/useOpenImages";
 
-import Modal, { type ModalHandle } from "./Modal";
+import Modal from "./Modal";
 
 const selectPending = () => openImagesStore.getState().pendingFolderImport;
 
 function FolderImportModal() {
   const pendingFolderImport = useSyncExternalStore(openImagesStore.subscribe, selectPending);
-  const modalRef = useRef<ModalHandle>(null);
   const [createFolder, setCreateFolder] = useState(true);
   const prevPendingRef = useRef(pendingFolderImport);
 
@@ -17,15 +16,6 @@ function FolderImportModal() {
       setCreateFolder(true);
     }
   }
-
-  // Bridges external store flag (set/cleared by openImagesStore from many call sites) to imperative <dialog>.
-  useEffect(() => {
-    if (pendingFolderImport) {
-      modalRef.current?.showModal();
-    } else {
-      modalRef.current?.close();
-    }
-  }, [pendingFolderImport]);
 
   const handleConfirm = useCallback(() => {
     void openImagesStore.getState().confirmFolderImport(createFolder);
@@ -38,7 +28,12 @@ function FolderImportModal() {
   const pending = pendingFolderImport;
 
   return (
-    <Modal ref={modalRef} title="Import folder" onClose={handleCancel} className="max-w-md">
+    <Modal
+      isOpen={pendingFolderImport !== null}
+      title="Import folder"
+      onClose={handleCancel}
+      className="max-w-md"
+    >
       {pending && (
         <>
           <p className="text-muted">

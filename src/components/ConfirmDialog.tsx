@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { create } from "zustand";
 
-import Modal, { type ModalHandle } from "./Modal";
+import Modal from "./Modal";
 
 interface ConfirmOptions {
   title: string;
@@ -42,27 +42,17 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
 
 function ConfirmDialog() {
   const { isOpen, options, respond } = useConfirmStore();
-  const modalRef = useRef<ModalHandle>(null);
   const [display, setDisplay] = useState<ConfirmOptions | null>(options);
 
   if (options !== null && display !== options) {
     setDisplay(options);
   }
 
-  // Bridges global zustand `isOpen` (flipped by `confirmDialog()` callers and `respond()`) to imperative <dialog>.
-  useEffect(() => {
-    if (isOpen) {
-      modalRef.current?.showModal();
-    } else {
-      modalRef.current?.close();
-    }
-  }, [isOpen]);
-
   const confirmClass = display?.danger ? "btn btn-error" : "btn btn-primary";
   const cancelClass = "btn btn-ghost";
 
   return (
-    <Modal ref={modalRef} title={display?.title} onClose={() => respond(false)}>
+    <Modal isOpen={isOpen} title={display?.title} onClose={() => respond(false)}>
       {display && (
         <>
           <p className="text-muted">{display.message}</p>

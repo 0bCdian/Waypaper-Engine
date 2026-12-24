@@ -43,12 +43,8 @@ vi.mock("zustand/react/shallow", () => ({
 vi.mock("../../hooks/useInlineRename", () => ({
   useInlineRename: () => ({
     isRenaming: false,
-    renameName: "",
-    setRenameName: vi.fn(),
-    renameInputRef: { current: null },
     startRename: vi.fn(),
-    submitRename: vi.fn(),
-    cancelRename: vi.fn(),
+    inputProps: {},
   }),
 }));
 
