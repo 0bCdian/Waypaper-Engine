@@ -2,8 +2,11 @@ import { create } from "zustand";
 import type { PlaylistImage, PlaylistConfigurationInput } from "../../electron/daemon-go-types";
 import type { rendererPlaylist } from "../types/rendererTypes";
 import { sortTimeOfDayPlaylistImages } from "../utils/playlistStripReorder";
-
-const STORAGE_KEY = "waypaper-playlist";
+import {
+  readUnsavedPlaylists,
+  storeUnsavedPlaylist,
+  updateUnsavedPlaylists,
+} from "../utils/unsavedPlaylists";
 
 const configurationInitial: PlaylistConfigurationInput = {
   type: "timer",
@@ -18,27 +21,9 @@ const defaultPlaylistState: rendererPlaylist = {
   name: "",
 };
 
-function loadPersistedPlaylist(): rendererPlaylist {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultPlaylistState;
-    return JSON.parse(raw) as rendererPlaylist;
-  } catch {
-    return defaultPlaylistState;
-  }
-}
-
-function persistPlaylist(playlist: rendererPlaylist) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(playlist));
-  } catch {
-    /* ignore */
-  }
-}
-
-const initialPlaylistState: rendererPlaylist = loadPersistedPlaylist();
-
 interface State {
+  /** Key of the monitor combination the strip belongs to; null when no monitor is selected. */
+  combination: string | null;
   playlist: rendererPlaylist;
   isEmpty: boolean;
   isDirty: boolean;
@@ -58,6 +43,7 @@ interface Actions {
   removeImagesFromPlaylist: (imageIds: Set<number>) => void;
   dropDeletedImages: (imageIds: number[]) => void;
   clearPlaylist: () => void;
+  showCombination: (combination: string | null) => void;
   readPlaylist: () => rendererPlaylist;
   setPlaylist: (newPlaylist: rendererPlaylist) => void;
   setEmptyPlaylist: () => void;
@@ -67,24 +53,13 @@ interface Actions {
   clearStripScrollIntent: () => void;
 }
 
-function buildSets(playlist: rendererPlaylist) {
-  const imagesSet = new Set<number>();
-  const timesSet = new Set<number>();
-  for (const img of playlist.images) {
-    imagesSet.add(img.image_id);
-    if (img.time != null) timesSet.add(img.time);
-  }
-  return { imagesSet, timesSet };
-}
-
-const _initial = buildSets(initialPlaylistState);
-
 export const usePlaylistStore = create<State & Actions>()((set, get) => ({
-  playlist: initialPlaylistState,
-  isEmpty: initialPlaylistState.images.length === 0,
+  combination: null,
+  playlist: defaultPlaylistState,
+  isEmpty: true,
   isDirty: false,
-  playlistImagesSet: _initial.imagesSet,
-  playlistImagesTimeSet: _initial.timesSet,
+  playlistImagesSet: new Set<number>(),
+  playlistImagesTimeSet: new Set<number>(),
   selectedIds: new Set<number>(),
   lastAddedImageID: -1,
   stripScrollToImageIdOnce: null,
@@ -143,7 +118,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
           : mergedBase;
       const newPlaylist = { ...state.playlist, images: merged };
       const tailId = imagesToAdd.at(-1)?.image_id;
-      persistPlaylist(newPlaylist);
       return {
         playlist: newPlaylist,
         isEmpty: false,
@@ -163,29 +137,26 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       let playlistImagesSet = state.playlistImagesSet;
 
       if (newConfiguration.type === "time_of_day" && images.length > 0) {
-        const needsTimes = images.some((img) => img.time == null);
-        if (needsTimes) {
-          const timeSet = new Set(state.playlistImagesTimeSet);
-          const date = new Date();
-          let initialTimeStamp = Math.max(...timeSet, date.getHours() * 60 + date.getMinutes());
-          const newImages = images.map((img) => {
-            if (img.time != null) {
-              return img;
-            }
-            initialTimeStamp += 5;
-            if (initialTimeStamp >= 1440) {
-              initialTimeStamp -= 1439;
-            }
-            while (timeSet.has(initialTimeStamp)) {
-              initialTimeStamp++;
-            }
-            timeSet.add(initialTimeStamp);
-            return { ...img, time: initialTimeStamp };
-          });
-          images = sortTimeOfDayPlaylistImages(newImages);
-          playlistImagesTimeSet = timeSet;
-          playlistImagesSet = new Set(newImages.map((i) => i.image_id));
-        }
+        const timeSet = new Set(state.playlistImagesTimeSet);
+        const date = new Date();
+        let initialTimeStamp = Math.max(...timeSet, date.getHours() * 60 + date.getMinutes());
+        const newImages = images.map((img) => {
+          if (img.time != null) {
+            return img;
+          }
+          initialTimeStamp += 5;
+          if (initialTimeStamp >= 1440) {
+            initialTimeStamp -= 1439;
+          }
+          while (timeSet.has(initialTimeStamp)) {
+            initialTimeStamp++;
+          }
+          timeSet.add(initialTimeStamp);
+          return { ...img, time: initialTimeStamp };
+        });
+        images = sortTimeOfDayPlaylistImages(newImages);
+        playlistImagesTimeSet = timeSet;
+        playlistImagesSet = new Set(newImages.map((i) => i.image_id));
       }
 
       const newPlaylist = {
@@ -193,7 +164,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
         configuration: newConfiguration,
         images,
       };
-      persistPlaylist(newPlaylist);
       return {
         playlist: newPlaylist,
         isDirty: true,
@@ -206,7 +176,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   setName: (newName) => {
     set((state) => {
       const newPlaylist = { ...state.playlist, name: newName };
-      persistPlaylist(newPlaylist);
       return { playlist: newPlaylist, isDirty: true };
     });
   },
@@ -214,7 +183,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   movePlaylistArrayOrder: (newlyOrderedArray) => {
     set((state) => {
       const newPlaylist = { ...state.playlist, images: newlyOrderedArray };
-      persistPlaylist(newPlaylist);
       return { playlist: newPlaylist, isDirty: true };
     });
   },
@@ -236,7 +204,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       });
 
       const newPlaylist = { ...state.playlist, images: newImagesArray };
-      persistPlaylist(newPlaylist);
       return {
         playlist: newPlaylist,
         isDirty: true,
@@ -248,14 +215,18 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   },
 
   dropDeletedImages: (imageIds) => {
+    const deleted = new Set(imageIds);
+    updateUnsavedPlaylists((_, unsaved) => {
+      const images = unsaved.images.filter((img) => !deleted.has(img.image_id));
+      return images.length > 0 || unsaved.id != null ? { ...unsaved, images } : null;
+    });
     const { isDirty, playlistImagesSet, removeImagesFromPlaylist } = get();
     if (!imageIds.some((id) => playlistImagesSet.has(id))) return;
-    removeImagesFromPlaylist(new Set(imageIds));
+    removeImagesFromPlaylist(deleted);
     set({ isDirty });
   },
 
   clearPlaylist: () => {
-    persistPlaylist(defaultPlaylistState);
     set(() => ({
       playlist: defaultPlaylistState,
       isEmpty: true,
@@ -266,6 +237,16 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));
+  },
+
+  showCombination: (combination) => {
+    if (combination === get().combination) return;
+    set({ combination: null });
+    if (combination === null) return;
+    const unsaved = readUnsavedPlaylists()[combination];
+    get().clearPlaylist();
+    if (unsaved) get().setPlaylist(unsaved);
+    set({ combination, isDirty: unsaved !== undefined });
   },
 
   readPlaylist: () => {
@@ -302,7 +283,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
     }
 
     const playlist = { ...newPlaylist, images: imagesOut };
-    persistPlaylist(playlist);
     set(() => ({
       playlist,
       isEmpty: false,
@@ -314,7 +294,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   },
 
   setEmptyPlaylist: () => {
-    persistPlaylist(defaultPlaylistState);
     set(() => ({
       playlist: defaultPlaylistState,
       isEmpty: true,
@@ -340,7 +319,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       );
 
       const newPlaylist = { ...state.playlist, images: newImages };
-      persistPlaylist(newPlaylist);
       return {
         playlist: newPlaylist,
         isDirty: true,
@@ -371,7 +349,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       });
 
       const newPlaylist = { ...state.playlist, images: newImages };
-      persistPlaylist(newPlaylist);
       return {
         playlist: newPlaylist,
         isDirty: true,
@@ -379,3 +356,16 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
     });
   },
 }));
+
+usePlaylistStore.subscribe((state, previous) => {
+  const { combination, playlist, isDirty } = state;
+  if (
+    combination === null ||
+    (combination === previous.combination &&
+      playlist === previous.playlist &&
+      isDirty === previous.isDirty)
+  ) {
+    return;
+  }
+  storeUnsavedPlaylist(combination, isDirty ? playlist : null);
+});

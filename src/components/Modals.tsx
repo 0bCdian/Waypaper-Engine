@@ -61,11 +61,7 @@ function Modals() {
   return (
     <>
       <SettingsModal />
-      <LoadPlaylistModal
-        playlistsInDB={playlistsInDB}
-        onPlaylistChanged={reloadPlaylists}
-        currentPlaylistName={playlist.name}
-      />
+      <LoadPlaylistModal playlistsInDB={playlistsInDB} onPlaylistChanged={reloadPlaylists} />
       <SavePlaylistModal onPlaylistChanged={reloadPlaylists} currentPlaylistName={playlist.name} />
       <AddToPlaylistModal playlistsInDB={playlistsInDB} onPlaylistChanged={reloadPlaylists} />
       <PlaylistConfigurationModal />
