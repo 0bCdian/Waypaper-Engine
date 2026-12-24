@@ -293,6 +293,7 @@
 
 /* ── Badge ─────────────────────────────────────────────────────── */
 [data-design="neobrutalist"] .badge {
+  --border: min(var(--neo-border-width), 2px);
   border-color: var(--wp-border-color);
   font-family: var(--font-display);
   font-weight: var(--wp-display-weight);
@@ -347,9 +348,8 @@
 /* ── Range Slider ──────────────────────────────────────────────── */
 [data-design="neobrutalist"] .range {
   border-radius: 0;
-  height: 0.75rem;
-  border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.7);
-  background: oklch(from var(--color-base-300) l c h);
+  height: 1.5rem;
+  overflow: visible;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -365,7 +365,6 @@
   box-shadow: var(--neo-shadow-x) var(--neo-shadow-y) 0 0
     oklch(from var(--color-base-content) l c h / 0.7);
   cursor: pointer;
-  margin-top: -0.45rem;
   transition: box-shadow 0.1s ease;
 }
 
@@ -375,32 +374,16 @@
 }
 
 [data-design="neobrutalist"] .range::-webkit-slider-thumb:active {
-  transform: translate(2px, 2px);
+  transform: translate(2px, calc(-50% + 2px));
   box-shadow: 0 0 0 0 oklch(from var(--color-base-content) l c h / 0.7);
 }
 
 [data-design="neobrutalist"] .range::-webkit-slider-runnable-track {
+  box-sizing: border-box;
   height: 0.75rem;
-  background: oklch(from var(--color-base-300) l c h);
-  border-radius: 0;
-}
-
-[data-design="neobrutalist"] .range::-moz-range-thumb {
-  height: 1.5rem;
-  width: 1.5rem;
-  border-radius: 0;
-  background: oklch(from var(--color-primary) l c h);
-  border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.9);
-  box-shadow: var(--neo-shadow-x) var(--neo-shadow-y) 0 0
-    oklch(from var(--color-base-content) l c h / 0.7);
-  cursor: pointer;
-}
-
-[data-design="neobrutalist"] .range::-moz-range-track {
-  height: 0.75rem;
-  background: oklch(from var(--color-base-300) l c h);
-  border-radius: 0;
   border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.7);
+  background: oklch(from var(--color-base-300) l c h);
+  border-radius: 0;
 }
 
 /* ── Tabs ──────────────────────────────────────────────────────── */
@@ -697,12 +680,6 @@
   right: 10px;
   top: 10px;
   z-index: 20;
-  opacity: 0;
-}
-
-[data-design="neobrutalist"] .neo-polaroid .checkbox:checked,
-[data-design="neobrutalist"] .neo-polaroid:hover .checkbox {
-  opacity: 1;
 }
 
 /* Selection overlay */
@@ -866,11 +843,6 @@
   padding: 0;
   border-radius: var(--neo-radius);
   transition: box-shadow 0.1s ease;
-  opacity: 0;
-}
-
-[data-design="neobrutalist"] .neo-mini-card:hover .neo-remove-btn {
-  opacity: 1;
 }
 
 [data-design="neobrutalist"] .neo-remove-btn:hover {
