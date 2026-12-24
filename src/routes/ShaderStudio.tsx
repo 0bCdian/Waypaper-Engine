@@ -136,21 +136,24 @@ export default function ShaderStudio() {
 
   const routeStateLoadedRef = useRef(false);
 
+  const disposeEngines = useCallback(() => {
+    singleEngineRef.current?.dispose();
+    singleEngineRef.current = null;
+    multiEngineRef.current?.dispose();
+    multiEngineRef.current = null;
+  }, []);
+
   const mountSingleEngine = useCallback((): string | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
-    multiEngineRef.current?.dispose();
-    multiEngineRef.current = null;
+    disposeEngines();
 
     const eng = new ShaderWallEngine(canvas, { wallpaperMouse: false });
-    if (!eng.init()) {
-      singleEngineRef.current = null;
-      return "WebGL could not be initialized in this window.";
-    }
+    if (!eng.init()) return "WebGL could not be initialized in this window.";
     eng.startLoop();
     singleEngineRef.current = eng;
     return null;
-  }, []);
+  }, [disposeEngines]);
 
   useEffect(() => {
     const err = mountSingleEngine();
@@ -160,12 +163,9 @@ export default function ShaderStudio() {
     }
     return () => {
       clearTimeout(tid);
-      singleEngineRef.current?.dispose();
-      singleEngineRef.current = null;
-      multiEngineRef.current?.dispose();
-      multiEngineRef.current = null;
+      disposeEngines();
     };
-  }, [mountSingleEngine]);
+  }, [mountSingleEngine, disposeEngines]);
 
   const runCompile = useCallback(() => {
     if (importMode === "multipass") {
@@ -208,35 +208,21 @@ export default function ShaderStudio() {
     [runCompile],
   );
 
-  const loadExample = useCallback(() => {
-    multiEngineRef.current?.dispose();
-    multiEngineRef.current = null;
-    multipassPreparedRef.current = null;
-    setImportMode("single");
-    setPassList([]);
-    const mountErr = mountSingleEngine();
-    setSource(SHADER_STUDIO_EXAMPLE);
-    setCompileLog(
-      mountErr
-        ? { kind: "err", msg: mountErr, ok: false }
-        : { kind: "info", msg: "// loaded example — press Run", ok: false },
-    );
-  }, [mountSingleEngine]);
-
-  const clearImport = useCallback(() => {
-    multiEngineRef.current?.dispose();
-    multiEngineRef.current = null;
-    multipassPreparedRef.current = null;
-    setImportMode("single");
-    setPassList([]);
-    setSource(SHADER_STUDIO_EXAMPLE);
-    const mountErr = mountSingleEngine();
-    setCompileLog(
-      mountErr
-        ? { kind: "err", msg: mountErr, ok: false }
-        : { kind: "info", msg: "// Cleared import — press Run after editing", ok: false },
-    );
-  }, [mountSingleEngine]);
+  const resetToExample = useCallback(
+    (message: string) => {
+      multipassPreparedRef.current = null;
+      setImportMode("single");
+      setPassList([]);
+      setSource(SHADER_STUDIO_EXAMPLE);
+      const mountErr = mountSingleEngine();
+      setCompileLog(
+        mountErr
+          ? { kind: "err", msg: mountErr, ok: false }
+          : { kind: "info", msg: message, ok: false },
+      );
+    },
+    [mountSingleEngine],
+  );
 
   const loadShadertoyJsonText = useCallback(
     (text: string) => {
@@ -244,30 +230,25 @@ export default function ShaderStudio() {
       if (!parseResult.ok) {
         addToast(parseResult.error, "error");
         setCompileLog((prev) => ({ kind: "err", msg: parseResult.error, ok: prev.ok }));
-        mountSingleEngine();
         return;
       }
       const { prepared } = parseResult;
       const canvas = canvasRef.current;
       if (!canvas) return;
 
-      singleEngineRef.current?.dispose();
-      singleEngineRef.current = null;
-
       const eng = new ShadertoyMultipassEngine(canvas);
       if (!eng.init()) {
         addToast("WebGL2 is required for multipass Shadertoy import", "error");
-        mountSingleEngine();
         return;
       }
       const cr = eng.compile(prepared);
       if (!cr.ok) {
         addToast(cr.message, "error");
-        setCompileLog({ kind: "err", msg: cr.message, ok: false });
+        setCompileLog((prev) => ({ kind: "err", msg: cr.message, ok: prev.ok }));
         eng.dispose();
-        mountSingleEngine();
         return;
       }
+      disposeEngines();
       eng.startLoop();
       multiEngineRef.current = eng;
       multipassPreparedRef.current = prepared;
@@ -286,7 +267,7 @@ export default function ShaderStudio() {
         ok: true,
       });
     },
-    [addToast, mountSingleEngine],
+    [addToast, disposeEngines],
   );
 
   // Load shadertoy JSON passed via route state (navigated from Gallery drop prompt).
@@ -496,11 +477,19 @@ export default function ShaderStudio() {
             Import JSON…
           </button>
           {importMode === "multipass" ? (
-            <button type="button" className="btn btn-outline btn-sm" onClick={clearImport}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => resetToExample("// Cleared import — press Run after editing")}
+            >
               Clear import
             </button>
           ) : null}
-          <button type="button" className="btn btn-outline btn-sm" onClick={loadExample}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => resetToExample("// loaded example — press Run")}
+          >
             Example
           </button>
           <button type="button" className="btn btn-outline btn-sm" onClick={togglePause}>
