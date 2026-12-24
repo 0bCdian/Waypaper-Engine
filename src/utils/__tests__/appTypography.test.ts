@@ -1,14 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyAppTypography, normalizeFontPreset, sanitizeFontStack } from "../appTypography";
 import {
-  applyAppTypography,
-  normalizeFontPreset,
-  sanitizeFontStack,
-  resolvedStacksForPreset,
-} from "../appTypography";
-import {
-  BUNDLED_FONT_BODY,
-  BUNDLED_FONT_DISPLAY,
-  BUNDLED_FONT_MONO,
   GOOGLE_SANS_FONT_MONO,
   GOOGLE_SANS_FONT_UI,
   SYSTEM_FONT_BODY,
@@ -115,26 +107,5 @@ describe("applyAppTypography", () => {
     expect(setProperty).toHaveBeenCalledWith("--font-body", '"Foo", sans-serif');
     expect(removeProperty).toHaveBeenCalledWith("--font-display");
     expect(removeProperty).toHaveBeenCalledWith("--font-mono");
-  });
-});
-
-describe("resolvedStacksForPreset", () => {
-  it("matches bundled and google stacks", () => {
-    const b = resolvedStacksForPreset("bundled");
-    expect(b.body).toBe(BUNDLED_FONT_BODY);
-    expect(b.display).toBe(BUNDLED_FONT_DISPLAY);
-    expect(b.mono).toBe(BUNDLED_FONT_MONO);
-    const g = resolvedStacksForPreset("google_sans");
-    expect(g.body).toBe(GOOGLE_SANS_FONT_UI);
-    expect(g.mono).toBe(GOOGLE_SANS_FONT_MONO);
-  });
-
-  it("custom merges with bundled fallbacks", () => {
-    const c = resolvedStacksForPreset("custom", {
-      font_family_body: '"X", serif',
-    });
-    expect(c.body).toBe('"X", serif');
-    expect(c.display).toBe(BUNDLED_FONT_DISPLAY);
-    expect(c.mono).toBe(BUNDLED_FONT_MONO);
   });
 });

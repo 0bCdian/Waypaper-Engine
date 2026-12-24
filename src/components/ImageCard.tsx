@@ -53,7 +53,6 @@ function formatDuration(seconds?: number): string {
 }
 
 function ImageCard({ Image }: ImageCardProps) {
-  const imgRef = useRef<HTMLImageElement>(null);
   const thumbSizes = useGalleryZoomStore((s) => `calc(max(12rem, 14vw) * ${s.zoom * 1.25})`);
   const videoRef = useRef<HTMLVideoElement>(null);
   const cancelVideoHoverPlayRef = useRef<(() => void) | null>(null);
@@ -317,7 +316,6 @@ function ImageCard({ Image }: ImageCardProps) {
       />
     ) : (
       <img
-        ref={imgRef}
         className={rasterClass}
         src={rasterImgSrc}
         srcSet={srcSet}

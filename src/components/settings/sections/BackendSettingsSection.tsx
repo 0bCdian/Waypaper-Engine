@@ -14,10 +14,6 @@ import {
 import { daemonClient } from "@/client";
 import { confirmDialog } from "@/components/ConfirmDialog";
 
-interface BackendSettingsSectionProps {
-  className?: string;
-}
-
 function DebouncedFloatInput({
   value: externalValue,
   onCommit,
@@ -434,9 +430,7 @@ function PriorityList({
   );
 }
 
-export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
-  className = "",
-}) => {
+export const BackendSettingsSection: React.FC = () => {
   const {
     config,
     saveConfigSection,
@@ -659,7 +653,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
   const backendGroups = BACKEND_FIELD_GROUPS[activeSettingsTab] ?? [];
 
   return (
-    <div className={cn("space-y-0", className)}>
+    <div className="space-y-0">
       <div className="mb-4">
         <h2 className="text-lg font-semibold text-base-content mb-1">Backend</h2>
       </div>

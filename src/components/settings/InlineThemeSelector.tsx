@@ -47,7 +47,6 @@ function toneMatchesFilter(category: string, tone: ToneFilterId): boolean {
 }
 
 interface InlineThemeSelectorProps {
-  className?: string;
   onThemeChange?: (themeName: string) => void;
 }
 
@@ -81,10 +80,7 @@ function ThemePill({ theme, selected, onSelect }: ThemePillProps) {
   );
 }
 
-export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
-  className = "",
-  onThemeChange,
-}) => {
+export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({ onThemeChange }) => {
   const idBase = useId();
   const searchId = `${idBase}-search`;
   const toneGroupLabelId = `${idBase}-tone-label`;
@@ -111,7 +107,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
   );
 
   return (
-    <div className={cn("space-y-3", className)}>
+    <div className="space-y-3">
       <div className="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
         <label
           htmlFor={searchId}

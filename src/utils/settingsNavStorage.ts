@@ -6,7 +6,7 @@ export const SETTINGS_ACTIVE_SECTION_STORAGE_KEY = "waypaper-settings-active-sec
 export const SETTINGS_BACKEND_PANEL_STORAGE_KEY = "waypaper-settings-backend-panel";
 
 /** Sections exposed in the settings sidebar / tabs (subset of ConfigSection). */
-export const SETTINGS_NAV_SECTION_IDS = ["app", "daemon", "backend", "wallhaven"] as const;
+const SETTINGS_NAV_SECTION_IDS = ["app", "daemon", "backend", "wallhaven"] as const;
 
 type SettingsNavSectionId = (typeof SETTINGS_NAV_SECTION_IDS)[number];
 

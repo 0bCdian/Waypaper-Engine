@@ -57,7 +57,7 @@ type DaemonOps = {
   previous_playlist_image: { req: { id: number }; res: void };
   get_active_playlists: { req: {}; res: ActivePlaylistInstance[] };
 
-  get_folders: { req: { parent_id?: number | null; search?: string }; res: { data: Folder[] } };
+  get_folders: { req: { parent_id?: number | null }; res: { data: Folder[] } };
   get_folder_path: { req: { id: number }; res: { data: Folder[] } };
   create_folder: { req: { name: string; parent_id?: number | null }; res: Folder };
   update_folder: {

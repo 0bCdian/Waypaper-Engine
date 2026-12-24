@@ -142,13 +142,7 @@ function Monitors() {
   );
 
   return (
-    <Modal
-      id="monitors"
-      ref={modalRef}
-      draggable={false}
-      title="Choose display"
-      className="w-fit max-w-[92vw]"
-    >
+    <Modal id="monitors" ref={modalRef} title="Choose display" className="w-fit max-w-[92vw]">
       <fieldset className={neoFieldset}>
         <legend className="fieldset-legend text-sm">Display Mode</legend>
         <select

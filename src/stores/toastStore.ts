@@ -29,7 +29,6 @@ interface State {
 interface Actions {
   addToast: (message: string, type: ToastType, duration?: number) => void;
   removeToast: (id: string) => void;
-  clearToasts: () => void;
 }
 
 export const useToastStore = create<State & Actions>()((set) => ({
@@ -64,12 +63,5 @@ export const useToastStore = create<State & Actions>()((set) => ({
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     }));
-  },
-
-  clearToasts: () => {
-    set((state) => {
-      for (const t of state.toasts) clearDismissTimer(t.id);
-      return { toasts: [] };
-    });
   },
 }));

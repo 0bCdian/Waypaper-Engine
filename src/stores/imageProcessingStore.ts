@@ -5,7 +5,6 @@ export interface BatchProgress {
   processedImages: number;
   currentImage: string | null;
   elapsedMs: number;
-  errors: number;
 }
 
 interface ImageProcessingState {
@@ -16,7 +15,6 @@ interface ImageProcessingActions {
   startBatch: (batchId: string, totalImages: number) => void;
   updateBatch: (batchId: string, processed: number, current: string, elapsedMs: number) => void;
   completeBatch: (batchId: string) => void;
-  reset: () => void;
 }
 
 export const useImageProcessingStore = create<ImageProcessingState & ImageProcessingActions>()(
@@ -30,7 +28,6 @@ export const useImageProcessingStore = create<ImageProcessingState & ImageProces
         processedImages: 0,
         currentImage: null,
         elapsedMs: 0,
-        errors: 0,
       });
       set({ batches: next });
     },
@@ -53,10 +50,6 @@ export const useImageProcessingStore = create<ImageProcessingState & ImageProces
       const next = new Map(get().batches);
       next.delete(batchId);
       set({ batches: next });
-    },
-
-    reset: () => {
-      set({ batches: new Map() });
     },
   }),
 );

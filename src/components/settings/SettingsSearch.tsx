@@ -8,12 +8,7 @@ interface SettingsSearchProps {
   searchTerm: string;
   onSearchChange: (term: string) => void;
   onSearchClear: () => void;
-  onNavigateToSection?: (section: ConfigSection, searchEntry?: SettingsSearchEntry) => void;
-  className?: string;
-  placeholder?: string;
-  showSuggestions?: boolean;
-  /** Compact variant for sidebar usage */
-  compact?: boolean;
+  onNavigateToSection: (section: ConfigSection, searchEntry?: SettingsSearchEntry) => void;
 }
 
 export const SettingsSearch: React.FC<SettingsSearchProps> = ({
@@ -21,10 +16,6 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
   onSearchChange,
   onSearchClear,
   onNavigateToSection,
-  className = "",
-  placeholder = "Search settings",
-  showSuggestions = true,
-  compact = false,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [navState, setNavState] = useState<{ idx: number; term: string }>({
@@ -49,7 +40,6 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
   );
 
   const commitNavigate = (section: ConfigSection, searchEntry?: SettingsSearchEntry) => {
-    if (!onNavigateToSection) return;
     onNavigateToSection(section, searchEntry);
     onSearchClear();
     inputRef.current?.blur();
@@ -62,7 +52,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
       return;
     }
 
-    if (!showSuggestions || filtered.length === 0) return;
+    if (filtered.length === 0) return;
 
     switch (event.key) {
       case "ArrowDown":
@@ -73,13 +63,12 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
         event.preventDefault();
         setSelectedIdx((p) => (p > 0 ? p - 1 : -1));
         break;
-      case "Enter":
+      case "Enter": {
         event.preventDefault();
-        if (onNavigateToSection) {
-          const e = filtered[Math.max(selectedIdx, 0)];
-          if (e) commitNavigate(e.section, e);
-        }
+        const e = filtered[Math.max(selectedIdx, 0)];
+        if (e) commitNavigate(e.section, e);
         break;
+      }
     }
   };
 
@@ -91,7 +80,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
   }, [selectedIdx]);
 
   return (
-    <div className={cn("relative", className)}>
+    <div className="relative">
       <div className="relative">
         <div className="absolute inset-y-0 left-0 z-10 pl-2.5 flex items-center pointer-events-none">
           <svg
@@ -112,13 +101,8 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
         <input
           ref={inputRef}
           type="text"
-          className={cn(
-            "input input-bordered w-full pl-8",
-            searchTerm && "pr-8",
-            compact ? "input-sm text-xs" : "focus:input-primary",
-            isFocused && !compact && "ring-2 ring-primary/20",
-          )}
-          placeholder={placeholder}
+          className={cn("input input-bordered input-sm w-full pl-8 text-xs", searchTerm && "pr-8")}
+          placeholder="Search settings"
           value={searchTerm}
           onChange={(e) => onSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -147,7 +131,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
         )}
       </div>
 
-      {showSuggestions && isFocused && filtered.length > 0 && (
+      {isFocused && filtered.length > 0 && (
         <div
           ref={suggestionsRef}
           className="absolute z-50 w-full mt-1 bg-base-100 border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] rounded-[var(--wp-radius-md)] shadow-lg max-h-64 overflow-y-auto"
@@ -161,9 +145,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
                 i === selectedIdx && "bg-primary/10",
               )}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (onNavigateToSection) commitNavigate(s.section, s);
-              }}
+              onClick={() => commitNavigate(s.section, s)}
             >
               <div className="flex items-center gap-2">
                 <span className="font-medium text-xs">{s.label}</span>
@@ -177,11 +159,6 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
                   {s.category}
                 </span>
               </div>
-              {!compact && (
-                <p className="text-xs mt-0.5 truncate" style={{ color: "var(--wp-text-faint)" }}>
-                  {s.description}
-                </p>
-              )}
             </button>
           ))}
         </div>

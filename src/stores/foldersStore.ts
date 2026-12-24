@@ -15,7 +15,6 @@ interface FoldersState {
   breadcrumbPath: Folder[];
   currentFolderId: number | null;
   isLoading: boolean;
-  searchResults: Folder[];
   folderPreviews: Map<number, string[]>;
   createdFolderId: number | null;
   renamingFolderId: number | null;
@@ -34,8 +33,6 @@ interface FoldersState {
   renameFolder: (id: number, newName: string) => Promise<Folder>;
   deleteFolder: (id: number, mode: "keep_contents" | "delete_all") => Promise<void>;
   moveImagesToFolder: (imageIds: number[], folderId: number | null) => Promise<void>;
-  searchFolders: (query: string) => Promise<void>;
-  clearSearchResults: () => void;
 }
 
 export async function getAllImageIdsInFolder(folderId: number): Promise<number[]> {
@@ -59,7 +56,6 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
   breadcrumbPath: [],
   currentFolderId: null,
   isLoading: false,
-  searchResults: [],
   folderPreviews: new Map(),
   createdFolderId: null,
   renamingFolderId: null,
@@ -190,19 +186,4 @@ export const useFoldersStore = create<FoldersState>()((set, get) => ({
   moveImagesToFolder: async (imageIds: number[], folderId: number | null) => {
     await daemonClient.moveImagesToFolder(imageIds, folderId);
   },
-
-  searchFolders: async (query: string) => {
-    if (!query.trim()) {
-      set({ searchResults: [] });
-      return;
-    }
-    try {
-      const result = await daemonClient.getFolders(undefined, query);
-      set({ searchResults: result.data || [] });
-    } catch {
-      set({ searchResults: [] });
-    }
-  },
-
-  clearSearchResults: () => set({ searchResults: [] }),
 }));

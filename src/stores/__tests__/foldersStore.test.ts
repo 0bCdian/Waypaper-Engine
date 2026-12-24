@@ -128,36 +128,4 @@ describe("useFoldersStore", () => {
     expect(useFoldersStore.getState().folders).toHaveLength(0);
     expect(mockAPI.goDaemon.deleteFolder).toHaveBeenCalledWith(1, "keep_contents");
   });
-
-  it("searchFolders returns results", async () => {
-    const results = [sampleFolder(3, "Nature")];
-    mockAPI.goDaemon.getFolders = vi.fn().mockResolvedValue({ data: results });
-
-    const useFoldersStore = await getStore();
-
-    await act(async () => {
-      await useFoldersStore.getState().searchFolders("Nature");
-    });
-
-    expect(useFoldersStore.getState().searchResults).toHaveLength(1);
-    expect(useFoldersStore.getState().searchResults[0]?.name).toBe("Nature");
-  });
-
-  it("clearSearchResults empties array", async () => {
-    const results = [sampleFolder(3, "Nature")];
-    mockAPI.goDaemon.getFolders = vi.fn().mockResolvedValue({ data: results });
-
-    const useFoldersStore = await getStore();
-
-    await act(async () => {
-      await useFoldersStore.getState().searchFolders("Nature");
-    });
-    expect(useFoldersStore.getState().searchResults).toHaveLength(1);
-
-    act(() => {
-      useFoldersStore.getState().clearSearchResults();
-    });
-
-    expect(useFoldersStore.getState().searchResults).toHaveLength(0);
-  });
 });

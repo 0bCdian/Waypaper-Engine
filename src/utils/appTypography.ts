@@ -1,8 +1,5 @@
 import type { AppConfig } from "../../electron/daemon-go-types";
 import {
-  BUNDLED_FONT_BODY,
-  BUNDLED_FONT_DISPLAY,
-  BUNDLED_FONT_MONO,
   GOOGLE_SANS_FONT_MONO,
   GOOGLE_SANS_FONT_UI,
   SYSTEM_FONT_BODY,
@@ -90,39 +87,4 @@ export function applyAppTypography(app: AppFontSlice | null | undefined): void {
 
   if (mono) root.style.setProperty(CSS_VAR_MONO, mono);
   else root.style.removeProperty(CSS_VAR_MONO);
-}
-
-/** For tests: expected resolved stacks when not using stylesheet fallbacks */
-export function resolvedStacksForPreset(
-  preset: FontPreset,
-  custom?: Partial<
-    Pick<AppConfig, "font_family_body" | "font_family_display" | "font_family_mono">
-  >,
-): { body: string; display: string; mono: string } {
-  if (preset === "bundled") {
-    return {
-      body: BUNDLED_FONT_BODY,
-      display: BUNDLED_FONT_DISPLAY,
-      mono: BUNDLED_FONT_MONO,
-    };
-  }
-  if (preset === "google_sans") {
-    return {
-      body: GOOGLE_SANS_FONT_UI,
-      display: GOOGLE_SANS_FONT_UI,
-      mono: GOOGLE_SANS_FONT_MONO,
-    };
-  }
-  if (preset === "system") {
-    return {
-      body: SYSTEM_FONT_BODY,
-      display: SYSTEM_FONT_DISPLAY,
-      mono: SYSTEM_FONT_MONO,
-    };
-  }
-  return {
-    body: sanitizeFontStack(custom?.font_family_body) ?? BUNDLED_FONT_BODY,
-    display: sanitizeFontStack(custom?.font_family_display) ?? BUNDLED_FONT_DISPLAY,
-    mono: sanitizeFontStack(custom?.font_family_mono) ?? BUNDLED_FONT_MONO,
-  };
 }

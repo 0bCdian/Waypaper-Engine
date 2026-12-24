@@ -28,7 +28,7 @@ describe("settings search", () => {
       { name: "wal-qt", available: true },
     ] as never);
     await useSettingsStore.getState().loadConfig();
-    render(<SettingsTabs isModal />, { wrapper: ThemeProvider });
+    render(<SettingsTabs />, { wrapper: ThemeProvider });
   });
 
   it("changes section only once a result is chosen, then goes to its row", async () => {

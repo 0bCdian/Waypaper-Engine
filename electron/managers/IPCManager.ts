@@ -516,7 +516,7 @@ export class IPCManager {
           return await goDaemonClient.playlists.getActivePlaylists();
 
         case "get_folders":
-          return await goDaemonClient.folders.getFolders(req.parent_id ?? undefined, req.search);
+          return await goDaemonClient.folders.getFolders(req.parent_id ?? undefined);
         case "get_folder_path":
           return await goDaemonClient.folders.getFolderPath(req.id);
         case "create_folder":
