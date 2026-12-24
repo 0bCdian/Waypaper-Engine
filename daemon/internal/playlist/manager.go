@@ -526,38 +526,8 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 		return nil
 	}
 
-	effectiveIdx := result.AppliedIndex
-
-	m.mu.RLock()
-	run, runOK := m.runs[playlistID]
-	m.mu.RUnlock()
-	if runOK && pl.Configuration.Type == "timer" {
-		run.sched.AfterManualNavigation(effectiveIdx)
-	}
-	var nextChange *time.Time
-	m.mu.RLock()
-	if r2, ok := m.runs[playlistID]; ok {
-		nextChange = r2.sched.NextChangeAt()
-	}
-	m.mu.RUnlock()
-
-	m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
-		updateInstanceIndex(inst, pl, effectiveIdx)
-		inst.AppliedTo = result.Monitors
-		setSlotDeadline(inst, nextChange)
-	})
-
-	m.persistPlayback(ctx, playlistID, true)
-
-	m.bus.Publish(events.Event{
-		Type: events.PlaylistImageChanged,
-		Data: map[string]any{
-			"playlist_id": playlistID,
-			"image_index": effectiveIdx,
-			"image_id":    pl.Images[effectiveIdx].ImageID,
-			"monitors":    inst.Monitors,
-		},
-	})
+	m.moveScheduler(playlistID, result.AppliedIndex)
+	m.recordImageChange(ctx, pl, result, "")
 	return nil
 }
 
@@ -667,6 +637,22 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target 
 		"applied_image_id", pl.Images[effectiveIdx].ImageID,
 		"selection_mode", m.cfg.GetSelectionMode())
 
+	m.recordImageChange(ctx, pl, result, "")
+	return effectiveIdx
+}
+
+func (m *Manager) moveScheduler(playlistID, row int) {
+	m.mu.RLock()
+	run, ok := m.runs[playlistID]
+	m.mu.RUnlock()
+	if ok {
+		run.sched.AfterManualNavigation(row)
+	}
+}
+
+// recordImageChange saves the image a running playlist now shows and tells clients.
+// source is empty for ordinary changes.
+func (m *Manager) recordImageChange(ctx context.Context, pl *store.Playlist, result applyResult, source string) {
 	m.mu.RLock()
 	var nextChange *time.Time
 	if run, ok := m.runs[pl.ID]; ok {
@@ -675,23 +661,23 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target 
 	m.mu.RUnlock()
 
 	m.stateStore.UpdateActivePlaylist(pl.ID, func(inst *store.ActivePlaylistInstance) {
-		updateInstanceIndex(inst, pl, effectiveIdx)
+		updateInstanceIndex(inst, pl, result.AppliedIndex)
 		inst.AppliedTo = result.Monitors
 		setSlotDeadline(inst, nextChange)
 	})
 
 	m.persistPlayback(ctx, pl.ID, true)
 
-	m.bus.Publish(events.Event{
-		Type: events.PlaylistImageChanged,
-		Data: map[string]any{
-			"playlist_id": pl.ID,
-			"image_index": effectiveIdx,
-			"image_id":    pl.Images[effectiveIdx].ImageID,
-			"monitors":    result.Monitors,
-		},
-	})
-	return effectiveIdx
+	data := map[string]any{
+		"playlist_id": pl.ID,
+		"image_index": result.AppliedIndex,
+		"image_id":    pl.Images[result.AppliedIndex].ImageID,
+		"monitors":    result.Monitors,
+	}
+	if source != "" {
+		data["source"] = source
+	}
+	m.bus.Publish(events.Event{Type: events.PlaylistImageChanged, Data: data})
 }
 
 // compatWalk selects how findCompatibleIndex searches the playlist when some
@@ -982,42 +968,8 @@ func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, target
 				continue
 			}
 
-			effectiveIdx := result.AppliedIndex
-
-			if pl.Configuration.Type == "timer" {
-				m.mu.RLock()
-				run, runOK := m.runs[playlistID]
-				m.mu.RUnlock()
-				if runOK {
-					run.sched.AfterManualNavigation(effectiveIdx)
-				}
-			}
-
-			m.mu.RLock()
-			var nextChange *time.Time
-			if run, ok := m.runs[playlistID]; ok {
-				nextChange = run.sched.NextChangeAt()
-			}
-			m.mu.RUnlock()
-
-			m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
-				updateInstanceIndex(upd, pl, effectiveIdx)
-				upd.AppliedTo = result.Monitors
-				setSlotDeadline(upd, nextChange)
-			})
-
-			m.persistPlayback(ctx, playlistID, true)
-
-			m.bus.Publish(events.Event{
-				Type: events.PlaylistImageChanged,
-				Data: map[string]any{
-					"playlist_id": playlistID,
-					"image_index": effectiveIdx,
-					"image_id":    pl.Images[effectiveIdx].ImageID,
-					"monitors":    inst.Monitors,
-					"source":      "missed_event_recovery",
-				},
-			})
+			m.moveScheduler(playlistID, result.AppliedIndex)
+			m.recordImageChange(ctx, pl, result, "missed_event_recovery")
 		}
 	}
 }
