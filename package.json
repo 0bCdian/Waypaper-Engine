@@ -20,7 +20,7 @@
     "dev": "pnpm run build:daemon && DEV=true vite",
     "build:daemon": "make daemon && pnpm run generate:types",
     "build": "pnpm run build:daemon && vite build && electron-builder --publish never --config electron-builder.json --linux dir",
-    "ci:check": "pnpm run build:daemon && pnpm run ci:types && pnpm run format:check && pnpm run lint:check && pnpm run lint:css && pnpm run gofmt:check && pnpm exec tsc --noEmit && pnpm run test && pnpm run test:daemon:race && pnpm exec vite build",
+    "ci:check": "make daemon && pnpm run ci:types && pnpm run format:check && pnpm run lint:check && pnpm run lint:css && pnpm run gofmt:check && pnpm exec tsc --noEmit && pnpm run test && pnpm run test:daemon:race && pnpm exec vite build",
     "postinstall": "electron-builder install-app-deps",
     "lint": "oxlint --deny-warnings --fix src shared electron globals e2e",
     "lint:check": "oxlint --deny-warnings src shared electron globals e2e",
@@ -35,15 +35,9 @@
     "test:coverage": "vitest run --coverage",
     "test:daemon": "cd daemon && go test ./... -v",
     "test:daemon:unit": "cd daemon && go test -short ./... -v",
-    "test:daemon:integration": "cd daemon && go test ./test/... -v",
-    "test:daemon:benchmark": "cd daemon && go test -bench=. -benchmem ./...",
-    "test:daemon:coverage": "cd daemon && go test -coverprofile=coverage.out ./... && go tool cover -html=coverage.out -o coverage.html",
     "test:daemon:race": "cd daemon && go test -race ./... -v",
-    "test:daemon:build": "cd daemon && go build ./cmd/daemon",
-    "test:daemon:clean": "cd daemon && rm -rf build coverage.out coverage.html",
     "test:e2e": "pnpm run build:daemon && pnpm exec playwright test --config e2e/playwright.config.ts",
-    "test:ui": "pnpm run build:daemon && pnpm exec vite build && pnpm exec playwright test --config e2e/playwright-ui.config.ts",
-    "test:all": "pnpm run test && pnpm run test:daemon && pnpm run test:e2e"
+    "test:ui": "pnpm run build:daemon && pnpm exec vite build && pnpm exec playwright test --config e2e/playwright-ui.config.ts"
   },
   "dependencies": {
     "@dnd-kit/abstract": "0.5.4",

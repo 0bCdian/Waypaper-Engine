@@ -123,7 +123,7 @@ Once it's running you have the whole CLI: `waypaper-daemon set`, `random`, `next
 
 `waypaper-daemon events` streams structured events straight from the daemon—no socket plumbing required. Filter to what you care about with `--types`. Here's a hook that re-themes your terminal with [pywal](https://github.com/dylanaraps/pywal) every time the wallpaper changes:
 
-![pywal hook example](./readme_files/3.0/pywall.png)
+![pywal hook example](./docs/public/media/pywall.webp)
 
 Grab the script as a file from [`readme_files/wal-hook-example.sh`](readme_files/wal-hook-example.sh).
 
@@ -177,23 +177,23 @@ _If something breaks or you have an idea, open an issue, I'll try to get them wh
 
 ## Screenshots
 
-_v3.0 UI — all images live in [`readme_files/3.0/`](readme_files/3.0/)._
+_v3.0 UI_
 
 | Gallery                                    | Image details                                    |
 | ------------------------------------------ | ------------------------------------------------ |
-| ![Gallery](./readme_files/3.0/gallery.png) | ![Details](./readme_files/3.0/details_modal.png) |
+| ![Gallery](./docs/public/media/gallery.webp) | ![Details](./docs/public/media/details_modal.webp) |
 
 | Settings                                          | Monitors                                          |
 | ------------------------------------------------- | ------------------------------------------------- |
-| ![Settings](./readme_files/3.0/settings_page.png) | ![Monitors](./readme_files/3.0/monitor_modal.png) |
+| ![Settings](./readme_files/settings_page.png) | ![Monitors](./docs/public/media/monitor_modal.webp) |
 
 | Wallhaven                                      | Wallpaper history                          |
 | ---------------------------------------------- | ------------------------------------------ |
-| ![Wallhaven](./readme_files/3.0/wallhaven.png) | ![History](./readme_files/3.0/history.png) |
+| ![Wallhaven](./docs/public/media/wallhaven.webp) | ![History](./docs/public/media/history.webp) |
 
 | Shader Studio                                          |
 | ------------------------------------------------------ |
-| ![Shader Studio](./readme_files/3.0/shader_studio.png) |
+| ![Shader Studio](./docs/public/media/shader_studio.webp) |
 
 ---
 
