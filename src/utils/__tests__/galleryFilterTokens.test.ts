@@ -8,6 +8,7 @@ import {
   clientImageMatchesFilters,
   hasClientSideGalleryFilters,
   galleryHasActiveFilters,
+  replaceToken,
   upsertNearToken,
 } from "../galleryFilterTokens";
 import type { rendererImage } from "../../types/rendererTypes";
@@ -328,5 +329,26 @@ describe("upsertNearToken", () => {
   it("returns tokens unchanged for an invalid hex", () => {
     const tokens = ["tag:sky"];
     expect(upsertNearToken(tokens, "notahex", 25)).toBe(tokens);
+  });
+});
+
+describe("replaceToken", () => {
+  const tokens = ["tag:a", "near:#ff0000~25", "tag:b"];
+
+  it("keeps the position of the edited token", () => {
+    expect(replaceToken(tokens, "near:#ff0000~25", " near:#ff0000~40 ")).toEqual([
+      "tag:a",
+      "near:#ff0000~40",
+      "tag:b",
+    ]);
+  });
+
+  it("merges a token edited into an existing one", () => {
+    expect(replaceToken(tokens, "tag:b", "tag:a")).toEqual(["tag:a", "near:#ff0000~25"]);
+  });
+
+  it("returns the same tokens when the edit is empty or unchanged", () => {
+    expect(replaceToken(tokens, "tag:a", "  ")).toBe(tokens);
+    expect(replaceToken(tokens, "tag:a", "tag:a")).toBe(tokens);
   });
 });

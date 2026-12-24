@@ -28,7 +28,7 @@ Importing a directory scans it recursively and asks: **Create as folder** (new g
 
 ## Find
 
-Press `/` to jump into the search bar (`?` opens a cheatsheet). Type, press Enter, get a chip. Chips combine with AND.
+Press `/` to jump into the search bar (`?` opens a cheatsheet). Type, press Enter, get a chip. Click a chip to edit it, or reach it with `←` and press Enter. Chips combine with AND.
 
 | Token | Matches | Example |
 | --- | --- | --- |
