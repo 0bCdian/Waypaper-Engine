@@ -33,7 +33,7 @@ export function SettingsModal() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
             onClick={handleOverlayClick}
-            className="fixed inset-0 z-60 flex items-center justify-center neo-settings-overlay bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 backdrop-blur-[2px]"
             aria-modal="true"
             role="dialog"
             aria-label="Settings"

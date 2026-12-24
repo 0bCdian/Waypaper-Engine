@@ -363,7 +363,7 @@ function PlaylistTrack() {
                 <ButtonIcon path="M12 5v14M5 12h14" />
                 Add images
               </button>
-              <ul className="menu dropdown-content z-10 mb-1 w-52 bg-base-100 p-2 shadow-sm">
+              <ul className="menu dropdown-content z-30 mb-1 w-52 bg-base-100 p-2 shadow-sm">
                 <li>
                   <button
                     type="button"
