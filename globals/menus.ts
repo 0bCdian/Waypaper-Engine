@@ -1,5 +1,6 @@
-import { type App, Menu, type Tray } from "electron";
+import { type App, Menu } from "electron";
 import { goDaemonClient } from "../electron/goDaemonClient";
+import { logger } from "../electron/logger";
 import type { ActivePlaylistInstance, ImageHistoryEntry } from "../electron/daemon-go-types";
 
 function scheduleLockedActivePlaylist(ap: ActivePlaylistInstance): boolean {
@@ -7,15 +8,29 @@ function scheduleLockedActivePlaylist(ap: ActivePlaylistInstance): boolean {
   return t === "time_of_day" || t === "day_of_week";
 }
 
-async function safeCall(fn: () => Promise<unknown>, label: string) {
-  try {
-    await fn();
-  } catch (error) {
-    console.error(`Failed to ${label}:`, error);
+/** Calls `refresh` whenever something the tray menu shows has changed. */
+export function onTrayMenuChange(refresh: () => void): void {
+  for (const event of [
+    "wallpaper_changed",
+    "playlist_started",
+    "playlist_stopped",
+    "playlist_paused",
+    "playlist_resumed",
+  ]) {
+    goDaemonClient.on(event, refresh);
   }
+  goDaemonClient.on("gallery_changed", (data: { domain?: string }) => {
+    if (data.domain === "history") refresh();
+  });
 }
 
-export const trayMenu = async (app: App, trayInstance: Tray, createTray?: () => Promise<void>) => {
+function run(label: string, action: () => Promise<unknown>): () => void {
+  return () => {
+    action().catch((error) => logger.error({ err: error }, `Failed to ${label}`));
+  };
+}
+
+export const trayMenu = async (app: App) => {
   let activePlaylists: ActivePlaylistInstance[] = [];
   let imageHistory: ImageHistoryEntry[] = [];
 
@@ -43,52 +58,32 @@ export const trayMenu = async (app: App, trayInstance: Tray, createTray?: () => 
                   : ([
                       {
                         label: "Next image",
-                        click: () => {
-                          void safeCall(
-                            () => goDaemonClient.playlists.nextPlaylistImage(playlist.playlist_id),
-                            "get next image",
-                          );
-                          if (createTray) void createTray();
-                        },
+                        click: run("get next image", () =>
+                          goDaemonClient.playlists.nextPlaylistImage(playlist.playlist_id),
+                        ),
                       },
                       {
                         label: "Previous image",
-                        click: () => {
-                          void safeCall(
-                            () =>
-                              goDaemonClient.playlists.previousPlaylistImage(playlist.playlist_id),
-                            "get previous image",
-                          );
-                          if (createTray) void createTray();
-                        },
+                        click: run("get previous image", () =>
+                          goDaemonClient.playlists.previousPlaylistImage(playlist.playlist_id),
+                        ),
                       },
                     ] as Electron.MenuItemConstructorOptions[])),
                 {
                   label: playlist.paused ? "Resume" : "Pause",
-                  click: () => {
-                    if (playlist.paused) {
-                      void safeCall(
-                        () => goDaemonClient.playlists.resumePlaylist(playlist.playlist_id),
-                        "resume playlist",
-                      );
-                    } else {
-                      void safeCall(
-                        () => goDaemonClient.playlists.pausePlaylist(playlist.playlist_id),
-                        "pause playlist",
-                      );
-                    }
-                    if (createTray) void createTray();
-                  },
+                  click: playlist.paused
+                    ? run("resume playlist", () =>
+                        goDaemonClient.playlists.resumePlaylist(playlist.playlist_id),
+                      )
+                    : run("pause playlist", () =>
+                        goDaemonClient.playlists.pausePlaylist(playlist.playlist_id),
+                      ),
                 },
                 {
                   label: "Stop",
-                  click: () => {
-                    void safeCall(
-                      () => goDaemonClient.playlists.stopPlaylist(playlist.playlist_id),
-                      "stop playlist",
-                    );
-                    if (createTray) void createTray();
-                  },
+                  click: run("stop playlist", () =>
+                    goDaemonClient.playlists.stopPlaylist(playlist.playlist_id),
+                  ),
                 },
               ],
             })),
@@ -103,21 +98,13 @@ export const trayMenu = async (app: App, trayInstance: Tray, createTray?: () => 
             label: "Recent wallpapers",
             submenu: imageHistory.map((entry, index) => ({
               label: `${index + 1}. ${entry.image_name}`,
-              click: async () => {
-                try {
-                  const monitor =
-                    entry.mode === "extend" || entry.mode === "clone"
-                      ? "*"
-                      : (entry.monitors[0] ?? "*");
-                  await goDaemonClient.wallpaper.setWallpaper(entry.image_id, monitor, entry.mode);
-                } catch (error) {
-                  console.error("Failed to set image from tray:", error);
-                }
-                void trayMenu(app, trayInstance).then((menu) => {
-                  trayInstance.setContextMenu(menu);
-                });
-                if (createTray) void createTray();
-              },
+              click: run("set image from tray", () => {
+                const monitor =
+                  entry.mode === "extend" || entry.mode === "clone"
+                    ? "*"
+                    : (entry.monitors[0] ?? "*");
+                return goDaemonClient.wallpaper.setWallpaper(entry.image_id, monitor, entry.mode);
+              }),
             })),
           },
         ]
@@ -128,14 +115,7 @@ export const trayMenu = async (app: App, trayInstance: Tray, createTray?: () => 
       ? [
           {
             label: "Clear history",
-            click: async () => {
-              try {
-                await goDaemonClient.images.clearImageHistory();
-              } catch (error) {
-                console.error("Failed to clear history:", error);
-              }
-              if (createTray) void createTray();
-            },
+            click: run("clear history", () => goDaemonClient.images.clearImageHistory()),
           },
           { type: "separator" },
         ]
@@ -147,10 +127,7 @@ export const trayMenu = async (app: App, trayInstance: Tray, createTray?: () => 
     ...clearHistoryMenu,
     {
       label: "Random Wallpaper",
-      click: () => {
-        void safeCall(() => goDaemonClient.wallpaper.setRandomWallpaper(), "set random wallpaper");
-        if (createTray) void createTray();
-      },
+      click: run("set random wallpaper", () => goDaemonClient.wallpaper.setRandomWallpaper()),
     },
     {
       label: "Quit",

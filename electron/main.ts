@@ -17,7 +17,7 @@ import { logger } from "./logger";
 import { spawnBundledDaemonAndExit } from "./daemonForward";
 import { initWaypaperDaemon } from "../globals/startDaemons";
 import { goDaemonClient } from "./goDaemonClient";
-import { trayMenu } from "../globals/menus";
+import { onTrayMenuChange, trayMenu } from "../globals/menus";
 import { IPCManager } from "./managers/IPCManager";
 import { WindowManager } from "./managers/WindowManager";
 
@@ -175,7 +175,7 @@ async function createAppTray(): Promise<void> {
     });
   }
 
-  const menu = await trayMenu(app, tray, createAppTray);
+  const menu = await trayMenu(app);
   tray.setContextMenu(menu);
 }
 
@@ -232,9 +232,7 @@ async function initializeApp(): Promise<void> {
       () => logger.info("Tray icon created"),
       (error: unknown) => logger.error({ err: error }, "Failed to create tray icon"),
     );
-    goDaemonClient.on("wallpaper_changed", () => {
-      void createAppTray();
-    });
+    onTrayMenuChange(() => void createAppTray());
 
     setupNativeNotifications();
 
