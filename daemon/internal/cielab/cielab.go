@@ -12,17 +12,23 @@ type Lab struct {
 	L, A, B float64
 }
 
-type rgb struct {
-	r, g, b uint8
-}
-
 // FromHex parses #rgb or #rrggbb (case-insensitive) into Lab. ok is false if invalid.
 func FromHex(hex string) (Lab, bool) {
 	r, g, b, ok := hexToRGB(hex)
 	if !ok {
 		return Lab{}, false
 	}
-	return rgbToLab(rgb{r: r, g: g, b: b}), true
+	return FromRGB(r, g, b), true
+}
+
+// FromRGB converts an sRGB color into Lab.
+func FromRGB(r, g, b uint8) Lab {
+	return xyzToLab(rgbToXYZ(r, g, b))
+}
+
+// ToRGB converts Lab back into sRGB, clamping out-of-gamut values.
+func ToRGB(lab Lab) (r, g, b uint8) {
+	return xyzToRGB(labToXYZ(lab))
 }
 
 // DeltaE76 returns Euclidean distance in Lab (CIE76).
@@ -61,37 +67,12 @@ func MinDeltaEBetweenPalettes(a, b []string) (minDE float64, ok bool) {
 	return best, true
 }
 
-// MinDeltaE76ToSwatches returns the smallest CIE76 ΔE between targetHex and any parseable swatch.
-func MinDeltaE76ToSwatches(targetHex string, swatches []string) (minDE float64, ok bool) {
-	target, tok := FromHex(targetHex)
-	if !tok {
-		return 0, false
-	}
-	best := math.MaxFloat64
-	found := false
-	for _, s := range swatches {
-		lab, sok := FromHex(s)
-		if !sok {
-			continue
-		}
-		found = true
-		d := DeltaE76(target, lab)
-		if d < best {
-			best = d
-		}
-	}
-	if !found {
-		return 0, false
-	}
-	return best, true
-}
-
 // WithinDeltaE reports whether some swatch is within maxDeltaE (inclusive) of targetHex.
 func WithinDeltaE(targetHex string, maxDeltaE float64, swatches []string) bool {
 	if maxDeltaE < 0 || math.IsNaN(maxDeltaE) {
 		return false
 	}
-	d, ok := MinDeltaE76ToSwatches(targetHex, swatches)
+	d, ok := MinDeltaEBetweenPalettes([]string{targetHex}, swatches)
 	if !ok {
 		return false
 	}
@@ -128,15 +109,10 @@ func hexToRGB(hex string) (r, g, b uint8, ok bool) {
 	}
 }
 
-func rgbToLab(p rgb) Lab {
-	x, y, z := rgbToXYZ(p)
-	return xyzToLab(x, y, z)
-}
-
-func rgbToXYZ(p rgb) (float64, float64, float64) {
-	r := linearize(float64(p.r) / 255.0)
-	g := linearize(float64(p.g) / 255.0)
-	b := linearize(float64(p.b) / 255.0)
+func rgbToXYZ(r8, g8, b8 uint8) (float64, float64, float64) {
+	r := linearize(float64(r8) / 255.0)
+	g := linearize(float64(g8) / 255.0)
+	b := linearize(float64(b8) / 255.0)
 
 	x := r*0.4124564 + g*0.3575761 + b*0.1804375
 	y := r*0.2126729 + g*0.7151522 + b*0.0721750
@@ -144,12 +120,13 @@ func rgbToXYZ(p rgb) (float64, float64, float64) {
 	return x, y, z
 }
 
+const (
+	xn = 0.950470
+	yn = 1.0
+	zn = 1.088830
+)
+
 func xyzToLab(x, y, z float64) Lab {
-	const (
-		xn = 0.950470
-		yn = 1.0
-		zn = 1.088830
-	)
 	fx := labF(x / xn)
 	fy := labF(y / yn)
 	fz := labF(z / zn)
@@ -174,4 +151,47 @@ func labF(t float64) float64 {
 		return math.Cbrt(t)
 	}
 	return t/(3*delta*delta) + 4.0/29.0
+}
+
+func labToXYZ(lab Lab) (float64, float64, float64) {
+	fy := (lab.L + 16.0) / 116.0
+	fx := lab.A/500.0 + fy
+	fz := fy - lab.B/200.0
+
+	x := xn * labFInv(fx)
+	y := yn * labFInv(fy)
+	z := zn * labFInv(fz)
+	return x, y, z
+}
+
+func xyzToRGB(x, y, z float64) (uint8, uint8, uint8) {
+	r := x*3.2404542 + y*-1.5371385 + z*-0.4985314
+	g := x*-0.9692660 + y*1.8760108 + z*0.0415560
+	b := x*0.0556434 + y*-0.2040259 + z*1.0572252
+
+	return gammaCorrect(r), gammaCorrect(g), gammaCorrect(b)
+}
+
+func gammaCorrect(v float64) uint8 {
+	if v <= 0.0031308 {
+		v = 12.92 * v
+	} else {
+		v = 1.055*math.Pow(v, 1.0/2.4) - 0.055
+	}
+	c := int(math.Round(v * 255))
+	if c < 0 {
+		c = 0
+	}
+	if c > 255 {
+		c = 255
+	}
+	return uint8(c)
+}
+
+func labFInv(t float64) float64 {
+	const delta = 6.0 / 29.0
+	if t > delta {
+		return t * t * t
+	}
+	return 3 * delta * delta * (t - 4.0/29.0)
 }

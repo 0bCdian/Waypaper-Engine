@@ -114,7 +114,7 @@ func isRasterWebPreviewFile(path string) bool {
 
 // videoSeekSecondsForThumbnail picks a timestamp less likely to be black / wrong vs always using 1s.
 func videoSeekSecondsForThumbnail(videoPath string) string {
-	ffprobe := resolveFFprobe()
+	ffprobe := resolveTool("ffprobe")
 	if ffprobe == "" {
 		return "1"
 	}
@@ -142,59 +142,25 @@ func videoSeekSecondsForThumbnail(videoPath string) string {
 	return "1"
 }
 
-// ffmpegExtractFrame writes one PNG frame from a video file and returns its path + cleanup.
-func ffmpegExtractFrame(videoPath string) (string, func(), error) {
-	tmp, err := os.CreateTemp("", "waypaper-video-thumb-*.png")
+// extractFrame writes the PNG frame at seek seconds and returns its path + cleanup.
+// -ss comes after -i so the timestamp matches loop authoring / UI scrub positions.
+func extractFrame(ctx context.Context, videoPath, seek string) (string, func(), error) {
+	ffmpeg := resolveTool("ffmpeg")
+	if ffmpeg == "" {
+		return "", nil, fmt.Errorf("thumbnailer: ffmpeg not found in PATH or standard locations")
+	}
+	tmp, err := os.CreateTemp("", "waypaper-video-frame-*.png")
 	if err != nil {
 		return "", nil, fmt.Errorf("thumbnailer: create temp file: %w", err)
 	}
 	tmpPath := tmp.Name()
 	_ = tmp.Close()
-	seek := videoSeekSecondsForThumbnail(videoPath)
-	ffmpeg := resolveFFmpeg()
-	if ffmpeg == "" {
-		return "", nil, fmt.Errorf("thumbnailer: ffmpeg not found in PATH or standard locations")
-	}
-	cmd := exec.Command(
-		ffmpeg,
-		"-hide_banner",
-		"-loglevel", "error",
-		"-y",
-		"-ss", seek,
-		"-i", videoPath,
-		"-frames:v", "1",
-		tmpPath,
-	)
-	if err := cmd.Run(); err != nil {
-		_ = os.Remove(tmpPath)
-		return "", nil, fmt.Errorf("thumbnailer: ffmpeg frame extract failed: %w", err)
-	}
-	return tmpPath, func() { _ = os.Remove(tmpPath) }, nil
-}
-
-// FFmpegExtractFrameAt writes one PNG frame at seekSeconds on the timeline. Uses -ss after -i
-// so the timestamp matches loop authoring / UI scrub positions.
-func FFmpegExtractFrameAt(ctx context.Context, videoPath string, seekSeconds float64) (string, func(), error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	tmp, err := os.CreateTemp("", "waypaper-video-palette-*.png")
-	if err != nil {
-		return "", nil, fmt.Errorf("thumbnailer: create temp file: %w", err)
-	}
-	tmpPath := tmp.Name()
-	_ = tmp.Close()
-	ffmpeg := resolveFFmpeg()
-	if ffmpeg == "" {
-		_ = os.Remove(tmpPath)
-		return "", nil, fmt.Errorf("thumbnailer: ffmpeg not found in PATH or standard locations")
-	}
 	cmd := exec.CommandContext(ctx, ffmpeg,
 		"-hide_banner",
 		"-loglevel", "error",
 		"-y",
 		"-i", videoPath,
-		"-ss", fmt.Sprintf("%.6f", seekSeconds),
+		"-ss", seek,
 		"-frames:v", "1",
 		tmpPath,
 	)
@@ -214,7 +180,7 @@ func (t *Thumbnailer) WriteBrowserVideoPreview(sourcePath string, imageID int) (
 	}
 	outPath := filepath.Join(dir, fmt.Sprintf("%d.mp4", imageID))
 	_ = os.Remove(outPath)
-	ffmpeg := resolveFFmpeg()
+	ffmpeg := resolveTool("ffmpeg")
 	if ffmpeg == "" {
 		return "", fmt.Errorf("thumbnailer: ffmpeg not found in PATH or standard locations")
 	}
@@ -242,12 +208,12 @@ func (t *Thumbnailer) WriteBrowserVideoPreview(sourcePath string, imageID int) (
 func (t *Thumbnailer) prepareThumbnailSource(sourcePath, mediaType, previewPath string) (string, func(), error) {
 	switch mediaType {
 	case "video":
-		return ffmpegExtractFrame(sourcePath)
+		return extractFrame(context.Background(), sourcePath, videoSeekSecondsForThumbnail(sourcePath))
 	case "web":
 		if previewPath != "" {
 			if _, err := os.Stat(previewPath); err == nil {
 				if !isRasterWebPreviewFile(previewPath) {
-					return ffmpegExtractFrame(previewPath)
+					return extractFrame(context.Background(), previewPath, videoSeekSecondsForThumbnail(previewPath))
 				}
 				return previewPath, nil, nil
 			}

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,13 +16,13 @@ import (
 )
 
 type webManifest struct {
-	Title        string          `json:"title"`
-	Description  string          `json:"description"`
-	Author       string          `json:"author"`
-	Entry        string          `json:"entry"`
-	File         string          `json:"file"`
-	Preview      string          `json:"preview"`
-	Capabilities webCapabilities `json:"capabilities"`
+	Title        string                `json:"title"`
+	Description  string                `json:"description"`
+	Author       string                `json:"author"`
+	Entry        string                `json:"entry"`
+	File         string                `json:"file"`
+	Preview      string                `json:"preview"`
+	Capabilities store.WebCapabilities `json:"capabilities"`
 	// Canonical schema for user-tunable props (see WEB_WALLPAPER_SPEC).
 	WallpaperConfig json.RawMessage `json:"wallpaper_config"`
 	// Optional saved overrides (synced from gallery); merged on load with schema defaults.
@@ -32,14 +31,6 @@ type webManifest struct {
 	General *struct {
 		Properties json.RawMessage `json:"properties"`
 	} `json:"general"`
-}
-
-type webCapabilities struct {
-	Network            bool `json:"network"`
-	Keyboard           bool `json:"keyboard"`
-	AudioReactive      bool `json:"audio_reactive"`
-	ParallaxAware      bool `json:"parallax_aware"`
-	PointerInteractive bool `json:"pointer_interactive"`
 }
 
 // ImportWebWallpaper imports a web wallpaper package from a directory or manifest path.
@@ -120,14 +111,6 @@ func (p *Processor) ImportWebWallpaper(ctx context.Context, sourcePath string, f
 		imageName = filepath.Base(targetDir)
 	}
 
-	caps := store.WebCapabilities{
-		Network:            manifest.Capabilities.Network,
-		Keyboard:           manifest.Capabilities.Keyboard,
-		AudioReactive:      manifest.Capabilities.AudioReactive,
-		ParallaxAware:      manifest.Capabilities.ParallaxAware,
-		PointerInteractive: manifest.Capabilities.PointerInteractive,
-	}
-
 	created, err := p.imageStore.Create(ctx, []store.Image{{
 		Name:                     imageName,
 		Path:                     copiedEntryPath,
@@ -153,7 +136,7 @@ func (p *Processor) ImportWebWallpaper(ctx context.Context, sourcePath string, f
 			Title:           manifest.Title,
 			Description:     manifest.Description,
 			Author:          manifest.Author,
-			Capabilities:    caps,
+			Capabilities:    manifest.Capabilities,
 			WallpaperConfig: wallpaperCfg,
 		},
 	}})
@@ -208,23 +191,7 @@ func copyDirectory(src, dst string) error {
 		if info.IsDir() {
 			return os.MkdirAll(targetPath, 0o755)
 		}
-		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-			return err
-		}
-		in, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		out, err := os.Create(targetPath)
-		if err != nil {
-			return err
-		}
-		defer out.Close()
-		if _, err := io.Copy(out, in); err != nil {
-			return err
-		}
-		return out.Sync()
+		return copyFile(path, targetPath)
 	})
 }
 
