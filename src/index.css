@@ -30,6 +30,11 @@
   margin-top: 0;
 }
 
+.select {
+  overflow: clip;
+  overflow-clip-margin: content-box;
+}
+
 @layer base {
   :focus-visible {
     outline: 2px solid var(--color-base-content);
