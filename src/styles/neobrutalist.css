@@ -13,6 +13,8 @@
   --neo-border-width: 4px;
   --neo-radius: 0rem;
   --neo-shadow-color: #000000;
+  --neo-shadow-small: calc(var(--neo-shadow-x) / 4) calc(var(--neo-shadow-y) / 4) 0 0
+    var(--neo-shadow-color);
 
   /* Override DaisyUI tokens for the neobrutalist feel */
   --radius-selector: var(--neo-radius);
@@ -117,7 +119,7 @@
   align-items: center;
   justify-content: center;
   background: oklch(from var(--color-error) l c h);
-  color: white;
+  color: var(--color-error-content);
   border: var(--wp-border-w) solid var(--wp-border-color);
   box-shadow: var(--wp-elev-1);
   cursor: pointer;
@@ -135,7 +137,6 @@
 [data-design="neobrutalist"] .wp-close-btn svg {
   width: 1.25rem;
   height: 1.25rem;
-  stroke: white;
   stroke-width: 3;
 }
 
@@ -193,7 +194,6 @@
   align-items: center;
   min-height: 2.5rem;
   border-radius: var(--neo-radius);
-  border: var(--neo-border-width) solid transparent;
   font-family: var(--font-display, "Space Grotesk Variable", system-ui, sans-serif);
   font-weight: 800;
   font-size: 0.65rem;
@@ -204,7 +204,6 @@
   transition:
     background 0.1s ease,
     color 0.1s ease,
-    border-color 0.1s ease,
     box-shadow 0.1s ease;
 }
 
@@ -212,22 +211,24 @@
 [data-design="neobrutalist"] aside.neo-sidebar button.neo-sidebar-nav-link:hover {
   background: var(--neo-sidebar-plate-low);
   color: oklch(from var(--color-base-content) l c h);
-  border-color: oklch(from var(--color-base-content) l c h / 0.35);
-  box-shadow: 4px 4px 0 0 oklch(from var(--color-base-content) l c h / 0.25);
+  box-shadow:
+    inset 0 0 0 var(--neo-border-width) oklch(from var(--color-base-content) l c h / 0.35),
+    4px 4px 0 0 oklch(from var(--color-base-content) l c h / 0.25);
 }
 
 /* Active route — structural left rail + matte primary wash */
 [data-design="neobrutalist"] aside.neo-sidebar a.neo-sidebar-nav-link[aria-current="page"],
 [data-design="neobrutalist"] aside.neo-sidebar button.neo-sidebar-nav-link[aria-pressed="true"] {
-  border-color: oklch(from var(--color-base-content) l c h / 0.85);
-  border-left: var(--neo-border-width) solid oklch(from var(--color-primary) l c h);
   color: oklch(from var(--color-base-content) l c h);
   background: linear-gradient(
     90deg,
     color-mix(in oklch, var(--color-primary) 18%, var(--color-base-100)) 0%,
     var(--neo-sidebar-plate-low) 100%
   );
-  box-shadow: 4px 4px 0 0 oklch(from var(--color-primary) l c h / 0.4);
+  box-shadow:
+    inset var(--neo-border-width) 0 0 0 var(--color-primary),
+    inset 0 0 0 var(--neo-border-width) oklch(from var(--color-base-content) l c h / 0.85),
+    4px 4px 0 0 oklch(from var(--color-primary) l c h / 0.4);
 }
 
 /* Footer — “heavy press” ghost that reads as editorial tools, not SaaS links */
@@ -303,7 +304,7 @@
 /* ── Toggle ────────────────────────────────────────────────────── */
 [data-design="neobrutalist"] .toggle {
   border-color: var(--wp-border-color);
-  box-shadow: var(--wp-elev-1);
+  box-shadow: var(--neo-shadow-small);
   transition:
     box-shadow 0.1s ease,
     border-color 0.1s ease;
@@ -314,34 +315,26 @@
   border-radius: 0 !important;
 }
 
-[data-design="neobrutalist"] .toggle:checked {
-  box-shadow: var(--wp-elev-1);
-}
-
 /* ── Checkbox ──────────────────────────────────────────────────── */
 [data-design="neobrutalist"] .checkbox {
   border-color: var(--wp-border-color);
-  box-shadow: var(--wp-elev-1);
+  box-shadow: var(--neo-shadow-small);
   transition: box-shadow 0.1s ease;
 }
 
 [data-design="neobrutalist"] .checkbox:checked {
   transform: translate(1px, 1px);
-  box-shadow: calc(var(--neo-shadow-x) - 2px) calc(var(--neo-shadow-y) - 2px) 0 0
-    var(--neo-shadow-color);
 }
 
 /* ── Radio ─────────────────────────────────────────────────────── */
 [data-design="neobrutalist"] .radio {
   border-color: var(--wp-border-color);
-  box-shadow: var(--wp-elev-1);
+  box-shadow: var(--neo-shadow-small);
   transition: box-shadow 0.1s ease;
 }
 
 [data-design="neobrutalist"] .radio:checked {
   transform: translate(1px, 1px);
-  box-shadow: calc(var(--neo-shadow-x) - 2px) calc(var(--neo-shadow-y) - 2px) 0 0
-    var(--neo-shadow-color);
   border-color: oklch(from var(--color-primary) l c h);
 }
 
@@ -497,15 +490,6 @@
 [data-design="neobrutalist"] .collapse-title {
   font-weight: 800;
   text-transform: uppercase;
-}
-
-/* ── Select Arrow Enhancement ──────────────────────────────────── */
-[data-design="neobrutalist"] .select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-  background-position: right 0.75rem center;
-  background-size: 1.25rem;
-  background-repeat: no-repeat;
-  padding-right: 3rem;
 }
 
 /* ── Custom Scrollbar (neobrutalist-scoped) ───────────────────
@@ -835,7 +819,7 @@
   align-items: center;
   justify-content: center;
   background: oklch(from var(--color-error) l c h);
-  color: white;
+  color: var(--color-error-content);
   border: 2px solid oklch(from var(--color-base-content) l c h / 0.9);
   box-shadow: 2px 2px 0 0 oklch(from var(--color-base-content) l c h / 0.5);
   cursor: pointer;
@@ -852,7 +836,6 @@
 [data-design="neobrutalist"] .neo-remove-btn svg {
   width: 0.75rem;
   height: 0.75rem;
-  stroke: white;
   stroke-width: 3;
 }
 
@@ -1118,13 +1101,6 @@
    Raw Manifesto: 4px borders, hard offset shadow, 0px radius,
    Space Grotesk uppercase, cyan close box, no soft effects.
    ══════════════════════════════════════════════════════════════════ */
-
-/* Overlay — no blur, raw dark scrim */
-[data-design="neobrutalist"] .neo-settings-overlay {
-  background: oklch(from var(--color-base-content) l c h / 0.55);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 
 /* Modal panel — Level-1 plate */
 [data-design="neobrutalist"] .neo-settings-panel {

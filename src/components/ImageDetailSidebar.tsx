@@ -610,7 +610,7 @@ function DetailHoverVideo({ src, poster }: { src: string; poster?: string }) {
         ref={ref}
         src={src}
         poster={poster}
-        className="w-full rounded-lg object-cover"
+        className="w-full rounded-[var(--wp-radius-md)] object-cover"
         muted
         loop
         playsInline
@@ -1360,7 +1360,7 @@ function ImageDetailSidebar() {
                     <img
                       src={previewPath}
                       alt={selectedImage.name}
-                      className="w-full rounded-lg object-cover"
+                      className="w-full rounded-[var(--wp-radius-md)] object-cover"
                     />
                   );
                 }
@@ -1370,7 +1370,7 @@ function ImageDetailSidebar() {
                     <img
                       src={thumb}
                       alt={selectedImage.name}
-                      className="w-full rounded-lg object-cover"
+                      className="w-full rounded-[var(--wp-radius-md)] object-cover"
                     />
                   );
                 }
