@@ -126,14 +126,8 @@ func buildPlaylistCreateCmd() *cobra.Command {
 			body := map[string]any{
 				"name": args[0],
 			}
-			if cmd.Flags().Changed("type") {
-				body["type"] = playlistType
-			}
-			if cmd.Flags().Changed("interval") {
-				body["interval"] = interval
-			}
-			if cmd.Flags().Changed("order") {
-				body["order"] = order
+			if configuration := changedConfiguration(cmd, playlistType, interval, order); len(configuration) > 0 {
+				body["configuration"] = configuration
 			}
 			return doJSONRequest("POST", "/playlists", body)
 		},
@@ -151,8 +145,6 @@ func buildPlaylistUpdateCmd() *cobra.Command {
 	var playlistType string
 	var interval int
 	var order string
-	var addImages string
-	var removeImages string
 
 	cmd := &cobra.Command{
 		Use:   "update [id]",
@@ -167,20 +159,8 @@ func buildPlaylistUpdateCmd() *cobra.Command {
 			if cmd.Flags().Changed("playlist-name") {
 				body["name"] = name
 			}
-			if cmd.Flags().Changed("type") {
-				body["type"] = playlistType
-			}
-			if cmd.Flags().Changed("interval") {
-				body["interval"] = interval
-			}
-			if cmd.Flags().Changed("order") {
-				body["order"] = order
-			}
-			if addImages != "" {
-				body["add_images"] = parseIntList(addImages)
-			}
-			if removeImages != "" {
-				body["remove_images"] = parseIntList(removeImages)
+			if configuration := changedConfiguration(cmd, playlistType, interval, order); len(configuration) > 0 {
+				body["configuration"] = configuration
 			}
 			if len(body) == 0 {
 				return fmt.Errorf("at least one update flag must be specified")
@@ -194,10 +174,22 @@ func buildPlaylistUpdateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&playlistType, "type", "", "playlist type (timer, manual, time_of_day, day_of_week)")
 	cmd.Flags().IntVar(&interval, "interval", 0, "interval in seconds")
 	cmd.Flags().StringVar(&order, "order", "", "playback order (ordered, random)")
-	cmd.Flags().StringVar(&addImages, "add-images", "", "comma-separated image IDs to add")
-	cmd.Flags().StringVar(&removeImages, "remove-images", "", "comma-separated image IDs to remove")
 
 	return cmd
+}
+
+func changedConfiguration(cmd *cobra.Command, playlistType string, interval int, order string) map[string]any {
+	configuration := map[string]any{}
+	if cmd.Flags().Changed("type") {
+		configuration["type"] = playlistType
+	}
+	if cmd.Flags().Changed("interval") {
+		configuration["interval"] = interval
+	}
+	if cmd.Flags().Changed("order") {
+		configuration["order"] = order
+	}
+	return configuration
 }
 
 func buildPlaylistDeleteCmd() *cobra.Command {
@@ -401,20 +393,6 @@ func parseStringList(s string) []string {
 			continue
 		}
 		result = append(result, part)
-	}
-	return result
-}
-
-func parseIntList(s string) []int {
-	var result []int
-	for _, part := range strings.Split(s, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		if n, err := strconv.Atoi(part); err == nil {
-			result = append(result, n)
-		}
 	}
 	return result
 }

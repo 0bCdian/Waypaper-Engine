@@ -69,7 +69,7 @@ Failures return a non-2xx status and:
 | GET | `/playlists` | List. |
 | POST | `/playlists` | Create, see below. Returns `201`. |
 | GET | `/playlists/{id}` | One playlist. |
-| PATCH | `/playlists/{id}` | Update. |
+| PATCH | `/playlists/{id}` | Update. Only the `configuration` keys sent are changed. |
 | DELETE | `/playlists/{id}` | Delete. |
 | POST | `/playlists/{id}/start` | Body: `monitors` (list, default all connected), `extend` (bool). Disconnected monitors are remembered for the next start; `400` if none is connected. |
 | POST | `/playlists/{id}/stop` | |

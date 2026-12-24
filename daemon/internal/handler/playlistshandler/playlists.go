@@ -110,6 +110,13 @@ func (h *PlaylistHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Playback is written only by the playlist manager (daemon-internal).
 	delete(updates, "playback")
 
+	if configuration, ok := updates["configuration"].(map[string]any); ok {
+		delete(updates, "configuration")
+		for key, value := range configuration {
+			updates["configuration."+key] = value
+		}
+	}
+
 	pl, err := h.store.Update(r.Context(), id, updates)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusNotFound, err.Error())
