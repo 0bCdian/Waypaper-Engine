@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -61,7 +60,6 @@ func (f *Feh) IsAvailable() bool {
 func (f *Feh) Capabilities() backend.Capabilities {
 	return backend.Capabilities{
 		ContentKinds: []backend.ContentKind{backend.KindStaticImage},
-		Compositors:  []monitor.CompositorType{monitor.CompositorX11},
 	}
 }
 

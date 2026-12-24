@@ -13,7 +13,6 @@ import (
 	"syscall"
 	"time"
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -40,7 +39,6 @@ func (h *Hyprpaper) IsAvailable() bool {
 func (h *Hyprpaper) Capabilities() backend.Capabilities {
 	return backend.Capabilities{
 		ContentKinds: []backend.ContentKind{backend.KindStaticImage, backend.KindGIF},
-		Compositors:  []monitor.CompositorType{monitor.CompositorWayland},
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/config"
 	"waypaper-engine/daemon/internal/events"
@@ -78,27 +77,6 @@ func (c *Controller) MergedConfigJSON() (map[string]any, error) {
 			sub = map[string]any{}
 		}
 		bAny[name] = sub
-	}
-
-	canon := cfg.Backend.TransitionDurationSeconds
-	if canon > 0 {
-		if canon > 120 {
-			canon = 120
-		}
-		if awww, ok := bAny["awww"].(map[string]any); ok {
-			awww["transition_duration"] = canon
-		}
-		if wut, ok := bAny["wal-qt"].(map[string]any); ok {
-			ms := int(math.Round(canon * 1000))
-			if ms < 1 {
-				ms = 1
-			}
-			const maxMS = 120_000
-			if ms > maxMS {
-				ms = maxMS
-			}
-			wut["duration_ms"] = ms
-		}
 	}
 
 	return root, nil

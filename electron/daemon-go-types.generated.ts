@@ -228,7 +228,6 @@ export interface BackendInfo {
 
 export interface BackendCapabilities {
   content_kinds: Array<ContentKind>;
-  compositors: Array<"wayland" | "x11">;
 }
 
 export type ContentKind = "static_image" | "gif" | "video" | "web_wallpaper";
@@ -273,7 +272,6 @@ export interface DaemonConfig {
 
 export interface BackendSection {
   type: string;
-  transition_duration_seconds?: number;
   selection_mode: "fixed" | "auto";
   auto_priorities: AutoPriorities;
 }
@@ -359,8 +357,6 @@ export interface SwaybgConfig {
 
 export interface WalQtConfig {
   socket_path: string;
-  expected_service: string;
-  expected_api_version: string;
   connect_timeout_ms: number;
   request_timeout_ms: number;
   load_timeout_ms: number;
@@ -383,7 +379,6 @@ export interface WalQtConfig {
   parallax_direction: string;
   image_fit_mode: string;
   image_rendering: string;
-  fill_color: string;
   video_audio_default: boolean;
   allow_network_wallpapers: boolean;
   env: Array<string>;

@@ -70,7 +70,6 @@ Which setter is active ([Backends](/manual/backends)).
 | `auto_priorities.image` | `["awww", "hyprpaper", "swaybg", "feh", "wal-qt"]` | Backends tried for still images in `auto` mode, in order. |
 | `auto_priorities.video` | `["mpvpaper", "wal-qt"]` | Same, for videos. |
 | `auto_priorities.web` | `["wal-qt"]` | Same, for HTML wallpapers. |
-| `transition_duration_seconds` | not set | `0` to `120`. When above 0, overrides `awww.transition_duration` and `wal-qt.duration_ms`. |
 
 ### `[backend.awww]`
 
@@ -126,15 +125,13 @@ Rejected on write: `verbose` outside 0 to 2, negative `slideshow_secs`.
 
 ### `[backend.wal-qt]`
 
-Qt WebEngine host for image, video and HTML wallpapers ([HTML wallpapers](/manual/html-wallpapers)). Rejected on write: bad `transition_bezier`, `parallax_direction`, `image_fit_mode`, `image_rendering` or `fill_color`; any `env` entry that isn't `KEY=VALUE` or sets `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`, `DISPLAY`, `PATH`, `HOME`, `LD_PRELOAD` or `LD_LIBRARY_PATH`.
+Qt WebEngine host for image, video and HTML wallpapers ([HTML wallpapers](/manual/html-wallpapers)). Rejected on write: bad `transition_bezier`, `parallax_direction`, `image_fit_mode` or `image_rendering`; any `env` entry that isn't `KEY=VALUE` or sets `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`, `DISPLAY`, `PATH`, `HOME`, `LD_PRELOAD` or `LD_LIBRARY_PATH`.
 
 **Connection**
 
 | Key | Default | Description |
 | --- | ------- | ----------- |
 | `socket_path` | `$XDG_RUNTIME_DIR/wal-qt.sock` | wal-qt control socket. |
-| `expected_service` | `"wal-qt"` | Service name the health check must report. |
-| `expected_api_version` | `"0"` | API version the health check must report. |
 | `connect_timeout_ms` | `500` | Health-check timeout at startup (> 0). |
 | `request_timeout_ms` | `1500` | Per-request timeout (> 0). |
 | `load_timeout_ms` | `15000` | Wallpaper load timeout (> 0). |
@@ -159,7 +156,6 @@ Qt WebEngine host for image, video and HTML wallpapers ([HTML wallpapers](/manua
 | --- | ------- | ----------- |
 | `image_fit_mode` | `"cover"` | CSS `object-fit`: `fill`, `contain`, `cover`, `none`, `scale-down`. |
 | `image_rendering` | `"auto"` | CSS `image-rendering`: `auto`, `smooth`, `high-quality`, `crisp-edges`, `pixelated`. |
-| `fill_color` | `"000000ff"` | `RRGGBB` or `RRGGBBAA` (unused). |
 | `video_audio_default` | `false` | Play video audio by default. |
 | `allow_network_wallpapers` | `false` | Let HTML wallpapers reach the network. |
 

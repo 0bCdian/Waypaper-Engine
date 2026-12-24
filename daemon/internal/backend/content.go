@@ -27,7 +27,6 @@ func (v Video) Path() string { return v.Path_ }
 
 type WebWallpaper struct {
 	ManifestPath      string
-	PackageRoot       string
 	Config            json.RawMessage
 	ParallaxDirection string
 }

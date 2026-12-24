@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -37,8 +36,7 @@ type ConfigReaderReceiver interface {
 }
 
 type Capabilities struct {
-	ContentKinds []ContentKind            `json:"content_kinds"`
-	Compositors  []monitor.CompositorType `json:"compositors"`
+	ContentKinds []ContentKind `json:"content_kinds"`
 }
 
 func SupportsMedia(caps Capabilities, mediaType string) bool {

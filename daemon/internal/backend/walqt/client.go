@@ -12,14 +12,16 @@ import (
 	"waypaper-engine/daemon/internal/backend/walqt/walqtclient"
 )
 
-const localHTTPBaseURL = "http://wal-qt.local"
+const (
+	localHTTPBaseURL   = "http://wal-qt.local"
+	expectedService    = "wal-qt"
+	expectedAPIVersion = "0"
+)
 
 type controlClient struct {
-	gen             *walqtclient.Client
-	genLoad         *walqtclient.Client
-	loadTimeout     time.Duration
-	expectedService string
-	expectedAPI     string
+	gen         *walqtclient.Client
+	genLoad     *walqtclient.Client
+	loadTimeout time.Duration
 }
 
 func newControlClient(cfg *Config) (*controlClient, error) {
@@ -49,11 +51,9 @@ func newControlClient(cfg *Config) (*controlClient, error) {
 	}
 
 	return &controlClient{
-		gen:             gen,
-		genLoad:         genLoad,
-		loadTimeout:     loadTimeout,
-		expectedService: cfg.ExpectedService,
-		expectedAPI:     cfg.ExpectedAPIVersion,
+		gen:         gen,
+		genLoad:     genLoad,
+		loadTimeout: loadTimeout,
 	}, nil
 }
 
@@ -112,15 +112,15 @@ func (c *controlClient) checkHealth(ctx context.Context) error {
 	if !payload.Ok {
 		return fmt.Errorf("%w: health returned ok=false", errContract)
 	}
-	if c.expectedService != "" && payload.Service != c.expectedService {
-		return fmt.Errorf("%w: service %q does not match expected %q", errContract, payload.Service, c.expectedService)
+	if payload.Service != expectedService {
+		return fmt.Errorf("%w: service %q does not match expected %q", errContract, payload.Service, expectedService)
 	}
 	respAPI := strings.TrimSpace(resp.Header.Get("X-API-Version"))
 	if respAPI == "" {
 		respAPI = payload.ApiVersion
 	}
-	if c.expectedAPI != "" && respAPI != c.expectedAPI {
-		return fmt.Errorf("%w: api version %q does not match expected %q (align backend.wal-qt.expected_api_version with GET /health)", errContract, respAPI, c.expectedAPI)
+	if respAPI != expectedAPIVersion {
+		return fmt.Errorf("%w: api version %q does not match expected %q", errContract, respAPI, expectedAPIVersion)
 	}
 	return nil
 }
