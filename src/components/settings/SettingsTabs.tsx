@@ -162,11 +162,7 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
     [setPendingBackendSettingsTab],
   );
 
-  if (!isSettingsNavSection(activeSection) || !filteredSections.includes(activeSection)) {
-    const next = (filteredSections[0] ?? "app") as ConfigSection;
-    setActiveSection(next);
-    writePersistedSettingsSection(next);
-  }
+  if (!isSettingsNavSection(activeSection)) setActiveSection("app");
 
   useEffect(() => () => clearErrors(), [clearErrors]);
 
@@ -229,7 +225,11 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
         </aside>
 
         {/* Content pane */}
-        <main className="flex-1 min-h-0 overflow-y-auto" style={{ scrollbarGutter: "stable" }}>
+        <main
+          key={activeSection}
+          className="flex-1 min-h-0 overflow-y-auto"
+          style={{ scrollbarGutter: "stable" }}
+        >
           {ActiveComponent && (
             <div className="max-w-2xl mx-auto px-4 @2xl:px-8 py-6">
               <div className="@container">

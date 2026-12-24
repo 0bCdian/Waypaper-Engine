@@ -6,6 +6,7 @@ import { useDesignSystemStore, type UiScale, UI_SCALE_VALUES } from "@/stores/de
 import { useShallow } from "zustand/react/shallow";
 import { InlineThemeSelector } from "../InlineThemeSelector";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
+import { confirmDialog } from "../../ConfirmDialog";
 import type { ConfigSection, UnifiedConfig } from "@/shared/types/unifiedConfig";
 import { normalizeFontPreset, type FontPreset } from "@/utils/appTypography";
 
@@ -192,14 +193,15 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
           type="button"
           className="btn btn-sm btn-warning"
           disabled={isLoading}
-          onClick={() => {
-            if (
-              !window.confirm(
+          onClick={async () => {
+            const confirmed = await confirmDialog({
+              title: "Restore all defaults",
+              message:
                 "Restore every setting to factory defaults? This affects the whole config file and cannot be undone automatically.",
-              )
-            ) {
-              return;
-            }
+              confirmLabel: "Restore all",
+              danger: true,
+            });
+            if (!confirmed) return;
             void resetAllSettingsToDaemonDefaults();
           }}
         >

@@ -1,4 +1,5 @@
 import type React from "react";
+import { useState } from "react";
 import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useShallow } from "zustand/react/shallow";
@@ -107,6 +108,36 @@ const loggingFields: Field[] = [
   },
 ];
 
+type DraftInputProps = Omit<React.ComponentProps<"input">, "value" | "onChange"> & {
+  value: string | number;
+  onCommit: (value: string) => void;
+};
+
+function DraftInput({ value, onCommit, ...props }: DraftInputProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = (input: HTMLInputElement) => {
+    if (draft !== null && draft !== String(value) && input.validity.valid) onCommit(draft);
+    setDraft(null);
+  };
+
+  return (
+    <input
+      {...props}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={(e) => commit(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit(e.currentTarget);
+        if (e.key === "Escape" && draft !== null) {
+          e.preventDefault();
+          setDraft(null);
+        }
+      }}
+    />
+  );
+}
+
 export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ className = "" }) => {
   const { config, saveConfigSection, errors } = useSettingsStore(
     useShallow((s) => ({
@@ -161,14 +192,15 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
           description={field.description}
           error={fieldError(field.key)}
         >
-          <input
+          <DraftInput
             type="number"
+            required
             className={cn(
               "input input-bordered input-sm w-full @md:w-28",
               fieldError(field.key) && "input-error",
             )}
             value={(raw as number) ?? 0}
-            onChange={(e) => handleChange(field.key, parseInt(e.target.value, 10))}
+            onCommit={(value) => handleChange(field.key, Number(value))}
             min={field.min}
             max={field.max}
             step={field.step}
@@ -184,14 +216,14 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
         description={field.description}
         error={fieldError(field.key)}
       >
-        <input
+        <DraftInput
           type="text"
           className={cn(
             "input input-bordered input-sm w-full @md:w-64",
             fieldError(field.key) && "input-error",
           )}
           value={(raw as string) ?? ""}
-          onChange={(e) => handleChange(field.key, e.target.value)}
+          onCommit={(value) => handleChange(field.key, value)}
           placeholder={field.placeholder}
         />
       </SettingRow>

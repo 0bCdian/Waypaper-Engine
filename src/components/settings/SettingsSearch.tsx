@@ -56,6 +56,12 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape" && searchTerm) {
+      event.preventDefault();
+      onSearchClear();
+      return;
+    }
+
     if (!showSuggestions || filtered.length === 0) {
       if (event.key === "Enter" && onNavigateToSection) {
         event.preventDefault();
@@ -93,11 +99,6 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
           const e = filtered[Math.max(selectedIdx, 0)];
           if (e) commitNavigate(e.section, e);
         }
-        break;
-      case "Escape":
-        event.preventDefault();
-        onSearchClear();
-        inputRef.current?.blur();
         break;
     }
   };
