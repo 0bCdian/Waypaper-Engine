@@ -41,7 +41,7 @@ View and manage daemon configuration
 waypaper-daemon config get [section]
 ```
 
-Get a specific config section (e.g. daemon, app, backend)
+Get a specific config section (e.g. daemon, app, monitors)
 
 ## waypaper-daemon config set
 

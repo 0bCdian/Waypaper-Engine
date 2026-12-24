@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -34,11 +35,11 @@ func buildFoldersListCmd() *cobra.Command {
 		Short:   "List all folders",
 		Aliases: []string{"ls"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := "/folders"
+			query := url.Values{}
 			if parentID != "" {
-				path += "?parent_id=" + parentID
+				query.Set("parent_id", parentID)
 			}
-			return doSimpleRequest("GET", path)
+			return doSimpleRequest("GET", "/folders?"+query.Encode())
 		},
 	}
 
@@ -119,11 +120,11 @@ func buildFoldersDeleteCmd() *cobra.Command {
 		Aliases: []string{"rm"},
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			body := map[string]any{}
+			query := url.Values{}
 			if mode != "" {
-				body["mode"] = mode
+				query.Set("mode", mode)
 			}
-			return doJSONRequest("DELETE", "/folders/"+args[0], body)
+			return doSimpleRequest("DELETE", "/folders/"+args[0]+"?"+query.Encode())
 		},
 	}
 
@@ -166,9 +167,12 @@ func buildFoldersMoveImagesCmd() *cobra.Command {
 				}
 				ids = append(ids, id)
 			}
+			// A missing folder_id means the root; 0 would be stored as a folder.
 			body := map[string]any{
 				"image_ids": ids,
-				"folder_id": folderID,
+			}
+			if folderID != 0 {
+				body["folder_id"] = folderID
 			}
 			return doJSONRequest("POST", "/folders/move-images", body)
 		},

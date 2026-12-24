@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -23,12 +24,12 @@ JSON line to stdout. Useful for scripting and piping.
 Example:
   waypaper-daemon events --types wallpaper_changed,playlist_started`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := "/events"
+			query := url.Values{}
 			if types != "" {
-				path += "?types=" + types
+				query.Set("types", types)
 			}
 
-			resp, err := doRequest("GET", path, nil)
+			resp, err := doRequest("GET", "/events?"+query.Encode(), nil)
 			if err != nil {
 				return fmt.Errorf("failed to connect to event stream: %w", err)
 			}

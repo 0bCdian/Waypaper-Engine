@@ -48,3 +48,18 @@ func TestPlaylistFlagsAreSentAsConfiguration(t *testing.T) {
 	_, body = runAgainstFakeDaemon(t, "playlist", "update", "1", "--interval", "60")
 	assert.JSONEq(t, `{"configuration":{"interval":60}}`, body)
 }
+
+func TestFolderDeleteModeIsAQueryParameter(t *testing.T) {
+	request, _ := runAgainstFakeDaemon(t, "folders", "delete", "1", "--mode", "delete_all")
+	assert.Equal(t, "delete_all", request.URL.Query().Get("mode"))
+}
+
+func TestSearchIsEscaped(t *testing.T) {
+	request, _ := runAgainstFakeDaemon(t, "images", "list", "--search", "a b&c")
+	assert.Equal(t, "a b&c", request.URL.Query().Get("search"))
+}
+
+func TestMoveImagesToRootSendsNoFolder(t *testing.T) {
+	_, body := runAgainstFakeDaemon(t, "folders", "move-images", "--image-ids", "1", "--folder-id", "0")
+	assert.JSONEq(t, `{"image_ids":[1]}`, body)
+}

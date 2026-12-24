@@ -24,7 +24,7 @@ func buildConfigCmd() *cobra.Command {
 func buildConfigGetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get [section]",
-		Short: "Get a specific config section (e.g. daemon, app, backend)",
+		Short: "Get a specific config section (e.g. daemon, app, monitors)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return doSimpleRequest("GET", "/config/"+args[0])
