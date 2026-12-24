@@ -432,16 +432,27 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	count, err := h.DeleteImages(r.Context(), req.IDs)
+	if err != nil {
+		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	httpjson.WriteJSON(w, http.StatusOK, DeleteImagesResponse{Deleted: count})
+}
+
+// DeleteImages removes the images with their files and every reference to them.
+func (h *ImageHandler) DeleteImages(ctx context.Context, ids []int) (int, error) {
 	// Collect file paths before deletion so we can clean up disk afterward.
 	// Also purge all DB references to each image before removing the image row.
 	var paths []string
 	affectedPlaylists := map[int]struct{}{}
-	for _, id := range req.IDs {
-		img, err := h.store.GetByID(r.Context(), id)
+	for _, id := range ids {
+		img, err := h.store.GetByID(ctx, id)
 		if err != nil {
 			continue
 		}
-		paths = append(paths, img.Path)
+		paths = append(paths, img.Path, img.PreviewPath)
 		for _, thumbPath := range img.Thumbnails {
 			if thumbPath != "" {
 				paths = append(paths, thumbPath)
@@ -451,7 +462,7 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			paths = append(paths, img.WebMeta.PackageRoot)
 		}
 
-		purged, purgeErr := store.PurgeImageReferences(r.Context(), id,
+		purged, purgeErr := store.PurgeImageReferences(ctx, id,
 			h.monitorStateStore, h.historyStore, h.playlistStore)
 		if purgeErr != nil {
 			slog.Warn("images: failed to purge references for image", "id", id, "error", purgeErr)
@@ -461,10 +472,9 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	count, err := h.store.Delete(r.Context(), req.IDs)
+	count, err := h.store.Delete(ctx, ids)
 	if err != nil {
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
+		return 0, err
 	}
 
 	for _, p := range paths {
@@ -473,16 +483,16 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	h.bus.Publish(events.Event{
 		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images", "deleted_ids": req.IDs},
+		Data: map[string]any{"domain": "images", "deleted_ids": ids},
 	})
 
 	for playlistID := range affectedPlaylists {
-		if err := h.reconcilePlaylist(r.Context(), playlistID); err != nil {
+		if err := h.reconcilePlaylist(ctx, playlistID); err != nil {
 			slog.Warn("images: playlist reconcile after delete", "playlist_id", playlistID, "error", err)
 		}
 	}
 
-	httpjson.WriteJSON(w, http.StatusOK, DeleteImagesResponse{Deleted: count})
+	return count, nil
 }
 
 // SelectAll handles POST /images/select-all.

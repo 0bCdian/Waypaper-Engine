@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"waypaper-engine/daemon/internal/handler/imageshandler"
 	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/testutil"
 )
@@ -24,7 +27,7 @@ func TestFolderHandler_List(t *testing.T) {
 			}, nil
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/folders", nil)
@@ -43,7 +46,7 @@ func TestFolderHandler_List_Search(t *testing.T) {
 			return []store.Folder{testutil.SampleFolder(1, "Landscapes")}, nil
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/folders?search=land", nil)
@@ -63,7 +66,7 @@ func TestFolderHandler_Get_Found(t *testing.T) {
 			return &f, nil
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/folders/1", nil)
@@ -83,7 +86,7 @@ func TestFolderHandler_Get_NotFound(t *testing.T) {
 			return nil, store.ErrNotFound
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/folders/999", nil)
@@ -103,7 +106,7 @@ func TestFolderHandler_GetPath(t *testing.T) {
 			}, nil
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/folders/3/path", nil)
@@ -124,7 +127,7 @@ func TestFolderHandler_Create(t *testing.T) {
 			return &created, nil
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/folders",
@@ -139,7 +142,7 @@ func TestFolderHandler_Create(t *testing.T) {
 }
 
 func TestFolderHandler_Create_EmptyName(t *testing.T) {
-	h := NewFolderHandler(&testutil.MockFolderStore{}, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(&testutil.MockFolderStore{}, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/folders",
@@ -159,7 +162,7 @@ func TestFolderHandler_Update_RejectsMoveInsideItself(t *testing.T) {
 			return &f, nil
 		},
 	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{})
+	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
 
 	for id, want := range map[string]int{"1": http.StatusBadRequest, "2": http.StatusBadRequest, "3": http.StatusOK} {
 		w := httptest.NewRecorder()
@@ -187,7 +190,7 @@ func TestFolderHandler_Delete(t *testing.T) {
 			return &store.PaginatedResult[store.Image]{Data: []store.Image{}}, nil
 		},
 	}
-	h := NewFolderHandler(fs, imgStore, &testutil.MockBus{})
+	h := NewFolderHandler(fs, imgStore, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodDelete, "/folders/1", nil)
@@ -201,6 +204,54 @@ func TestFolderHandler_Delete(t *testing.T) {
 	assert.Equal(t, true, body["deleted"])
 }
 
+func TestFolderHandler_DeleteAllCleansUpImages(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "a.mp4")
+	preview := filepath.Join(t.TempDir(), "a-preview.mp4")
+	for _, path := range []string{file, preview} {
+		require.NoError(t, os.WriteFile(path, nil, 0o600))
+	}
+	image := store.Image{ID: 3, Path: file, PreviewPath: preview}
+
+	images := []store.Image{image}
+	imgStore := &testutil.MockImageStore{
+		GetAllFn: func(context.Context, store.ImageQueryOpts) (*store.PaginatedResult[store.Image], error) {
+			return &store.PaginatedResult[store.Image]{Data: images}, nil
+		},
+		GetByIDFn: func(context.Context, int) (*store.Image, error) { return &image, nil },
+		DeleteFn: func(_ context.Context, ids []int) (int, error) {
+			images = nil
+			return len(ids), nil
+		},
+	}
+	var updated []int
+	playlistStore := &testutil.MockPlaylistStore{
+		GetAllFn: func(context.Context) ([]store.Playlist, error) {
+			return []store.Playlist{{ID: 7, Images: []store.PlaylistImage{{ImageID: 3}}}}, nil
+		},
+		UpdateFn: func(_ context.Context, id int, _ map[string]any) (*store.Playlist, error) {
+			updated = append(updated, id)
+			return nil, nil
+		},
+	}
+	deleter := imageshandler.NewImageHandler(imgStore, &testutil.MockMonitorStateStore{}, &testutil.MockHistoryStore{},
+		playlistStore, nil, &testutil.MockBus{}, nil, func(context.Context, int) error { return nil })
+	folderStore := &testutil.MockFolderStore{
+		GetByIDFn: func(context.Context, int) (*store.Folder, error) { return &store.Folder{ID: 1}, nil },
+		GetAllFn:  func(context.Context, *int) ([]store.Folder, error) { return nil, nil },
+		DeleteFn:  func(context.Context, int) error { return nil },
+	}
+	h := NewFolderHandler(folderStore, imgStore, &testutil.MockBus{}, deleter.DeleteImages)
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodDelete, "/folders/1?mode=delete_all", nil)
+	h.Delete(w, testutil.WithChiURLParams(r, map[string]string{"id": "1"}))
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []int{7}, updated)
+	assert.NoFileExists(t, file)
+	assert.NoFileExists(t, preview)
+}
+
 func TestFolderHandler_MoveImages(t *testing.T) {
 	imgStore := &testutil.MockImageStore{
 		UpdateFn: func(_ context.Context, id int, updates map[string]any) (*store.Image, error) {
@@ -208,7 +259,7 @@ func TestFolderHandler_MoveImages(t *testing.T) {
 			return &img, nil
 		},
 	}
-	h := NewFolderHandler(&testutil.MockFolderStore{}, imgStore, &testutil.MockBus{})
+	h := NewFolderHandler(&testutil.MockFolderStore{}, imgStore, &testutil.MockBus{}, nil)
 
 	w := httptest.NewRecorder()
 	folderID := 5

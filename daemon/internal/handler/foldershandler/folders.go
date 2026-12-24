@@ -17,13 +17,21 @@ type FolderHandler struct {
 	folderStore store.FolderStore
 	imageStore  store.ImageStore
 	bus         events.Bus
+
+	deleteImages func(ctx context.Context, ids []int) (int, error)
 }
 
-func NewFolderHandler(folderStore store.FolderStore, imageStore store.ImageStore, bus events.Bus) *FolderHandler {
+func NewFolderHandler(
+	folderStore store.FolderStore,
+	imageStore store.ImageStore,
+	bus events.Bus,
+	deleteImages func(ctx context.Context, ids []int) (int, error),
+) *FolderHandler {
 	return &FolderHandler{
-		folderStore: folderStore,
-		imageStore:  imageStore,
-		bus:         bus,
+		folderStore:  folderStore,
+		imageStore:   imageStore,
+		bus:          bus,
+		deleteImages: deleteImages,
 	}
 }
 
@@ -326,7 +334,7 @@ func (h *FolderHandler) deleteAllContents(ctx context.Context, folderID int) err
 		for i, img := range allImages.Data {
 			ids[i] = img.ID
 		}
-		if _, err := h.imageStore.Delete(ctx, ids); err != nil {
+		if _, err := h.deleteImages(ctx, ids); err != nil {
 			return err
 		}
 	}
