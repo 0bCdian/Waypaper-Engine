@@ -6,6 +6,8 @@ import { useDesignSystemStore, type UiScale, UI_SCALE_VALUES } from "@/stores/de
 import { useShallow } from "zustand/react/shallow";
 import { InlineThemeSelector } from "../InlineThemeSelector";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
+import { useSearchTarget } from "../useSearchTarget";
+import { BEHAVIOR_FIELDS } from "@/utils/settingsFields";
 import { confirmDialog } from "../../ConfirmDialog";
 import type { ConfigSection, UnifiedConfig } from "@/shared/types/unifiedConfig";
 import { normalizeFontPreset, type FontPreset } from "@/utils/appTypography";
@@ -13,45 +15,6 @@ import { normalizeFontPreset, type FontPreset } from "@/utils/appTypography";
 interface AppSettingsSectionProps {
   className?: string;
 }
-
-interface BoolField {
-  key: string;
-  label: string;
-  description: string;
-}
-
-const behaviorFields: BoolField[] = [
-  {
-    key: "kill_daemon_on_exit",
-    label: "Kill Daemon on Exit",
-    description: "Terminate the background daemon when the application closes",
-  },
-  {
-    key: "notifications",
-    label: "Notifications",
-    description: "Enable desktop notifications for wallpaper changes",
-  },
-  {
-    key: "start_minimized",
-    label: "Start Minimized",
-    description: "Start the application minimized to system tray",
-  },
-  {
-    key: "minimize_instead_of_close",
-    label: "Minimize Instead of Close",
-    description: "Minimize to tray instead of closing the application",
-  },
-  {
-    key: "show_monitor_modal_on_start",
-    label: "Show Monitor Modal on Start",
-    description: "Show monitor selection modal when starting the application",
-  },
-  {
-    key: "startup_intro",
-    label: "Play intro on first launch",
-    description: "Show the short full-screen intro the first time the app opens",
-  },
-];
 
 export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ className = "" }) => {
   const { config, saveConfigSection, errors, resetAllSettingsToDaemonDefaults, isLoading } =
@@ -65,10 +28,6 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       })),
     );
   const section: ConfigSection = "app";
-
-  const [themeOpen, setThemeOpen] = useState(false);
-  const [typographyOpen, setTypographyOpen] = useState(false);
-  const [uiScaleOpen, setUiScaleOpen] = useState(false);
 
   const handleChange = async (key: string, value: unknown) => {
     await saveConfigSection(section, { [key]: value });
@@ -85,77 +44,17 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       {/* ── Theme & Appearance ─────────────────────────── */}
       <SettingSectionHeader title="Theme & Appearance" />
 
-      <button
-        type="button"
-        className="w-full flex items-center justify-between py-4 border-b border-base-content/5 group"
-        onClick={() => setThemeOpen((v) => !v)}
-      >
-        <div className="text-left">
-          <div className="text-sm font-medium text-base-content">Application Theme</div>
-        </div>
-        <svg
-          className={cn("w-4 h-4 text-faint transition-transform", themeOpen && "rotate-180")}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
+      <CollapsibleSetting settingKey="theme" label="Application Theme">
+        <InlineThemeSelector onThemeChange={(themeName) => handleChange("theme", themeName)} />
+      </CollapsibleSetting>
 
-      {themeOpen && (
-        <div className="py-4 border-b border-base-content/5">
-          <InlineThemeSelector onThemeChange={(themeName) => handleChange("theme", themeName)} />
-        </div>
-      )}
+      <CollapsibleSetting settingKey="font_preset" label="Typography">
+        <TypographySection config={config} saveConfigSection={saveConfigSection} />
+      </CollapsibleSetting>
 
-      <button
-        type="button"
-        className="w-full flex items-center justify-between py-4 border-b border-base-content/5 group"
-        onClick={() => setTypographyOpen((v) => !v)}
-      >
-        <div className="text-left">
-          <div className="text-sm font-medium text-base-content">Typography</div>
-        </div>
-        <svg
-          className={cn("w-4 h-4 text-faint transition-transform", typographyOpen && "rotate-180")}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      {typographyOpen && (
-        <div className="py-4 border-b border-base-content/5 space-y-4">
-          <TypographySection config={config} saveConfigSection={saveConfigSection} />
-        </div>
-      )}
-
-      <button
-        type="button"
-        className="w-full flex items-center justify-between py-4 border-b border-base-content/5 group"
-        onClick={() => setUiScaleOpen((v) => !v)}
-      >
-        <div className="text-left">
-          <div className="text-sm font-medium text-base-content">UI Scale</div>
-        </div>
-        <svg
-          className={cn("w-4 h-4 text-faint transition-transform", uiScaleOpen && "rotate-180")}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      {uiScaleOpen && (
-        <div className="py-4 border-b border-base-content/5">
-          <UiScaleSection />
-        </div>
-      )}
+      <CollapsibleSetting settingKey="ui_scale" label="UI Scale">
+        <UiScaleSection />
+      </CollapsibleSetting>
 
       {/* ── Design System ───────────────────────────────── */}
       <DesignSystemSection />
@@ -163,9 +62,10 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       {/* ── Behavior ────────────────────────────────────── */}
       <SettingSectionHeader title="Behavior" />
 
-      {behaviorFields.map((f) => (
+      {BEHAVIOR_FIELDS.map((f) => (
         <SettingRow
           key={f.key}
+          settingKey={f.key}
           label={f.label}
           description={f.description}
           error={fieldError(f.key)}
@@ -185,6 +85,7 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
 
       <SettingSectionHeader title="Restore defaults" />
       <SettingRow
+        settingKey="restore_defaults"
         label="Reset all daemon settings"
         description="Includes app preferences, daemon paths/logging, monitors, Wallhaven integration, backend selection priorities, and every wallpaper backend’s options. Use this if something is badly misconfigured."
         stacked
@@ -209,6 +110,40 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
         </button>
       </SettingRow>
     </div>
+  );
+};
+
+const CollapsibleSetting: React.FC<{
+  settingKey: string;
+  label: string;
+  children: React.ReactNode;
+}> = ({ settingKey, label, children }) => {
+  const [open, setOpen] = useState(false);
+  const { ref, isTarget } = useSearchTarget(settingKey);
+  if (isTarget && !open) setOpen(true);
+
+  return (
+    <>
+      <div ref={ref}>
+        <button
+          type="button"
+          aria-expanded={open}
+          className="w-full flex items-center justify-between py-4 border-b border-base-content/5 group"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <div className="text-sm font-medium text-base-content">{label}</div>
+          <svg
+            className={cn("w-4 h-4 text-faint transition-transform", open && "rotate-180")}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+      {open && <div className="py-4 border-b border-base-content/5">{children}</div>}
+    </>
   );
 };
 
@@ -448,6 +383,7 @@ const DesignSystemSection: React.FC = () => {
       <SettingSectionHeader title="Design System" />
 
       <SettingRow
+        settingKey="design_mode"
         label="Neobrutalist Mode"
         description="Thick borders, hard shadows, bold typography on all UI elements"
       >
@@ -552,6 +488,7 @@ const UrlImportWarningSetting: React.FC = () => {
 
   return (
     <SettingRow
+      settingKey="skip_url_import_warning"
       label="Skip URL Import Warning"
       description="When enabled, images dragged from the browser are imported without a safety prompt"
     >

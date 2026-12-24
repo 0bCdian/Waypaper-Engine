@@ -71,6 +71,7 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
       <SettingSectionHeader title="Wallhaven" />
 
       <SettingRow
+        settingKey="enabled"
         label="Enable Wallhaven"
         description="Show the Wallhaven page in the sidebar for browsing wallpapers"
       >
@@ -89,6 +90,7 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
       </SettingRow>
 
       <SettingRow
+        settingKey="api_key"
         label="API Key"
         description="Your Wallhaven API key. Required for NSFW content and favorites. Found at wallhaven.cc/settings/account."
         stacked
@@ -178,6 +180,7 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
       </SettingRow>
 
       <SettingRow
+        settingKey="blur_nsfw_thumbnails"
         label="Blur NSFW thumbnails"
         description="Blur NSFW card thumbnails by default. Hovering or focusing a card reveals the image. Disable to always show thumbnails at full opacity."
       >

@@ -24,6 +24,7 @@ interface SettingsStoreState {
   filteredSections: ConfigSection[];
   /** When set, BackendSettingsSection switches to this inner tab once then clears. */
   pendingBackendSettingsTab: string | null;
+  searchTarget: string | null;
 }
 
 interface SettingsStoreActions {
@@ -41,6 +42,7 @@ interface SettingsStoreActions {
   clearSearch: () => void;
   setPendingBackendSettingsTab: (tab: string | null) => void;
   clearPendingBackendSettingsTab: () => void;
+  setSearchTarget: (key: string | null) => void;
   handleConfigChange: (event: ConfigChangeEvent) => void;
   clearErrors: () => void;
 }
@@ -228,6 +230,7 @@ export const useSettingsStore = create<SettingsStore>()(
       searchTerm: "",
       filteredSections: ["app", "daemon", "backend", "monitors", "wallhaven"],
       pendingBackendSettingsTab: null,
+      searchTarget: null,
 
       loadConfig: async ({ withBackends = true } = {}) => {
         const existing = get().config;
@@ -548,6 +551,10 @@ export const useSettingsStore = create<SettingsStore>()(
 
       clearPendingBackendSettingsTab: () => {
         set({ pendingBackendSettingsTab: null });
+      },
+
+      setSearchTarget: (key: string | null) => {
+        set({ searchTarget: key });
       },
 
       handleConfigChange: (event: ConfigChangeEvent) => {

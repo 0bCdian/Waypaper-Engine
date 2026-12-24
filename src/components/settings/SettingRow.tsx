@@ -1,8 +1,10 @@
 import type React from "react";
 import { useId } from "react";
 import { cn } from "@/utils/cn";
+import { useSearchTarget } from "./useSearchTarget";
 
 interface SettingRowProps {
+  settingKey?: string;
   label: string;
   description?: string;
   children: React.ReactNode;
@@ -13,6 +15,7 @@ interface SettingRowProps {
 }
 
 export const SettingRow: React.FC<SettingRowProps> = ({
+  settingKey,
   label,
   description,
   children,
@@ -21,10 +24,12 @@ export const SettingRow: React.FC<SettingRowProps> = ({
   stacked = false,
 }) => {
   const id = useId();
+  const { ref } = useSearchTarget(settingKey);
   const labelId = `${id}-label`;
   const descId = `${id}-desc`;
   return (
     <div
+      ref={ref}
       className={cn(
         "flex gap-3 @md:gap-4 py-4 border-b border-base-content/5",
         stacked ? "flex-col" : "flex-col @md:flex-row @md:items-center @md:justify-between",

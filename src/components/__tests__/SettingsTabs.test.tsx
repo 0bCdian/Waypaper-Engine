@@ -8,6 +8,7 @@ const mockSetSearchTerm = vi.fn();
 const mockClearSearch = vi.fn();
 const mockClearErrors = vi.fn();
 const mockSetPendingBackendSettingsTab = vi.fn();
+const mockSetSearchTarget = vi.fn();
 let mockErrors: string[] = [];
 let mockFilteredSections = ["app", "daemon", "backend", "wallhaven"];
 
@@ -25,6 +26,7 @@ vi.mock("@/stores/settingsStore", () => ({
       clearSearch: mockClearSearch,
       clearErrors: mockClearErrors,
       setPendingBackendSettingsTab: mockSetPendingBackendSettingsTab,
+      setSearchTarget: mockSetSearchTarget,
     }),
 }));
 
