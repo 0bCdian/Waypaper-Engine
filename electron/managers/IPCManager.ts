@@ -568,34 +568,9 @@ export class IPCManager {
   }
 
   private setupGoDaemonEventForwarding(): void {
-    const events = [
-      "processing_started",
-      "image_processed",
-      "image_error",
-      "processing_complete",
-      "processing_cancelled",
-      "wallpaper_changed",
-      "playlist_started",
-      "playlist_stopped",
-      "playlist_paused",
-      "playlist_resumed",
-      "playlist_image_changed",
-      "playlist_skipped_incompatible",
-      "playlist_no_compatible_item",
-      "monitor_connected",
-      "monitor_disconnected",
-      "config_changed",
-      "themes_changed",
-      "gallery_changed",
-      "backend_unavailable",
-      "wallpaper_restore_failed",
-    ];
-
-    for (const eventName of events) {
-      goDaemonClient.on(eventName, (data) => {
-        this.broadcastToAllWindows(`go-daemon-event-${eventName}`, data);
-      });
-    }
+    goDaemonClient.on("sseEvent", (eventName: string, data: unknown) => {
+      this.broadcastToAllWindows(`go-daemon-event-${eventName}`, data);
+    });
 
     goDaemonClient.on("sseDisconnected", () => {
       this.broadcastToAllWindows("go-daemon-event-sse_disconnected", {});

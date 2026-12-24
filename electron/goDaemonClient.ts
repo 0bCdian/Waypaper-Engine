@@ -131,7 +131,9 @@ class GoDaemonClient extends EventEmitter {
     if (!event || !data) return;
 
     try {
-      this.emit(event as EventType, JSON.parse(data));
+      const payload: unknown = JSON.parse(data);
+      this.emit(event as EventType, payload);
+      this.emit("sseEvent", event, payload);
     } catch (error) {
       logger.error({ err: error, event }, "Failed to parse SSE event data");
     }

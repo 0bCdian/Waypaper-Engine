@@ -297,23 +297,20 @@ function setupNativeNotifications(): void {
   });
 
   goDaemonClient.on("playlist_started", (data: Record<string, unknown>) => {
-    const monitor = String(data?.monitor ?? "");
-    notifyIfHidden("Playlist Started", `Playlist started${monitor ? ` on ${monitor}` : ""}`);
+    const monitors = (data.applied_to as string[]).join(", ");
+    notifyIfHidden("Playlist Started", `Playlist started on ${monitors}`);
   });
 
-  goDaemonClient.on("playlist_stopped", (data: Record<string, unknown>) => {
-    const monitor = String(data?.monitor ?? "");
-    notifyIfHidden("Playlist Stopped", `Playlist stopped${monitor ? ` on ${monitor}` : ""}`);
+  goDaemonClient.on("playlist_stopped", () => {
+    notifyIfHidden("Playlist Stopped", "Playlist stopped");
   });
 
-  goDaemonClient.on("playlist_paused", (data: Record<string, unknown>) => {
-    const monitor = String(data?.monitor ?? "");
-    notifyIfHidden("Playlist Paused", `Playlist paused${monitor ? ` on ${monitor}` : ""}`);
+  goDaemonClient.on("playlist_paused", () => {
+    notifyIfHidden("Playlist Paused", "Playlist paused");
   });
 
-  goDaemonClient.on("playlist_resumed", (data: Record<string, unknown>) => {
-    const monitor = String(data?.monitor ?? "");
-    notifyIfHidden("Playlist Resumed", `Playlist resumed${monitor ? ` on ${monitor}` : ""}`);
+  goDaemonClient.on("playlist_resumed", () => {
+    notifyIfHidden("Playlist Resumed", "Playlist resumed");
   });
 
   goDaemonClient.on("monitor_connected", (data: Record<string, unknown>) => {

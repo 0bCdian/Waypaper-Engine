@@ -23,7 +23,9 @@ it("delivers each daemon event once, wherever the stream is split", () => {
   const stream =
     ': keepalive\n\nevent: image_processed\ndata: {"id":1}\n\nevent: image_processed\ndata: {"id":2}\n\n';
   const received: unknown[] = [];
+  const forwarded = vi.fn();
   goDaemonClient.on("image_processed", (payload) => received.push(payload));
+  goDaemonClient.on("sseEvent", forwarded);
   goDaemonClient.connectSSE();
 
   for (let split = 0; split <= stream.length; split++) {
@@ -32,6 +34,7 @@ it("delivers each daemon event once, wherever the stream is split", () => {
     response.current?.emit("data", stream.slice(split));
     expect(received, `split at ${split}`).toEqual([{ id: 1 }, { id: 2 }]);
   }
+  expect(forwarded).toHaveBeenCalledWith("image_processed", { id: 1 });
 });
 
 it("keeps retrying the event stream until the daemon is back", () => {

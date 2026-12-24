@@ -5,7 +5,7 @@ import { useNoBackendStore } from "../stores/noBackendStore";
 import type {
   WallpaperChangedPayload,
   ProcessingCompletePayload,
-  PlaylistEventPayload,
+  PlaylistStartedPayload,
   MonitorEventPayload,
 } from "../../electron/daemon-go-types";
 import { daemonClient } from "@/client";
@@ -42,33 +42,26 @@ export default function useNotifications(): void {
 
     disposers.push(
       daemonClient.on("playlist_started", (data: unknown) => {
-        const payload = data as PlaylistEventPayload;
-        const name = payload?.monitor ?? "";
-        addToast(`Playlist started${name ? ` on ${name}` : ""}`, "info");
+        const payload = data as PlaylistStartedPayload;
+        addToast(`Playlist started on ${payload.applied_to.join(", ")}`, "info");
       }),
     );
 
     disposers.push(
-      daemonClient.on("playlist_stopped", (data: unknown) => {
-        const payload = data as PlaylistEventPayload;
-        const name = payload?.monitor ?? "";
-        addToast(`Playlist stopped${name ? ` on ${name}` : ""}`, "info");
+      daemonClient.on("playlist_stopped", () => {
+        addToast("Playlist stopped", "info");
       }),
     );
 
     disposers.push(
-      daemonClient.on("playlist_paused", (data: unknown) => {
-        const payload = data as PlaylistEventPayload;
-        const name = payload?.monitor ?? "";
-        addToast(`Playlist paused${name ? ` on ${name}` : ""}`, "info");
+      daemonClient.on("playlist_paused", () => {
+        addToast("Playlist paused", "info");
       }),
     );
 
     disposers.push(
-      daemonClient.on("playlist_resumed", (data: unknown) => {
-        const payload = data as PlaylistEventPayload;
-        const name = payload?.monitor ?? "";
-        addToast(`Playlist resumed${name ? ` on ${name}` : ""}`, "info");
+      daemonClient.on("playlist_resumed", () => {
+        addToast("Playlist resumed", "info");
       }),
     );
 
@@ -105,16 +98,9 @@ export default function useNotifications(): void {
 
     disposers.push(
       daemonClient.on("wallpaper_restore_failed", (data: unknown) => {
-        const payload = data as {
-          backend?: string;
-          failures?: Array<{ monitor?: string; reason?: string }>;
-        };
-        const failures = payload?.failures ?? [];
-        const monitors = failures.map((f) => f.monitor ?? "unknown");
-        const unique = [...new Set(monitors)];
-        const reasons = [...new Set(failures.map((f) => f.reason ?? "unknown error"))];
+        const payload = data as { backend: string; error: string };
         addToast(
-          `Could not restore wallpaper on ${unique.join(", ")}: ${reasons.join("; ")} (backend: ${payload?.backend ?? "unknown"})`,
+          `Could not restore wallpaper: ${payload.error} (backend: ${payload.backend})`,
           "error",
           12_000,
         );
@@ -148,11 +134,15 @@ export default function useNotifications(): void {
     disposers.push(
       daemonClient.on("playlist_no_compatible_item", (data: unknown) => {
         const payload = data as {
-          playlist_name?: string;
+          playlist_name: string;
           backend?: string;
+          media_type?: string;
         };
+        // Auto mode sends the media type no installed backend plays, instead of a backend.
         addToast(
-          `No items in "${payload?.playlist_name ?? "playlist"}" are compatible with ${payload?.backend ?? "current backend"}`,
+          payload.backend
+            ? `No items in "${payload.playlist_name}" are compatible with ${payload.backend}`
+            : `Cannot play "${payload.playlist_name}": no installed backend supports ${payload.media_type} wallpapers`,
           "error",
           10_000,
         );
