@@ -1,7 +1,5 @@
 import { request as httpRequest } from "node:http";
 
-import { parseDaemonJsonBody } from "./parseDaemonJsonBody";
-
 /** Unix-socket JSON HTTP used by all daemon domain clients. */
 export class HttpTransport {
   private ready: Promise<void> = Promise.resolve();
@@ -49,7 +47,7 @@ export class HttpTransport {
               if (trimmed === "") {
                 resolve(undefined as T);
               } else {
-                resolve(parseDaemonJsonBody(trimmed) as T);
+                resolve(JSON.parse(trimmed) as T);
               }
             } else {
               let errorMessage = `HTTP ${res.statusCode}`;
