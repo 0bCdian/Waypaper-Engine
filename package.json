@@ -42,7 +42,7 @@
     "test:daemon:build": "cd daemon && go build ./cmd/daemon",
     "test:daemon:clean": "cd daemon && rm -rf build coverage.out coverage.html",
     "test:e2e": "pnpm run build:daemon && pnpm exec playwright test --config e2e/playwright.config.ts",
-    "test:ui": "pnpm exec playwright test --config e2e/playwright-ui.config.ts",
+    "test:ui": "pnpm run build:daemon && pnpm exec vite build && pnpm exec playwright test --config e2e/playwright-ui.config.ts",
     "test:all": "pnpm run test && pnpm run test:daemon && pnpm run test:e2e"
   },
   "dependencies": {

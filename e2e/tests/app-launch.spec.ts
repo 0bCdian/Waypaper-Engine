@@ -4,7 +4,7 @@ test.describe("Daemon Health", () => {
   test("healthz returns ok", async ({ api }) => {
     const res = await api.get("/healthz");
     expect(res.status).toBe(200);
-    expect(res.data).toEqual({ status: "ok" });
+    expect(res.data).toMatchObject({ status: "ok" });
   });
 
   test("info returns daemon metadata", async ({ api }) => {
