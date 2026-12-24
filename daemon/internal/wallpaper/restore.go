@@ -107,6 +107,12 @@ func Restore(
 	splitter *image.Splitter,
 	bus events.Bus,
 ) {
+	activeBackend := reg.Active()
+	if activeBackend == nil {
+		slog.Info("restore: no active backend, skipping")
+		return
+	}
+
 	states, err := monitorStateStore.GetAll(ctx)
 	if err != nil {
 		slog.Warn("restore: failed to load monitor states", "error", err)
@@ -137,7 +143,6 @@ func Restore(
 	}
 	slog.Info("restore: detected monitors", "monitors", connectedNames)
 
-	activeBackend := reg.Active()
 	videoAudioDefault := VideoAudioDefaultFromCfg(cfg)
 
 	snap, skips, err := BuildSnapshot(
