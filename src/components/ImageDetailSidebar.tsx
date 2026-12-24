@@ -1087,6 +1087,7 @@ function ImageDetailSidebar() {
       } else if (e.key === "Backspace" && tagInput === "" && tags.length > 0) {
         setTags((prev) => prev.slice(0, -1));
       } else if (e.key === "Escape") {
+        e.stopPropagation();
         setShowSuggestions(false);
       }
     },
@@ -1399,6 +1400,7 @@ function ImageDetailSidebar() {
                       e.preventDefault();
                       nameInputRef.current?.blur();
                     } else if (e.key === "Escape") {
+                      e.stopPropagation();
                       setEditName(selectedImage.name);
                       nameInputRef.current?.blur();
                     }

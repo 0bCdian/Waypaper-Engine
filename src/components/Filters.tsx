@@ -17,6 +17,7 @@ import {
 } from "react-select";
 import useDebounce from "../hooks/useDebounce";
 import { cn } from "../utils/cn";
+import { clearGallerySelection } from "../utils/folderNavigation";
 import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 import HueFilterStrip from "./HueFilterStrip";
 import ColorPickerButtons from "./ColorPickerButtons";
@@ -458,6 +459,11 @@ function Filters() {
                   placeholder={TOKEN_PLACEHOLDER}
                   options={selectOptions}
                   value={tokenValue}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape" && !selectRef.current?.props.menuIsOpen) {
+                      clearGallerySelection();
+                    }
+                  }}
                   onInputChange={(v) => setFilterInput(v)}
                   onChange={(opts) => onTokensChange(opts as MultiValue<TokenOption>)}
                   closeMenuOnSelect={false}
