@@ -509,12 +509,10 @@ Update a playlist
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
-| `--add-images` |  |  | comma-separated image IDs to add |
 | `--interval` |  | `0` | interval in seconds |
 | `--name` | `-N` |  | playlist name (alternative to ID) |
 | `--order` |  |  | playback order (ordered, random) |
 | `--playlist-name` |  |  | new playlist name |
-| `--remove-images` |  |  | comma-separated image IDs to remove |
 | `--type` |  |  | playlist type (timer, manual, time_of_day, day_of_week) |
 
 ## waypaper-daemon previous

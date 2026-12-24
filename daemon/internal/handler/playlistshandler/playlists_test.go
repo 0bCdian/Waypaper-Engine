@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -242,4 +243,27 @@ func TestPlaylistHandler_Jump_requiresImageID(t *testing.T) {
 	h.Jump(w, r)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestPlaylistHandler_UpdateKeepsUnsentConfiguration(t *testing.T) {
+	db, err := store.OpenDB(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	playlists := db.PlaylistStore()
+	created, err := playlists.Create(context.Background(), store.Playlist{
+		Name:          "Night",
+		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 1800, Order: "random"},
+	})
+	require.NoError(t, err)
+	h := NewPlaylistHandler(playlists, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPatch, "/playlists/1",
+		testutil.JSONBody(t, map[string]any{"configuration": map[string]any{"interval": 60}}))
+	h.Update(w, testutil.WithChiURLParams(r, map[string]string{"id": strconv.Itoa(created.ID)}))
+
+	require.Equal(t, http.StatusOK, w.Code)
+	stored, err := playlists.GetByID(context.Background(), created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, store.PlaylistConfiguration{Type: "timer", Interval: 60, Order: "random"}, stored.Configuration)
 }
