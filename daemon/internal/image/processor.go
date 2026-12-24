@@ -242,7 +242,6 @@ type preProcessResult struct {
 	checksum   string
 	colors     []string
 	duration   float64
-	audio      bool
 	err        error
 }
 
@@ -366,22 +365,21 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 		}
 
 		imgs, err := p.imageStore.Create(ctx, []store.Image{{
-			Name:         strings.TrimSuffix(r.name, r.ext),
-			Path:         r.destPath,
-			MediaType:    r.mediaType,
-			Duration:     r.duration,
-			AudioEnabled: r.audio,
-			Width:        r.width,
-			Height:       r.height,
-			Format:       r.format,
-			FileSize:     r.fileSize,
-			Checksum:     "sha256:" + r.checksum,
-			Tags:         []string{},
-			Colors:       r.colors,
-			ImportedAt:   time.Now(),
-			SourcePath:   r.sourcePath,
-			IsSelected:   false,
-			FolderID:     folderID,
+			Name:       strings.TrimSuffix(r.name, r.ext),
+			Path:       r.destPath,
+			MediaType:  r.mediaType,
+			Duration:   r.duration,
+			Width:      r.width,
+			Height:     r.height,
+			Format:     r.format,
+			FileSize:   r.fileSize,
+			Checksum:   "sha256:" + r.checksum,
+			Tags:       []string{},
+			Colors:     r.colors,
+			ImportedAt: time.Now(),
+			SourcePath: r.sourcePath,
+			IsSelected: false,
+			FolderID:   folderID,
 		}})
 		if err != nil {
 			errCount++
@@ -559,7 +557,6 @@ func (p *Processor) preProcessOne(sourcePath, destPath, name, ext, format string
 		r.width = meta.Width
 		r.height = meta.Height
 		r.duration = meta.Duration
-		r.audio = meta.HasAudio
 		colors, perr := extractVideoPaletteColors(context.Background(), destPath, meta.Duration, meta.Width, meta.Height)
 		if perr != nil {
 			slog.Warn("video palette extraction failed, continuing without colors",
@@ -613,7 +610,6 @@ type probedVideo struct {
 	Width     int
 	Height    int
 	Duration  float64
-	HasAudio  bool
 	CodecName string
 	// Profile of the primary (largest-area) video stream from ffprobe (e.g. "Main", "Constrained Baseline").
 	Profile string
@@ -697,9 +693,6 @@ func probeVideo(path string) (probedVideo, error) {
 				result.Width = s.Width
 				result.Height = s.Height
 			}
-		}
-		if s.CodecType == "audio" {
-			result.HasAudio = true
 		}
 	}
 	if bestArea <= 0 {

@@ -43,6 +43,20 @@ func TestImageStore_CreateAndGetByID(t *testing.T) {
 	assert.Equal(t, "second.jpg", got.Name)
 }
 
+func TestImageStore_CreateKeepsDuration(t *testing.T) {
+	images := testutil.OpenTestDB(t).ImageStore()
+	image := testutil.SampleImage(0)
+	image.MediaType = "video"
+	image.Duration = 12.5
+
+	created, err := images.Create(context.Background(), []store.Image{image})
+	require.NoError(t, err)
+	got, err := images.GetByID(context.Background(), created[0].ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, 12.5, got.Duration)
+}
+
 func TestImageStore_GetByID_NotFound(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	is := db.ImageStore()

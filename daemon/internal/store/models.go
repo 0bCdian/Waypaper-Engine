@@ -59,9 +59,6 @@ type Image struct {
 	// Duration is the media duration in seconds (videos only, 0 for others).
 	Duration float64 `json:"duration"`
 
-	// AudioEnabled indicates whether the media has an audio track (videos only).
-	AudioEnabled bool `json:"audio_enabled"`
-
 	// Width is the horizontal resolution in pixels.
 	Width int `json:"width"`
 

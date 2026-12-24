@@ -61,7 +61,6 @@ export interface Image {
   path: string;
   media_type: string;
   duration: number;
-  audio_enabled: boolean;
   width: number;
   height: number;
   format: string;

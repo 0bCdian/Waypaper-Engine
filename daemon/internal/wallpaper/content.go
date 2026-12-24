@@ -34,7 +34,7 @@ func buildContent(img *store.Image, mon monitor.Monitor, splitPaths map[string]s
 	case backend.KindVideo:
 		return backend.Video{
 			Path_:        img.Path,
-			AudioEnabled: img.AudioEnabled && videoAudioDefault,
+			AudioEnabled: videoAudioDefault,
 		}, nil
 
 	case backend.KindWebWallpaper:

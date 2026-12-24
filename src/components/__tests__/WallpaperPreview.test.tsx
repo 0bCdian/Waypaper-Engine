@@ -25,7 +25,6 @@ function makeImage(partial: Partial<Image> = {}): Image {
     path: "/images/wallpaper.png",
     media_type: "image",
     duration: 0,
-    audio_enabled: false,
     width: 3840,
     height: 1080,
     format: "png",

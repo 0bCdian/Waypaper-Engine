@@ -217,7 +217,7 @@ func TestBuildSnapshot_VideoAudioEnabled(t *testing.T) {
 	videoPath := filepath.Join(dir, "video.mp4")
 	require.NoError(t, os.WriteFile(videoPath, []byte("fake"), 0o644))
 
-	img := &store.Image{ID: 3, Path: videoPath, MediaType: "video", AudioEnabled: true}
+	img := &store.Image{ID: 3, Path: videoPath, MediaType: "video"}
 	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
 	states := []store.MonitorState{
 		{MonitorName: "DP-1", ImageID: 3, Mode: "clone"},
@@ -243,7 +243,7 @@ func TestBuildSnapshot_VideoAudioDisabledByDefault(t *testing.T) {
 	videoPath := filepath.Join(dir, "video.mp4")
 	require.NoError(t, os.WriteFile(videoPath, []byte("fake"), 0o644))
 
-	img := &store.Image{ID: 4, Path: videoPath, MediaType: "video", AudioEnabled: true}
+	img := &store.Image{ID: 4, Path: videoPath, MediaType: "video"}
 	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
 	states := []store.MonitorState{
 		{MonitorName: "DP-1", ImageID: 4, Mode: "clone"},
