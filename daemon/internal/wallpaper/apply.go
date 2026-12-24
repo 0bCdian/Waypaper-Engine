@@ -27,7 +27,6 @@ type ApplyOpts struct {
 	Splitter          *image.Splitter
 	History           store.HistoryStore
 	MonState          store.MonitorStateStore
-	State             store.StateStore
 	Bus               events.Bus // nil = no event publish
 	VideoAudioDefault bool       // user preference: play audio for video wallpapers
 	HistoryLimit      int        // app.image_history_limit; <= 0 keeps everything
@@ -107,8 +106,6 @@ func Apply(ctx context.Context, opts ApplyOpts) error {
 	}
 
 	for _, mon := range opts.Monitors {
-		opts.State.SetCurrentWallpaper(mon.Name, entry)
-
 		if err := opts.MonState.Set(ctx, store.MonitorState{
 			MonitorName: mon.Name,
 			ImageID:     opts.Image.ID,

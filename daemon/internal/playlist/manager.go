@@ -859,7 +859,6 @@ func (m *Manager) doApply(ctx context.Context, pl *store.Playlist, index int, mo
 		Splitter:          m.splitter,
 		History:           m.historyStore,
 		MonState:          m.monitorStateStore,
-		State:             m.stateStore,
 		VideoAudioDefault: wallpaper.VideoAudioDefaultFromCfg(m.cfg),
 		HistoryLimit:      wallpaper.HistoryLimitFromCfg(m.cfg),
 		Bus:               m.bus,

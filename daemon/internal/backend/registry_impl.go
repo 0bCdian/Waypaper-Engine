@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"sync"
-	"waypaper-engine/daemon/internal/monitor"
 )
 
 type registry struct {
@@ -82,37 +81,6 @@ func (r *registry) Available() []BackendInfo {
 			Active:       b.Name() == r.activeName,
 			Capabilities: b.Capabilities(),
 		})
-	}
-	slices.SortFunc(infos, func(a, b BackendInfo) int {
-		if a.Name < b.Name {
-			return -1
-		}
-		if a.Name > b.Name {
-			return 1
-		}
-		return 0
-	})
-	return infos
-}
-
-func (r *registry) Compatible(compositor monitor.CompositorType) []BackendInfo {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	var infos []BackendInfo
-	for _, b := range r.backends {
-		caps := b.Capabilities()
-		for _, c := range caps.Compositors {
-			if c == compositor {
-				infos = append(infos, BackendInfo{
-					Name:         b.Name(),
-					Available:    b.IsAvailable(),
-					Active:       b.Name() == r.activeName,
-					Capabilities: caps,
-				})
-				break
-			}
-		}
 	}
 	slices.SortFunc(infos, func(a, b BackendInfo) int {
 		if a.Name < b.Name {

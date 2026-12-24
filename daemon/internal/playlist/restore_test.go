@@ -54,11 +54,10 @@ func (r *simpleRegistry) Register(_ backend.Backend) error { return nil }
 func (r *simpleRegistry) Get(_ string) (backend.Backend, bool) {
 	return r.active, r.active != nil
 }
-func (r *simpleRegistry) HasActive() bool                                           { return r.active != nil }
-func (r *simpleRegistry) Active() backend.Backend                                   { return r.active }
-func (r *simpleRegistry) SetActive(_ string) error                                  { return nil }
-func (r *simpleRegistry) Available() []backend.BackendInfo                          { return nil }
-func (r *simpleRegistry) Compatible(_ monitor.CompositorType) []backend.BackendInfo { return nil }
+func (r *simpleRegistry) HasActive() bool                  { return r.active != nil }
+func (r *simpleRegistry) Active() backend.Backend          { return r.active }
+func (r *simpleRegistry) SetActive(_ string) error         { return nil }
+func (r *simpleRegistry) Available() []backend.BackendInfo { return nil }
 
 // inMemPlaylistStore holds playlists in memory (thread-safe).
 type inMemPlaylistStore struct {
@@ -130,13 +129,11 @@ func (s *inMemPlaylistStore) Count(_ context.Context) (int, error)  { return len
 type inMemStateStore struct {
 	mu              sync.RWMutex
 	activePlaylists map[int]store.ActivePlaylistInstance
-	wallpapers      map[string]store.ImageHistoryEntry
 }
 
 func newInMemStateStore() *inMemStateStore {
 	return &inMemStateStore{
 		activePlaylists: make(map[int]store.ActivePlaylistInstance),
-		wallpapers:      make(map[string]store.ImageHistoryEntry),
 	}
 }
 
@@ -195,28 +192,6 @@ func (s *inMemStateStore) RemoveActivePlaylist(id int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.activePlaylists, id)
-}
-
-func (s *inMemStateStore) RemoveAllActivePlaylists() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.activePlaylists = make(map[int]store.ActivePlaylistInstance)
-}
-
-func (s *inMemStateStore) GetCurrentWallpaper(mon string) *store.ImageHistoryEntry {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if e, ok := s.wallpapers[mon]; ok {
-		copy := e
-		return &copy
-	}
-	return nil
-}
-
-func (s *inMemStateStore) SetCurrentWallpaper(mon string, e store.ImageHistoryEntry) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.wallpapers[mon] = e
 }
 
 // noopHistoryStore discards all history writes.

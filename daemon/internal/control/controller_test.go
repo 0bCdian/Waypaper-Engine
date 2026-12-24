@@ -9,7 +9,6 @@ import (
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/config"
 	"waypaper-engine/daemon/internal/events"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -337,10 +336,6 @@ func (f *fakeRegistry) SetActive(name string) error {
 }
 
 func (f *fakeRegistry) Available() []backend.BackendInfo {
-	return nil
-}
-
-func (f *fakeRegistry) Compatible(compositor monitor.CompositorType) []backend.BackendInfo {
 	return nil
 }
 

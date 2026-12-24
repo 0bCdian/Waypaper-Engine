@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -172,12 +173,12 @@ func startTestDaemonWith(t *testing.T, setup testDaemonSetup) (*http.Client, str
 		errCh <- d.Start(ctx)
 	}()
 
-	if err := daemon.WaitForSocket(socketPath, 5*time.Second); err != nil {
+	if err := waitForSocket(socketPath, 5*time.Second); err != nil {
 		cancel()
 		t.Fatalf("daemon socket not ready: %v", err)
 	}
 
-	client := daemon.UnixClient(socketPath)
+	client := unixClient(socketPath)
 
 	stopFn := func() {
 		cancel()
@@ -412,5 +413,28 @@ func TestDaemon_StopsWhileAnEventStreamIsOpen(t *testing.T) {
 	stop()
 	if elapsed := time.Since(began); elapsed >= 5*time.Second {
 		t.Fatalf("daemon still running %v after shutdown", elapsed)
+	}
+}
+
+func waitForSocket(path string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		conn, err := net.DialTimeout("unix", path, 100*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return nil
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return fmt.Errorf("socket %s did not become ready within %s", path, timeout)
+}
+
+func unixClient(socketPath string) *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", socketPath)
+			},
+		},
 	}
 }

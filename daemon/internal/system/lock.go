@@ -83,11 +83,6 @@ func (l *LockFile) Release() error {
 	return nil
 }
 
-// Path returns the absolute path to the lock file.
-func (l *LockFile) Path() string {
-	return l.path
-}
-
 // processAlive checks whether a process with the given PID is currently running.
 // Sends signal 0 which doesn't actually deliver a signal but checks if the
 // process exists and we have permission to signal it.

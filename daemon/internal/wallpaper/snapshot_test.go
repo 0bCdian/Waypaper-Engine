@@ -17,7 +17,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/events"
 	imgpkg "waypaper-engine/daemon/internal/image"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
@@ -78,73 +77,6 @@ func (m *snapshotMockImageStore) IsNameTaken(context.Context, string, int) (bool
 	return false, nil
 }
 
-// snapshotMockMonitorStateStore tracks Remove calls.
-type snapshotMockMonitorStateStore struct {
-	removed []string
-}
-
-func (m *snapshotMockMonitorStateStore) Get(context.Context, string) (*store.MonitorState, error) {
-	return nil, nil
-}
-func (m *snapshotMockMonitorStateStore) GetAll(context.Context) ([]store.MonitorState, error) {
-	return nil, nil
-}
-func (m *snapshotMockMonitorStateStore) Set(context.Context, store.MonitorState) error { return nil }
-func (m *snapshotMockMonitorStateStore) Remove(_ context.Context, name string) error {
-	m.removed = append(m.removed, name)
-	return nil
-}
-
-// snapshotMockHistoryStore counts DeleteByImageID calls.
-type snapshotMockHistoryStore struct {
-	deletedByImageID []int
-}
-
-func (m *snapshotMockHistoryStore) Append(context.Context, store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
-	return nil, nil
-}
-func (m *snapshotMockHistoryStore) GetRecent(context.Context, store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error) {
-	return nil, nil
-}
-func (m *snapshotMockHistoryStore) Count(context.Context) (int, error)    { return 0, nil }
-func (m *snapshotMockHistoryStore) Clear(context.Context) error           { return nil }
-func (m *snapshotMockHistoryStore) DeleteUpTo(context.Context, int) error { return nil }
-func (m *snapshotMockHistoryStore) DeleteByImageID(_ context.Context, id int) (int, error) {
-	m.deletedByImageID = append(m.deletedByImageID, id)
-	return 0, nil
-}
-
-// snapshotMockPlaylistStore does nothing.
-type snapshotMockPlaylistStore struct{}
-
-func (m *snapshotMockPlaylistStore) GetAll(context.Context) ([]store.Playlist, error) {
-	return nil, nil
-}
-func (m *snapshotMockPlaylistStore) GetByID(context.Context, int) (*store.Playlist, error) {
-	return nil, nil
-}
-func (m *snapshotMockPlaylistStore) Create(context.Context, store.Playlist) (*store.Playlist, error) {
-	return nil, nil
-}
-func (m *snapshotMockPlaylistStore) Update(context.Context, int, map[string]any) (*store.Playlist, error) {
-	return nil, nil
-}
-func (m *snapshotMockPlaylistStore) SavePlaybackState(context.Context, int, *store.PlaylistPlayback) error {
-	return nil
-}
-func (m *snapshotMockPlaylistStore) Delete(context.Context, int) error  { return nil }
-func (m *snapshotMockPlaylistStore) Count(context.Context) (int, error) { return 0, nil }
-
-// snapshotMockBus records published events.
-type snapshotMockBus struct {
-	events []events.Event
-}
-
-func (m *snapshotMockBus) Publish(ev events.Event)                           { m.events = append(m.events, ev) }
-func (m *snapshotMockBus) Subscribe(...events.EventType) <-chan events.Event { return nil }
-func (m *snapshotMockBus) Unsubscribe(<-chan events.Event)                   {}
-func (m *snapshotMockBus) Close()                                            {}
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -182,23 +114,6 @@ func allKindsCaps() backend.Capabilities {
 	}}
 }
 
-func callBuildSnapshot(
-	ctx context.Context,
-	states []store.MonitorState,
-	connected map[string]monitor.Monitor,
-	imageStore store.ImageStore,
-	splitter *imgpkg.Splitter,
-	ab backend.Backend,
-	monStateStore store.MonitorStateStore,
-	histStore store.HistoryStore,
-	playlistStore store.PlaylistStore,
-	bus events.Bus,
-	videoAudioDefault bool,
-) (backend.Snapshot, []SkipReason, error) {
-	return BuildSnapshot(ctx, states, connected, imageStore, splitter, ab,
-		monStateStore, histStore, playlistStore, bus, videoAudioDefault)
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -213,12 +128,11 @@ func TestBuildSnapshot_SingleStaticClone1Monitor(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 1, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -242,12 +156,11 @@ func TestBuildSnapshot_CloneWith2Monitors(t *testing.T) {
 		{MonitorName: "DP-2", ImageID: 1, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -274,12 +187,11 @@ func TestBuildSnapshot_ExtendStaticImage2Monitors(t *testing.T) {
 
 	splitter := imgpkg.NewSplitter(dir)
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), splitter,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -311,12 +223,11 @@ func TestBuildSnapshot_VideoAudioEnabled(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 3, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: allKindsCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, true, // videoAudioDefault = true
+		true, // videoAudioDefault = true
 	)
 
 	require.NoError(t, err)
@@ -338,12 +249,11 @@ func TestBuildSnapshot_VideoAudioDisabledByDefault(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 4, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: allKindsCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false, // videoAudioDefault = false
+		false, // videoAudioDefault = false
 	)
 
 	require.NoError(t, err)
@@ -385,12 +295,11 @@ func TestBuildSnapshot_WebWallpaperWithOverrides(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 5, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: allKindsCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -421,12 +330,11 @@ func TestBuildSnapshot_DisconnectedMonitor(t *testing.T) {
 		{MonitorName: "DP-2", ImageID: 6, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -444,12 +352,11 @@ func TestBuildSnapshot_AllDisconnected(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 7, Mode: "clone"},
 	}
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(), // empty connected
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -465,17 +372,12 @@ func TestBuildSnapshot_OrphanImageNotInStore(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 99, Mode: "clone"},
 	}
 
-	monStateStore := &snapshotMockMonitorStateStore{}
-	histStore := &snapshotMockHistoryStore{}
-	bus := &snapshotMockBus{}
-
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(), // empty — GetByID returns ErrNotFound
 		nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		monStateStore, histStore, &snapshotMockPlaylistStore{},
-		bus, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -483,47 +385,6 @@ func TestBuildSnapshot_OrphanImageNotInStore(t *testing.T) {
 	require.Len(t, skips, 1)
 	assert.Equal(t, SkipImageMissing, skips[0].Kind)
 	assert.Equal(t, 99, skips[0].ImageID)
-
-	// Cascade triggered exactly once.
-	require.Len(t, histStore.deletedByImageID, 1)
-	assert.Equal(t, 99, histStore.deletedByImageID[0])
-
-	// Bus event published.
-	require.Len(t, bus.events, 1)
-	assert.Equal(t, events.ImageOrphanPurged, bus.events[0].Type)
-	data := bus.events[0].Data
-	assert.Equal(t, 99, data["image_id"])
-	assert.Equal(t, "row_missing", data["reason"])
-}
-
-func TestBuildSnapshot_OrphanImageCascadeOncePerID(t *testing.T) {
-	// Two monitors with the same orphan image_id — cascade should fire exactly once.
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	mon2 := monitor.Monitor{Name: "DP-2", Width: 1920, Height: 1080, X: 1920}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 99, Mode: "clone"},
-		{MonitorName: "DP-2", ImageID: 99, Mode: "clone"},
-	}
-
-	histStore := &snapshotMockHistoryStore{}
-	bus := &snapshotMockBus{}
-
-	snap, skips, err := callBuildSnapshot(
-		context.Background(), states, makeConnected(mon1, mon2),
-		newMockImageStore(),
-		nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, histStore, &snapshotMockPlaylistStore{},
-		bus, false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, snap.Outputs)
-	assert.Len(t, skips, 2)
-
-	// Cascade called exactly once for image 99.
-	assert.Equal(t, []int{99}, histStore.deletedByImageID)
-	assert.Len(t, bus.events, 1)
 }
 
 func TestBuildSnapshot_FileMissing(t *testing.T) {
@@ -533,30 +394,17 @@ func TestBuildSnapshot_FileMissing(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 8, Mode: "clone"},
 	}
 
-	histStore := &snapshotMockHistoryStore{}
-	bus := &snapshotMockBus{}
-
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, histStore, &snapshotMockPlaylistStore{},
-		bus, false,
+		false,
 	)
 
 	require.NoError(t, err)
 	assert.Empty(t, snap.Outputs)
 	require.Len(t, skips, 1)
 	assert.Equal(t, SkipImageMissing, skips[0].Kind)
-
-	// Cascade fired.
-	assert.Equal(t, []int{8}, histStore.deletedByImageID)
-
-	// Event published with file_missing reason.
-	require.Len(t, bus.events, 1)
-	assert.Equal(t, events.ImageOrphanPurged, bus.events[0].Type)
-	data := bus.events[0].Data
-	assert.Equal(t, "file_missing", data["reason"])
 }
 
 func TestBuildSnapshot_KindUnsupportedByBackend(t *testing.T) {
@@ -571,12 +419,11 @@ func TestBuildSnapshot_KindUnsupportedByBackend(t *testing.T) {
 	}
 
 	// Backend only supports StaticImage, not Video.
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -600,12 +447,11 @@ func TestBuildSnapshot_ExtendNonImageDegradesToClone(t *testing.T) {
 	}
 
 	caps := backend.Capabilities{ContentKinds: []backend.ContentKind{backend.KindGIF}}
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), nil,
 		&snapshotMockBackend{caps: caps},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -634,12 +480,11 @@ func TestBuildSnapshot_SplitFailedEmitsSkipSplitFailed(t *testing.T) {
 
 	splitter := imgpkg.NewSplitter(dir)
 
-	snap, skips, err := callBuildSnapshot(
+	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), splitter,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.NoError(t, err)
@@ -660,12 +505,11 @@ func TestBuildSnapshot_InfraErrorPropagated(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 1, Mode: "clone"},
 	}
 
-	_, _, err := callBuildSnapshot(
+	_, _, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		imgStore, nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 
 	require.Error(t, err)
@@ -692,12 +536,11 @@ func TestBuildSnapshot_DedupesDuplicateRowsPerMonitor(t *testing.T) {
 		{MonitorName: "DP-1", ImageID: 2, Mode: "individual", SetAt: newer},
 	}
 
-	snap, _, err := callBuildSnapshot(
+	snap, _, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img1, img2), nil,
 		&snapshotMockBackend{caps: staticOnlyCaps()},
-		&snapshotMockMonitorStateStore{}, &snapshotMockHistoryStore{}, &snapshotMockPlaylistStore{},
-		nil, false,
+		false,
 	)
 	require.NoError(t, err)
 

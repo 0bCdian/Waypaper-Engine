@@ -346,9 +346,6 @@ type MockStateStore struct {
 	SetActivePlaylistFn           func(instance store.ActivePlaylistInstance)
 	UpdateActivePlaylistFn        func(playlistID int, fn func(*store.ActivePlaylistInstance)) bool
 	RemoveActivePlaylistFn        func(playlistID int)
-	RemoveAllActivePlaylistsFn    func()
-	GetCurrentWallpaperFn         func(monitor string) *store.ImageHistoryEntry
-	SetCurrentWallpaperFn         func(monitor string, entry store.ImageHistoryEntry)
 }
 
 func (m *MockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstance {
@@ -388,25 +385,6 @@ func (m *MockStateStore) UpdateActivePlaylist(playlistID int, fn func(*store.Act
 func (m *MockStateStore) RemoveActivePlaylist(playlistID int) {
 	if m.RemoveActivePlaylistFn != nil {
 		m.RemoveActivePlaylistFn(playlistID)
-	}
-}
-
-func (m *MockStateStore) RemoveAllActivePlaylists() {
-	if m.RemoveAllActivePlaylistsFn != nil {
-		m.RemoveAllActivePlaylistsFn()
-	}
-}
-
-func (m *MockStateStore) GetCurrentWallpaper(monitor string) *store.ImageHistoryEntry {
-	if m.GetCurrentWallpaperFn != nil {
-		return m.GetCurrentWallpaperFn(monitor)
-	}
-	return nil
-}
-
-func (m *MockStateStore) SetCurrentWallpaper(monitor string, entry store.ImageHistoryEntry) {
-	if m.SetCurrentWallpaperFn != nil {
-		m.SetCurrentWallpaperFn(monitor, entry)
 	}
 }
 
@@ -663,13 +641,12 @@ func (m *MockBackend) ValidateConfig(raw json.RawMessage) error {
 // ---------------------------------------------------------------------------
 
 type MockRegistry struct {
-	RegisterFn   func(b backend.Backend) error
-	GetFn        func(name string) (backend.Backend, bool)
-	ActiveFn     func() backend.Backend
-	HasActiveFn  func() bool
-	SetActiveFn  func(name string) error
-	AvailableFn  func() []backend.BackendInfo
-	CompatibleFn func(compositor monitor.CompositorType) []backend.BackendInfo
+	RegisterFn  func(b backend.Backend) error
+	GetFn       func(name string) (backend.Backend, bool)
+	ActiveFn    func() backend.Backend
+	HasActiveFn func() bool
+	SetActiveFn func(name string) error
+	AvailableFn func() []backend.BackendInfo
 }
 
 func (m *MockRegistry) Register(b backend.Backend) error {
@@ -710,13 +687,6 @@ func (m *MockRegistry) SetActive(name string) error {
 func (m *MockRegistry) Available() []backend.BackendInfo {
 	if m.AvailableFn != nil {
 		return m.AvailableFn()
-	}
-	return nil
-}
-
-func (m *MockRegistry) Compatible(compositor monitor.CompositorType) []backend.BackendInfo {
-	if m.CompatibleFn != nil {
-		return m.CompatibleFn(compositor)
 	}
 	return nil
 }

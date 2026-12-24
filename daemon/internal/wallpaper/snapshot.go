@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/image"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
@@ -69,10 +68,6 @@ func supportsKind(caps backend.Capabilities, kind backend.ContentKind) bool {
 // failures are recorded in the returned []SkipReason rather than surfaced as
 // errors. The error return is reserved for infrastructure failures (e.g. the
 // image store is unreachable).
-//
-// When an image is found to be orphaned (DB row missing or file missing),
-// PurgeImageReferences is called exactly once per unique imageID and an
-// ImageOrphanPurged event is published on bus.
 func BuildSnapshot(
 	ctx context.Context,
 	states []store.MonitorState,
@@ -80,10 +75,6 @@ func BuildSnapshot(
 	images store.ImageStore,
 	splitter *image.Splitter,
 	activeBackend backend.Backend,
-	monStateStore store.MonitorStateStore,
-	historyStore store.HistoryStore,
-	playlistStore store.PlaylistStore,
-	bus events.Bus,
 	videoAudioDefault bool,
 ) (backend.Snapshot, []SkipReason, error) {
 	// Defensive: monitor_state should hold one row per monitor, but a historical
@@ -116,7 +107,6 @@ func BuildSnapshot(
 	}
 
 	caps := activeBackend.Capabilities()
-	purgedIDs := make(map[int]struct{}) // track per-ID to cascade exactly once
 
 	var snap backend.Snapshot
 	var skips []SkipReason
@@ -149,23 +139,6 @@ func BuildSnapshot(
 			if !errors.Is(err, store.ErrNotFound) {
 				return backend.Snapshot{}, nil, err
 			}
-			// Row missing — orphan cascade (only when all required stores are available).
-			if _, already := purgedIDs[asgn.imageID]; !already && monStateStore != nil && historyStore != nil && playlistStore != nil {
-				purgedIDs[asgn.imageID] = struct{}{}
-				result, purgeErr := store.PurgeImageReferences(ctx, asgn.imageID, monStateStore, historyStore, playlistStore)
-				if purgeErr == nil && bus != nil {
-					bus.Publish(events.Event{
-						Type: events.ImageOrphanPurged,
-						Data: map[string]any{
-							"image_id":               asgn.imageID,
-							"reason":                 "row_missing",
-							"monitor_states_purged":  result.MonitorStatesPurged,
-							"history_entries_purged": result.HistoryEntriesPurged,
-							"playlists_affected":     result.PlaylistsAffected,
-						},
-					})
-				}
-			}
 			for _, row := range connectedRows {
 				skips = append(skips, SkipReason{
 					MonitorName: row.MonitorName,
@@ -179,22 +152,6 @@ func BuildSnapshot(
 
 		// 2c. Stat the image file.
 		if _, statErr := os.Stat(img.Path); statErr != nil {
-			if _, already := purgedIDs[asgn.imageID]; !already && monStateStore != nil && historyStore != nil && playlistStore != nil {
-				purgedIDs[asgn.imageID] = struct{}{}
-				result, purgeErr := store.PurgeImageReferences(ctx, asgn.imageID, monStateStore, historyStore, playlistStore)
-				if purgeErr == nil && bus != nil {
-					bus.Publish(events.Event{
-						Type: events.ImageOrphanPurged,
-						Data: map[string]any{
-							"image_id":               asgn.imageID,
-							"reason":                 "file_missing",
-							"monitor_states_purged":  result.MonitorStatesPurged,
-							"history_entries_purged": result.HistoryEntriesPurged,
-							"playlists_affected":     result.PlaylistsAffected,
-						},
-					})
-				}
-			}
 			for _, row := range connectedRows {
 				skips = append(skips, SkipReason{
 					MonitorName: row.MonitorName,

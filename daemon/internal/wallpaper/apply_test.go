@@ -104,28 +104,6 @@ func (m *mockMonitorStateStore) Set(ctx context.Context, s store.MonitorState) e
 }
 func (m *mockMonitorStateStore) Remove(context.Context, string) error { return nil }
 
-type mockStateStore struct {
-	setCurrentWallpaperFn func(string, store.ImageHistoryEntry)
-}
-
-func (m *mockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstance { return nil }
-func (m *mockStateStore) GetActivePlaylistByID(int) *store.ActivePlaylistInstance  { return nil }
-func (m *mockStateStore) GetActivePlaylistForMonitor(string) *store.ActivePlaylistInstance {
-	return nil
-}
-func (m *mockStateStore) SetActivePlaylist(store.ActivePlaylistInstance) {}
-func (m *mockStateStore) UpdateActivePlaylist(int, func(*store.ActivePlaylistInstance)) bool {
-	return false
-}
-func (m *mockStateStore) RemoveActivePlaylist(int)                            {}
-func (m *mockStateStore) RemoveAllActivePlaylists()                           {}
-func (m *mockStateStore) GetCurrentWallpaper(string) *store.ImageHistoryEntry { return nil }
-func (m *mockStateStore) SetCurrentWallpaper(mon string, entry store.ImageHistoryEntry) {
-	if m.setCurrentWallpaperFn != nil {
-		m.setCurrentWallpaperFn(mon, entry)
-	}
-}
-
 type mockBus struct {
 	publishFn func(events.Event)
 }
@@ -162,7 +140,6 @@ type applyFixture struct {
 	backend  *mockBackend
 	history  *mockHistoryStore
 	monState *mockMonitorStateStore
-	state    *mockStateStore
 	bus      *mockBus
 	img      *store.Image
 }
@@ -183,9 +160,6 @@ func newApplyFixture() *applyFixture {
 		monState: &mockMonitorStateStore{
 			setFn: func(_ context.Context, _ store.MonitorState) error { return nil },
 		},
-		state: &mockStateStore{
-			setCurrentWallpaperFn: func(_ string, _ store.ImageHistoryEntry) {},
-		},
 		bus: &mockBus{},
 		img: &store.Image{ID: 1, Name: "test.jpg", Path: "/tmp/test.jpg"},
 	}
@@ -200,7 +174,6 @@ func (f *applyFixture) opts(mons []monitor.Monitor, mode monitor.MonitorMode) Ap
 		Backend:  f.backend,
 		History:  f.history,
 		MonState: f.monState,
-		State:    f.state,
 		Bus:      f.bus,
 	}
 }

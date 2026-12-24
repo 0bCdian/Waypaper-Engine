@@ -1141,24 +1141,6 @@ func TestStateStore_RemoveActivePlaylist(t *testing.T) {
 	assert.Nil(t, ss.GetActivePlaylistForMonitor("HDMI-A-1"))
 }
 
-func TestStateStore_RemoveAllActivePlaylists(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ss := db.StateStore()
-
-	ss.SetActivePlaylist(store.ActivePlaylistInstance{
-		ActivePlaylistState: store.ActivePlaylistState{
-			PlaylistID: 1,
-			StartedAt:  time.Now(),
-		},
-		Monitors: []string{"HDMI-A-1", "DP-1", "DP-2"},
-	})
-
-	ss.RemoveAllActivePlaylists()
-
-	all := ss.GetActivePlaylists()
-	assert.Empty(t, all)
-}
-
 func TestStateStore_UpdateActivePlaylist(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	ss := db.StateStore()
@@ -1186,34 +1168,4 @@ func TestStateStore_UpdateActivePlaylist(t *testing.T) {
 		inst.Paused = true
 	})
 	assert.False(t, ok)
-}
-
-func TestStateStore_CurrentWallpaper(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ss := db.StateStore()
-
-	entry := store.ImageHistoryEntry{
-		ID:        1,
-		ImageID:   42,
-		ImageName: "sunset.jpg",
-		Monitors:  []string{"HDMI-A-1"},
-		Mode:      "individual",
-		SetAt:     time.Now(),
-		Source:    store.HistorySource{Type: "manual"},
-		Backend:   "awww",
-	}
-	ss.SetCurrentWallpaper("HDMI-A-1", entry)
-
-	got := ss.GetCurrentWallpaper("HDMI-A-1")
-	require.NotNil(t, got)
-	assert.Equal(t, 42, got.ImageID)
-	assert.Equal(t, "sunset.jpg", got.ImageName)
-}
-
-func TestStateStore_CurrentWallpaper_Unknown(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ss := db.StateStore()
-
-	got := ss.GetCurrentWallpaper("nonexistent")
-	assert.Nil(t, got)
 }

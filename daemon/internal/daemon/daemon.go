@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -138,7 +136,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 
 	restoreFn := func(rctx context.Context) {
-		wallpaper.Restore(rctx, opts.DB.MonitorStateStore(), opts.DB.StateStore(), opts.Registry, opts.Cfg, monManager, opts.DB.ImageStore(), splitter, bus)
+		wallpaper.Restore(rctx, opts.DB.MonitorStateStore(), opts.Registry, opts.Cfg, monManager, opts.DB.ImageStore(), splitter, bus)
 	}
 
 	ctrl := control.NewController(opts.Cfg, opts.Registry, bus, control.RestoreFunc(restoreFn))
@@ -171,7 +169,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 		Config:    confighandler.NewConfigHandler(ctrl),
 		Backends:  backendshandler.NewBackendHandler(opts.Registry, ctrl),
 		Wallpaper: wallpaperhandler.NewWallpaperHandler(
-			opts.DB.ImageStore(), opts.DB.HistoryStore(), opts.DB.StateStore(), opts.DB.MonitorStateStore(),
+			opts.DB.ImageStore(), opts.DB.HistoryStore(), opts.DB.MonitorStateStore(),
 			opts.Registry, monManager, splitter, bus, opts.Cfg,
 		),
 		Folders:      foldershandler.NewFolderHandler(opts.DB.FolderStore(), opts.DB.ImageStore(), bus),
@@ -308,13 +306,13 @@ func initBackendAndRestore(ctx context.Context, opts Options, bus events.Bus, mo
 			})
 			close(restoreDone)
 			wallpaper.StartDeferredDaemonRestore(ctx, opts.Registry, opts.Cfg, opts.DB.MonitorStateStore(),
-				opts.DB.StateStore(), monManager, opts.DB.ImageStore(), splitter, bus)
+				monManager, opts.DB.ImageStore(), splitter, bus)
 			break
 		}
 		slog.Info("backend initialized", "name", activeBackend.Name())
 		go func() {
 			defer close(restoreDone)
-			wallpaper.Restore(ctx, opts.DB.MonitorStateStore(), opts.DB.StateStore(), opts.Registry, opts.Cfg, monManager, opts.DB.ImageStore(), splitter, bus)
+			wallpaper.Restore(ctx, opts.DB.MonitorStateStore(), opts.Registry, opts.Cfg, monManager, opts.DB.ImageStore(), splitter, bus)
 		}()
 	}
 
@@ -350,27 +348,4 @@ func cleanStaleProcessedDir(ctx context.Context, imageStore store.ImageStore, im
 		return
 	}
 	slog.Info("clean processed: removed stale split-image cache (gallery is empty)")
-}
-
-func WaitForSocket(path string, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		conn, err := net.DialTimeout("unix", path, 100*time.Millisecond)
-		if err == nil {
-			_ = conn.Close()
-			return nil
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	return fmt.Errorf("socket %s did not become ready within %s", path, timeout)
-}
-
-func UnixClient(socketPath string) *http.Client {
-	return &http.Client{
-		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return (&net.Dialer{}).DialContext(ctx, "unix", socketPath)
-			},
-		},
-	}
 }

@@ -24,7 +24,6 @@ import (
 type WallpaperHandler struct {
 	imageStore        store.ImageStore
 	historyStore      store.HistoryStore
-	stateStore        store.StateStore
 	monitorStateStore store.MonitorStateStore
 	registry          backend.Registry
 	monitorManager    monitor.MonitorManager
@@ -44,7 +43,6 @@ type WallpaperHandler struct {
 func NewWallpaperHandler(
 	imageStore store.ImageStore,
 	historyStore store.HistoryStore,
-	stateStore store.StateStore,
 	monitorStateStore store.MonitorStateStore,
 	registry backend.Registry,
 	monitorManager monitor.MonitorManager,
@@ -55,7 +53,6 @@ func NewWallpaperHandler(
 	return &WallpaperHandler{
 		imageStore:        imageStore,
 		historyStore:      historyStore,
-		stateStore:        stateStore,
 		monitorStateStore: monitorStateStore,
 		registry:          registry,
 		monitorManager:    monitorManager,
@@ -362,7 +359,6 @@ func (h *WallpaperHandler) applyWallpaper(ctx context.Context, img *store.Image,
 		Splitter:          h.splitter,
 		History:           h.historyStore,
 		MonState:          h.monitorStateStore,
-		State:             h.stateStore,
 		Bus:               h.bus,
 		VideoAudioDefault: wallpaper.VideoAudioDefaultFromCfg(h.cfg),
 		HistoryLimit:      wallpaper.HistoryLimitFromCfg(h.cfg),
@@ -457,7 +453,6 @@ func (h *WallpaperHandler) navigateHistory(w http.ResponseWriter, r *http.Reques
 		Splitter:          h.splitter,
 		History:           h.historyStore,
 		MonState:          h.monitorStateStore,
-		State:             h.stateStore,
 		Bus:               h.bus,
 		VideoAudioDefault: wallpaper.VideoAudioDefaultFromCfg(h.cfg),
 		SkipHistory:       true,

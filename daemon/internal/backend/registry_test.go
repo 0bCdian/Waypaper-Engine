@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
@@ -99,37 +98,4 @@ func TestRegistry_ActiveReturnsNilWhenNoBackendActivated(t *testing.T) {
 	assert.NotPanics(t, func() {
 		assert.Nil(t, reg.Active())
 	})
-}
-
-func TestRegistry_Compatible(t *testing.T) {
-	reg := NewRegistry()
-	require.NoError(t, reg.Register(&stubBackend{
-		name:  "wayland-only",
-		avail: true,
-		caps:  Capabilities{Compositors: []monitor.CompositorType{monitor.CompositorWayland}},
-	}))
-	require.NoError(t, reg.Register(&stubBackend{
-		name:  "x11-only",
-		avail: true,
-		caps:  Capabilities{Compositors: []monitor.CompositorType{monitor.CompositorX11}},
-	}))
-	require.NoError(t, reg.Register(&stubBackend{
-		name:  "both",
-		avail: true,
-		caps:  Capabilities{Compositors: []monitor.CompositorType{monitor.CompositorWayland, monitor.CompositorX11}},
-	}))
-
-	wayland := reg.Compatible(monitor.CompositorWayland)
-	waylandNames := make([]string, len(wayland))
-	for i, info := range wayland {
-		waylandNames[i] = info.Name
-	}
-	assert.Equal(t, []string{"both", "wayland-only"}, waylandNames)
-
-	x11 := reg.Compatible(monitor.CompositorX11)
-	x11Names := make([]string, len(x11))
-	for i, info := range x11 {
-		x11Names[i] = info.Name
-	}
-	assert.Equal(t, []string{"both", "x11-only"}, x11Names)
 }

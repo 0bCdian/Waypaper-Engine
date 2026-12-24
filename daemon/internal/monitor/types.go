@@ -90,32 +90,6 @@ type Monitor struct {
 	AdaptiveSync bool `json:"adaptive_sync,omitempty"`
 }
 
-// parseTransform converts a compositor transform string (e.g. "normal", "90",
-// "flipped-180") to the integer code used in Monitor.Transform.
-// Shared by wlr-randr and other text-based compositor outputs.
-func parseTransform(s string) int {
-	switch s {
-	case "normal":
-		return 0
-	case "90":
-		return 1
-	case "180":
-		return 2
-	case "270":
-		return 3
-	case "flipped":
-		return 4
-	case "flipped-90":
-		return 5
-	case "flipped-180":
-		return 6
-	case "flipped-270":
-		return 7
-	default:
-		return 0
-	}
-}
-
 type Target struct {
 	Monitors []string `json:"monitors"`
 	Extend   bool     `json:"extend"`

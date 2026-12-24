@@ -57,7 +57,7 @@ func TestRestore_ExtendGroup_VideoUsesClone(t *testing.T) {
 		},
 	}
 
-	wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
+	wallpaper.Restore(context.Background(), mss, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
 
 	// Both monitors should be in the snapshot with video content at the same path.
 	require.Len(t, gotSnap.Outputs, 2)
@@ -107,7 +107,7 @@ func TestRestore_TwoIndividualImageRows(t *testing.T) {
 		},
 	}
 
-	wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
+	wallpaper.Restore(context.Background(), mss, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
 
 	// Both monitors should be included in one Apply call.
 	assert.Len(t, gotSnap.Outputs, 2)
@@ -149,7 +149,7 @@ func TestRestore_SkipsDisconnectedMonitors(t *testing.T) {
 		},
 	}
 
-	wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
+	wallpaper.Restore(context.Background(), mss, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
 
 	require.Len(t, gotSnap.Outputs, 1)
 	assert.Equal(t, "A", gotSnap.Outputs[0].Monitor.Name)
@@ -208,7 +208,7 @@ func TestRestoreIsSerialisedWithApply(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
+			wallpaper.Restore(context.Background(), mss, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
 		}()
 	}
 	wg.Wait()
@@ -263,7 +263,7 @@ func TestRestore_RewritesMonitorStateBackend(t *testing.T) {
 		},
 	}
 
-	wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
+	wallpaper.Restore(context.Background(), mss, reg, &testutil.MockConfigManager{}, mm, imgStore, nil, nil)
 
 	require.Len(t, saved, 2, "both restored monitors should be persisted")
 	for _, name := range []string{"A", "B"} {
@@ -288,6 +288,6 @@ func TestRestore_WithoutActiveBackendDoesNothing(t *testing.T) {
 	}
 
 	assert.NotPanics(t, func() {
-		wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, &testutil.MockImageStore{}, nil, nil)
+		wallpaper.Restore(context.Background(), mss, reg, &testutil.MockConfigManager{}, mm, &testutil.MockImageStore{}, nil, nil)
 	})
 }

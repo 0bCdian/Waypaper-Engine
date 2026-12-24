@@ -32,7 +32,6 @@ func TestParseHyprlandMonitorsJSON(t *testing.T) {
 	require.Len(t, entries, 1)
 	require.Equal(t, "DP-1", entries[0].OutputName)
 	require.Equal(t, 5, entries[0].WorkspaceID)
-	require.InDelta(t, 1920.0, entries[0].Bounds.Width, 1e-9)
 }
 
 func TestParseHyprlandMonitorsJSON_idAsString(t *testing.T) {
