@@ -59,7 +59,7 @@ type wlrMode struct {
 func interpretWlrSnapshot(s wlrSnapshot) []Monitor {
 	monitors := make([]Monitor, 0, len(s.Heads))
 	for i, h := range s.Heads {
-		if h.Finished {
+		if h.Finished || !h.Enabled {
 			continue
 		}
 

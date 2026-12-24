@@ -111,3 +111,101 @@ func TestPlaybackRoundTrip_restoresFullDeclaredSet(t *testing.T) {
 	assert.Equal(t, []string{"DP-1"}, inst.AppliedTo)
 	assert.True(t, inst.Extend)
 }
+
+func TestOnTick_followsMonitorsConnectedAfterStart(t *testing.T) {
+	ctx := context.Background()
+	mgr, _, stateStore := newTargetTestManager(t, "DP-1")
+	monitors := mgr.monitorManager.(*staticMonitorManager)
+	target := monitor.Target{Monitors: []string{"DP-1", "DP-2"}}
+	require.NoError(t, mgr.Start(ctx, 1, target))
+
+	monitors.monitors = []monitor.Monitor{{Name: "DP-1"}, {Name: "DP-2"}}
+	require.True(t, mgr.onTick(ctx, 1, 0, target))
+	assert.Equal(t, []string{"DP-1", "DP-2"}, stateStore.GetActivePlaylistByID(1).AppliedTo)
+
+	monitors.monitors = []monitor.Monitor{{Name: "DP-2"}}
+	require.NoError(t, mgr.Next(ctx, 1))
+	assert.Equal(t, []string{"DP-2"}, stateStore.GetActivePlaylistByID(1).AppliedTo)
+
+	monitors.monitors = nil
+	assert.False(t, mgr.onTick(ctx, 1, 0, target))
+}
+
+func TestMonitorsConnected_resumesAndShowsRunWaitingForItsMonitor(t *testing.T) {
+	ctx := context.Background()
+	mgr, playlistStore, stateStore := newTargetTestManager(t, "eDP-1")
+	midnight := 0
+	playlistStore.playlists[1].Configuration.Type = "time_of_day"
+	playlistStore.playlists[1].Images[0].Time = &midnight
+	playlistStore.playlists[1].Playback = &store.PlaylistPlayback{WasRunning: true, Monitors: []string{"DP-1"}}
+	require.NoError(t, mgr.RestorePersistedRuns(ctx))
+	require.Nil(t, stateStore.GetActivePlaylistByID(1))
+
+	mgr.monitorManager.(*staticMonitorManager).monitors = []monitor.Monitor{{Name: "eDP-1"}, {Name: "DP-1"}}
+	mgr.MonitorsConnected(ctx, []string{"DP-1"})
+
+	require.NotNil(t, stateStore.GetActivePlaylistByID(1))
+	assert.Len(t, mgr.registry.Active().(*recordingBackend).calls, 1)
+}
+
+func TestCancelledWaitingRunStaysStoppedWhenItsMonitorConnects(t *testing.T) {
+	ctx := context.Background()
+	mgr, playlistStore, stateStore := newTargetTestManager(t, "eDP-1")
+	playlistStore.playlists[1].Playback = &store.PlaylistPlayback{WasRunning: true, Monitors: []string{"DP-1"}}
+
+	mgr.StopAll()
+
+	mgr.monitorManager.(*staticMonitorManager).monitors = []monitor.Monitor{{Name: "DP-1"}}
+	mgr.MonitorsConnected(ctx, []string{"DP-1"})
+	assert.Nil(t, stateStore.GetActivePlaylistByID(1))
+}
+
+func TestStart_replacesPlaylistWaitingForTheSameMonitor(t *testing.T) {
+	ctx := context.Background()
+	mgr, playlistStore, _ := newTargetTestManager(t, "eDP-1")
+	waiting := *playlistStore.playlists[1]
+	waiting.ID = 2
+	waiting.Playback = &store.PlaylistPlayback{WasRunning: true, Monitors: []string{"DP-1"}}
+	playlistStore.playlists[2] = &waiting
+
+	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"eDP-1", "DP-1"}}))
+
+	assert.False(t, playlistStore.playlists[2].Playback.WasRunning)
+	assert.True(t, playlistStore.playlists[1].Playback.WasRunning)
+}
+
+func TestMonitorsConnected_reappliesOnlyWhenPlaylistMovedOnWithoutIt(t *testing.T) {
+	ctx := context.Background()
+	mgr, _, stateStore := newTargetTestManager(t, "DP-1", "DP-2")
+	monitors := mgr.monitorManager.(*staticMonitorManager)
+	applied := mgr.registry.Active().(*recordingBackend)
+	target := monitor.Target{Monitors: []string{"DP-1", "DP-2"}}
+	require.NoError(t, mgr.Start(ctx, 1, target))
+
+	mgr.MonitorsConnected(ctx, []string{"DP-2"})
+	require.Len(t, applied.calls, 1)
+
+	monitors.monitors = []monitor.Monitor{{Name: "DP-1"}}
+	require.True(t, mgr.onTick(ctx, 1, 0, target))
+	monitors.monitors = []monitor.Monitor{{Name: "DP-1"}, {Name: "DP-2"}}
+	mgr.MonitorsConnected(ctx, []string{"DP-2"})
+
+	require.Len(t, applied.calls, 3)
+	assert.Len(t, applied.calls[2].Outputs, 2)
+	assert.Equal(t, []string{"DP-1", "DP-2"}, stateStore.GetActivePlaylistByID(1).AppliedTo)
+}
+
+func TestMonitorsConnected_leavesOtherPlaylistOnThatMonitorRunning(t *testing.T) {
+	ctx := context.Background()
+	mgr, playlistStore, stateStore := newTargetTestManager(t, "DP-1")
+	waiting := *playlistStore.playlists[1]
+	waiting.ID = 2
+	waiting.Playback = &store.PlaylistPlayback{WasRunning: true, Monitors: []string{"DP-1"}}
+	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
+	playlistStore.playlists[2] = &waiting
+
+	mgr.MonitorsConnected(ctx, []string{"DP-1"})
+
+	assert.NotNil(t, stateStore.GetActivePlaylistByID(1))
+	assert.Nil(t, stateStore.GetActivePlaylistByID(2))
+}

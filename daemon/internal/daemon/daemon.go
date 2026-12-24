@@ -34,7 +34,10 @@ import (
 	"waypaper-engine/daemon/internal/wallpaper"
 )
 
-const themesSubdir = "themes"
+const (
+	themesSubdir        = "themes"
+	monitorPollInterval = 5 * time.Second
+)
 
 type Options struct {
 	SocketPath       string
@@ -187,10 +190,16 @@ func (d *Daemon) Start(ctx context.Context) error {
 	slog.Info("daemon ready", "socket", opts.SocketPath)
 
 	// The socket is already serving, so a slow backend never delays the UI.
+	monitorWatchDone := make(chan struct{})
 	go func() {
-		defer close(backendReady)
+		defer close(monitorWatchDone)
 		initBackendAndRestore(restoreRetryCtx, opts, bus, monManager, splitter, playlistMgr)
 		slog.Info("backend ready")
+		close(backendReady)
+		watchMonitors(restoreRetryCtx, monManager, bus, func(ctx context.Context, connected []string) {
+			restoreFn(ctx)
+			playlistMgr.MonitorsConnected(ctx, connected)
+		})
 	}()
 
 	var serverErr error
@@ -213,9 +222,9 @@ func (d *Daemon) Start(ctx context.Context) error {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 
-	// Let a still-running startup restore unwind before tearing down what it uses.
+	// Let a still-running restore unwind before tearing down what it uses.
 	select {
-	case <-backendReady:
+	case <-monitorWatchDone:
 	case <-shutdownCtx.Done():
 	}
 
@@ -245,6 +254,24 @@ func (d *Daemon) Start(ctx context.Context) error {
 		return fmt.Errorf("server error: %w", serverErr)
 	}
 	return nil
+}
+
+func watchMonitors(ctx context.Context, monManager monitor.MonitorManager, bus events.Bus, onConnected func(ctx context.Context, names []string)) {
+	ticker := time.NewTicker(monitorPollInterval)
+	defer ticker.Stop()
+	monitor.Watch(ctx, monManager, ticker.C, func(connected, disconnected []string) {
+		for _, name := range disconnected {
+			slog.Info("monitor disconnected", "monitor", name)
+			bus.Publish(events.Event{Type: events.MonitorDisconnected, Data: map[string]any{"name": name}})
+		}
+		for _, name := range connected {
+			slog.Info("monitor connected", "monitor", name)
+			bus.Publish(events.Event{Type: events.MonitorConnected, Data: map[string]any{"name": name}})
+		}
+		if len(connected) > 0 {
+			onConnected(ctx, connected)
+		}
+	})
 }
 
 // initBackendAndRestore brings up the active backend, then restores the last session's

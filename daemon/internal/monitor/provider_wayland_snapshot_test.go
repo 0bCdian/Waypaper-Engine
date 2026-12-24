@@ -6,11 +6,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestInterpretWlrSnapshot_DisabledHead_NoCurrentMode(t *testing.T) {
+func TestInterpretWlrSnapshot_NoCurrentMode(t *testing.T) {
 	snap := wlrSnapshot{
 		Heads: []wlrHead{{
 			Name:             "DP-1",
-			Enabled:          false,
+			Enabled:          true,
 			CurrentModeIndex: -1,
 			Modes:            []wlrMode{{Width: 2560, Height: 1440, RefreshMHz: 60000}},
 		}},
@@ -19,11 +19,21 @@ func TestInterpretWlrSnapshot_DisabledHead_NoCurrentMode(t *testing.T) {
 	mons := interpretWlrSnapshot(snap)
 	assert.Len(t, mons, 1)
 	assert.Equal(t, "DP-1", mons[0].Name)
-	assert.False(t, mons[0].Enabled)
 	// width/height/refresh stay at zero when no current mode is resolved.
 	assert.Zero(t, mons[0].Width)
 	assert.Zero(t, mons[0].Height)
 	assert.Zero(t, mons[0].RefreshRate)
+}
+
+func TestInterpretWlrSnapshot_DisabledHead_Skipped(t *testing.T) {
+	snap := wlrSnapshot{Heads: []wlrHead{
+		{Name: "eDP-1", Enabled: false, CurrentModeIndex: -1},
+		{Name: "DP-1", Enabled: true, CurrentModeIndex: -1},
+	}}
+
+	mons := interpretWlrSnapshot(snap)
+	assert.Len(t, mons, 1)
+	assert.Equal(t, "DP-1", mons[0].Name)
 }
 
 func TestInterpretWlrSnapshot_FinishedHead_Skipped(t *testing.T) {

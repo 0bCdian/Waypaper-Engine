@@ -17,6 +17,7 @@ typedef struct {
     float scale;
     float refresh;
     int transform;
+    struct wl_output *output;
 } CMonitorLegacy;
 
 typedef struct {
@@ -74,6 +75,7 @@ static void legacy_registry_handle_global(void *data, struct wl_registry *regist
         CMonitorLegacy *m = &list->monitors[list->count++];
         m->scale = 1.0; // Default
         struct wl_output *output = wl_registry_bind(registry, id, &wl_output_interface, version < 4 ? version : 4);
+        m->output = output;
         wl_output_add_listener(output, &legacy_output_listener, m);
     }
 }
@@ -99,6 +101,9 @@ static int collect_monitors_legacy(CMonitorListLegacy *list) {
     // Sync 2: Get output events
     wl_display_roundtrip(display);
 
+    for (int i = 0; i < list->count; i++) {
+        wl_output_destroy(list->monitors[i].output);
+    }
     wl_registry_destroy(registry);
     wl_display_disconnect(display);
     return 0;
