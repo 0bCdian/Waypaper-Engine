@@ -91,9 +91,6 @@ function getUniforms(gl: WebGL2RenderingContext, p: WebGLProgram): UniformSet {
     iChannel3: u("iChannel3"),
   };
   for (let i = 0; i < 4; i++) {
-    (out as Record<string, WebGLUniformLocation | null>)[`iChannelResolution[${i}]`] = u(
-      `iChannelResolution[${i}]`,
-    );
     (out as Record<string, WebGLUniformLocation | null>)[`iChannelTime[${i}]`] = u(
       `iChannelTime[${i}]`,
     );
@@ -209,8 +206,6 @@ function setGlobals(
   if (uni.iDate) gl.uniform4f(uni.iDate, dateVec[0], dateVec[1], dateVec[2], dateVec[3]);
   if (uni.iSampleRate) gl.uniform1f(uni.iSampleRate, 44100);
   for (let i = 0; i < 4; i++) {
-    const loc3 = (uni as Record<string, WebGLUniformLocation | null>)[`iChannelResolution[${i}]`];
-    if (loc3) gl.uniform3f(loc3, 1, 1, 1);
     const loc1 = (uni as Record<string, WebGLUniformLocation | null>)[`iChannelTime[${i}]`];
     if (loc1) gl.uniform1f(loc1, 0);
   }
@@ -312,7 +307,6 @@ export class ShadertoyMultipassEngine {
   private boundFrame: (now: number) => void;
   private isPlaying = true;
   private startMs = 0;
-  private pausedSecs = 0;
   private pauseStart = 0;
   private frameIdx = 0;
   private lastNow = 0;
@@ -547,7 +541,6 @@ export class ShadertoyMultipassEngine {
       this.pauseStart = this.getTimeSecs();
     } else {
       this.startMs = performance.now() - this.pauseStart * 1000;
-      this.pausedSecs = 0;
     }
   }
 
@@ -557,18 +550,12 @@ export class ShadertoyMultipassEngine {
 
   resetTime(): void {
     this.startMs = performance.now();
-    this.pausedSecs = 0;
     this.pauseStart = 0;
     this.frameIdx = 0;
     this.lastNow = 0;
   }
 
-  setFixedBackingSize(width: number | null, height: number | null): void {
-    if (width == null || height == null) {
-      this.fixedBackingSize = null;
-      this.resizeNeeded = true;
-      return;
-    }
+  setFixedBackingSize(width: number, height: number): void {
     this.fixedBackingSize = {
       w: Math.max(2, Math.floor(width)),
       h: Math.max(2, Math.floor(height)),
@@ -582,8 +569,8 @@ export class ShadertoyMultipassEngine {
   stepDeterministicFrame(opts: {
     time: number;
     dt: number;
-    mouse?: [number, number, number, number];
-    dateVec?: [number, number, number, number];
+    mouse: [number, number, number, number];
+    dateVec: [number, number, number, number];
   }): void {
     if (this.resizeNeeded) this.syncCanvasSize();
     const gl = this.gl;
@@ -596,8 +583,6 @@ export class ShadertoyMultipassEngine {
     kb.keys.clear();
     updateKeyboard(kb);
 
-    const mouseVec = opts.mouse ?? [0, 0, -1, -1];
-    const dateVec = opts.dateVec ?? [1970, 1, 1, 0];
     const dt = Math.max(1e-6, opts.dt);
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -612,15 +597,15 @@ export class ShadertoyMultipassEngine {
       opts.time,
       dt,
       this.frameIdx,
-      mouseVec,
-      dateVec,
+      opts.mouse,
+      opts.dateVec,
     );
     this.frameIdx++;
   }
 
   private getTimeSecs(): number {
     if (!this.isPlaying) return this.pauseStart;
-    return (performance.now() - this.startMs) / 1000 - this.pausedSecs;
+    return (performance.now() - this.startMs) / 1000;
   }
 
   private syncCanvasSize(): void {

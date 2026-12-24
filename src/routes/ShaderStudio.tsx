@@ -4,10 +4,7 @@ import { useDropZone } from "@/hooks/useDropZone";
 import { useHotkeys } from "react-hotkeys-hook";
 import { captureShaderPreviewPngs } from "@/shaderStudio/captureShaderPreviewPngs";
 import { serializeMultipass } from "@/shaderStudio/buildWallpaperPackage";
-import {
-  DEFAULT_PREVIEW_DT,
-  DEFAULT_PREVIEW_FRAME_COUNT,
-} from "@/shaderStudio/shaderPreviewSchedule";
+import { DEFAULT_PREVIEW_DT } from "@/shaderStudio/shaderPreviewSchedule";
 import { SHADER_STUDIO_EXAMPLE } from "@/shaderStudio/exampleShader";
 import { ShaderWallEngine } from "@/shaderStudio/shaderWallEngine";
 import {
@@ -148,7 +145,7 @@ export default function ShaderStudio() {
     if (!canvas) return null;
     disposeEngines();
 
-    const eng = new ShaderWallEngine(canvas, { wallpaperMouse: false });
+    const eng = new ShaderWallEngine(canvas);
     if (!eng.init()) return "WebGL could not be initialized in this window.";
     eng.startLoop();
     singleEngineRef.current = eng;
@@ -340,7 +337,6 @@ export default function ShaderStudio() {
   );
 
   const capturePreviewPngsForPackage = useCallback(async (): Promise<Uint8Array[] | undefined> => {
-    const dt = DEFAULT_PREVIEW_DT;
     const caps = await captureShaderPreviewPngs(
       importMode === "multipass"
         ? {
@@ -348,7 +344,6 @@ export default function ShaderStudio() {
             prepared: multipassPreparedRef.current!,
           }
         : { mode: "single", shader: source },
-      { dt, frameCount: DEFAULT_PREVIEW_FRAME_COUNT },
     );
     return caps && caps.length > 0 ? caps : undefined;
   }, [importMode, source]);

@@ -104,7 +104,7 @@ describe("buildShaderMultipassWebWallpaperFiles", () => {
   it("emits a v1 waypaper.json manifest flagged as multipass", () => {
     const prepared = prepareMultipassFromJson(sampleMultipassJson() as never);
     const { "waypaper.json": wj } = buildShaderMultipassWebWallpaperFiles({
-      prepared,
+      payload: serializeMultipass(prepared),
       title: "Ping Wallpaper",
     });
     const m = JSON.parse(wj) as Record<string, unknown>;
@@ -118,7 +118,7 @@ describe("buildShaderMultipassWebWallpaperFiles", () => {
   it("embeds pass bodies, Common tab and input wiring into index.html", () => {
     const prepared = prepareMultipassFromJson(sampleMultipassJson() as never);
     const { "index.html": html } = buildShaderMultipassWebWallpaperFiles({
-      prepared,
+      payload: serializeMultipass(prepared),
       title: "Ping",
     });
     expect(html).toContain("window.__WP_MP__=");
@@ -144,7 +144,7 @@ describe("buildShaderMultipassWebWallpaperFiles", () => {
       ],
     } as never);
     const { "index.html": html } = buildShaderMultipassWebWallpaperFiles({
-      prepared,
+      payload: serializeMultipass(prepared),
       title: "evil",
     });
     expect(html).not.toMatch(/<\/script>\s*<script>alert/);

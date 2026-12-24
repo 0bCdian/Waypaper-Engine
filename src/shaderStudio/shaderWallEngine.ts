@@ -1,8 +1,6 @@
-import { buildFragmentShader, remapShaderErrors, vertexSource, type GlVersion } from "./glslPrefix";
+import { buildFragmentShader, remapShaderErrors, vertexSource } from "./glslPrefix";
 
 export type ShaderWallEngineOptions = {
-  /** When true, mouse uses window dimensions (wallpaper-style). */
-  wallpaperMouse?: boolean;
   /** When true, allows reading the canvas after draw (e.g. deterministic PNG capture). */
   preserveDrawingBuffer?: boolean;
 };
@@ -20,7 +18,6 @@ export class ShaderWallEngine {
   private currentCubeChans: boolean[] = [false, false, false, false];
   private isPlaying = true;
   private startMs = 0;
-  private pausedSecs = 0;
   private pauseStart = 0;
   private frameIdx = 0;
   private lastNow = 0;
@@ -32,30 +29,11 @@ export class ShaderWallEngine {
   /** When set, backing store size ignores client rect (deterministic capture). */
   private fixedBackingSize: { w: number; h: number } | null = null;
   private boundFrame: (now: number) => void;
-  private onDocMouseMove: (e: MouseEvent) => void;
-  private onDocMouseDown: (e: MouseEvent) => void;
-  private onDocMouseUp: () => void;
 
   constructor(canvas: HTMLCanvasElement, opts: ShaderWallEngineOptions = {}) {
     this.canvas = canvas;
     this.opts = opts;
     this.boundFrame = this.frame.bind(this);
-    this.onDocMouseMove = (e: MouseEvent) => {
-      if (!this.opts.wallpaperMouse) return;
-      this.mouse.x = e.clientX / window.innerWidth;
-      this.mouse.y = e.clientY / window.innerHeight;
-    };
-    this.onDocMouseDown = (e: MouseEvent) => {
-      if (!this.opts.wallpaperMouse) return;
-      this.mouse.x = this.mouse.cx = e.clientX / window.innerWidth;
-      this.mouse.y = this.mouse.cy = e.clientY / window.innerHeight;
-      this.mouse.down = true;
-      this.mouse.click = true;
-    };
-    this.onDocMouseUp = () => {
-      if (!this.opts.wallpaperMouse) return;
-      this.mouse.down = false;
-    };
   }
 
   init(): boolean {
@@ -130,16 +108,10 @@ export class ShaderWallEngine {
     });
     this.resizeObserver.observe(this.canvas);
 
-    if (this.opts.wallpaperMouse) {
-      document.addEventListener("mousemove", this.onDocMouseMove);
-      document.addEventListener("mousedown", this.onDocMouseDown);
-      document.addEventListener("mouseup", this.onDocMouseUp);
-    } else {
-      this.canvas.addEventListener("mousemove", this.onCanvasMouseMove);
-      this.canvas.addEventListener("mousedown", this.onCanvasMouseDown);
-      this.canvas.addEventListener("mouseup", this.onCanvasMouseUp);
-      this.canvas.addEventListener("mouseleave", this.onCanvasMouseLeave);
-    }
+    this.canvas.addEventListener("mousemove", this.onCanvasMouseMove);
+    this.canvas.addEventListener("mousedown", this.onCanvasMouseDown);
+    this.canvas.addEventListener("mouseup", this.onCanvasMouseUp);
+    this.canvas.addEventListener("mouseleave", this.onCanvasMouseLeave);
 
     this.startMs = performance.now();
     return true;
@@ -169,10 +141,6 @@ export class ShaderWallEngine {
   private onCanvasMouseLeave = (): void => {
     this.mouse.down = false;
   };
-
-  glVersion(): GlVersion {
-    return this.isGL2 ? "webgl2" : "webgl1";
-  }
 
   compile(userCode: string): { ok: true } | { ok: false; message: string } {
     const gl = this.gl;
@@ -275,7 +243,6 @@ export class ShaderWallEngine {
       this.pauseStart = this.getTimeSecs();
     } else {
       this.startMs = performance.now() - this.pauseStart * 1000;
-      this.pausedSecs = 0;
     }
   }
 
@@ -285,21 +252,13 @@ export class ShaderWallEngine {
 
   resetTime(): void {
     this.startMs = performance.now();
-    this.pausedSecs = 0;
     this.pauseStart = 0;
     this.frameIdx = 0;
     this.lastNow = 0;
   }
 
-  /**
-   * Pin framebuffer dimensions (e.g. offscreen preview). Pass null to restore client-size sync.
-   */
-  setFixedBackingSize(width: number | null, height: number | null): void {
-    if (width == null || height == null) {
-      this.fixedBackingSize = null;
-      this.resizeNeeded = true;
-      return;
-    }
+  /** Pin framebuffer dimensions (e.g. offscreen preview). */
+  setFixedBackingSize(width: number, height: number): void {
     this.fixedBackingSize = {
       w: Math.max(2, Math.floor(width)),
       h: Math.max(2, Math.floor(height)),
@@ -313,22 +272,20 @@ export class ShaderWallEngine {
   stepDeterministicFrame(opts: {
     time: number;
     dt: number;
-    mouse?: [number, number, number, number];
-    dateVec?: [number, number, number, number];
+    mouse: [number, number, number, number];
+    dateVec: [number, number, number, number];
   }): void {
     if (this.resizeNeeded) this.syncCanvasSize();
     const gl = this.gl;
     if (!gl || !this.program) return;
 
-    const mouse4 = opts.mouse ?? [0, 0, -1, -1];
-    const date4 = opts.dateVec ?? [1970, 1, 1, 0];
-    this.drawShadertoyFrame(opts.time, opts.dt, this.frameIdx, mouse4, date4);
+    this.drawShadertoyFrame(opts.time, opts.dt, this.frameIdx, opts.mouse, opts.dateVec);
     this.frameIdx++;
   }
 
   private getTimeSecs(): number {
     if (!this.isPlaying) return this.pauseStart;
-    return (performance.now() - this.startMs) / 1000 - this.pausedSecs;
+    return (performance.now() - this.startMs) / 1000;
   }
 
   private syncCanvasSize(): void {
@@ -464,16 +421,10 @@ export class ShaderWallEngine {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
-    if (this.opts.wallpaperMouse) {
-      document.removeEventListener("mousemove", this.onDocMouseMove);
-      document.removeEventListener("mousedown", this.onDocMouseDown);
-      document.removeEventListener("mouseup", this.onDocMouseUp);
-    } else {
-      this.canvas.removeEventListener("mousemove", this.onCanvasMouseMove);
-      this.canvas.removeEventListener("mousedown", this.onCanvasMouseDown);
-      this.canvas.removeEventListener("mouseup", this.onCanvasMouseUp);
-      this.canvas.removeEventListener("mouseleave", this.onCanvasMouseLeave);
-    }
+    this.canvas.removeEventListener("mousemove", this.onCanvasMouseMove);
+    this.canvas.removeEventListener("mousedown", this.onCanvasMouseDown);
+    this.canvas.removeEventListener("mouseup", this.onCanvasMouseUp);
+    this.canvas.removeEventListener("mouseleave", this.onCanvasMouseLeave);
     if (gl) {
       if (this.program) gl.deleteProgram(this.program);
       for (const t of this.defaultTex2D) {

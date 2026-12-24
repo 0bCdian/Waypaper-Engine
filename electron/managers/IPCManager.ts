@@ -27,7 +27,7 @@ import {
   type ShaderWebWallpaperFiles,
 } from "../../src/shaderStudio/buildWallpaperPackage";
 import { writeAnimatedWebpPreviewFromPngs } from "../shaderWallpaperPreviewWriter";
-import { MAX_PREVIEW_FRAMES } from "../../src/shaderStudio/captureShaderPreviewPngs";
+import { MAX_PREVIEW_FRAMES } from "../../src/shaderStudio/shaderPreviewSchedule";
 import {
   atomPathToFs,
   exportWallpapersToDirectory,
