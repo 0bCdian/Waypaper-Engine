@@ -53,6 +53,27 @@ describe("useHistoryStore", () => {
     const state = useHistoryStore.getState();
     expect(state.entries).toHaveLength(0);
     expect(state.isLoading).toBe(false);
+    expect(state.loadFailed).toBe(true);
+  });
+
+  it("fetchHistory keeps the rows loaded by loadMore", async () => {
+    const daemonEntries = Array.from({ length: 80 }, (_, i) => sampleHistoryEntry(80 - i));
+    mockAPI.goDaemon.getImageHistory = vi
+      .fn()
+      .mockImplementation((limit: number) => Promise.resolve(daemonEntries.slice(0, limit)));
+    mockAPI.goDaemon.getImage = vi
+      .fn()
+      .mockImplementation((id: number) => Promise.resolve(sampleImage(id)));
+
+    const useHistoryStore = await getStore();
+
+    await act(async () => {
+      await useHistoryStore.getState().fetchHistory();
+      await useHistoryStore.getState().loadMore();
+      await useHistoryStore.getState().fetchHistory();
+    });
+
+    expect(useHistoryStore.getState().entries).toHaveLength(80);
   });
 
   it("loadMore appends older entries", async () => {
