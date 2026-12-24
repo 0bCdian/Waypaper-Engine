@@ -22,7 +22,7 @@ export const columnCount = (grid: HTMLElement) =>
 
 function stepZoom(grid: HTMLElement, direction: 1 | -1, anchor: Element | null | undefined) {
   const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-  const width = grid.clientWidth;
+  const { width } = grid.getBoundingClientRect();
   const columns = columnCount(grid);
   const next = columnsAfterZoom(
     { width, gap, columns, minCardWidth: MIN_CARD_WIDTH_PX },
