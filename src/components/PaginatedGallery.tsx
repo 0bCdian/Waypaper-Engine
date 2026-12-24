@@ -12,6 +12,7 @@ import { useFoldersStore } from "../stores/foldersStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
 import { buildGalleryMenuItems } from "../utils/contextMenuItems";
 import { cn } from "../utils/cn";
+import { GALLERY_GRID_CLASS } from "../utils/galleryGrid";
 import { useDragStore, type DropTargetData } from "../stores/dragStore";
 
 function GalleryDropZone({
@@ -126,7 +127,7 @@ function PaginatedGallery({ onMarqueePointerDown, gridRef, marqueeRef }: Paginat
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
-                className="m-auto w-full grid grid-cols-[repeat(auto-fit,minmax(min(var(--wp-gallery-min-col),100%),1fr))] gap-3 xl:gap-4 2xl:gap-5 [@media(max-height:1080px)]:gap-2 [@media(max-height:1080px)]:xl:gap-3 [@media(max-height:1080px)]:2xl:gap-4 [&>:only-child]:max-w-[400px] [&>:only-child]:justify-self-center [@media(max-height:1080px)]:[&>:only-child]:max-w-[320px]"
+                className={cn("m-auto", GALLERY_GRID_CLASS)}
               >
                 <RestoreScroll
                   folderId={currentFolderId}
