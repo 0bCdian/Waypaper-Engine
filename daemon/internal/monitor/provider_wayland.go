@@ -77,6 +77,7 @@ static void wlr_mode_handle_finished(void *data, struct zwlr_output_mode_v1 *m) 
     // so a stale current_mode pointer can't match.
     CWlrMode *mode = (CWlrMode *)data;
     mode->wlr_mode = NULL;
+    zwlr_output_mode_v1_destroy(m);
 }
 
 static const struct zwlr_output_mode_v1_listener wlr_mode_listener = {
@@ -121,6 +122,7 @@ static void wlr_head_handle_mode(void *data, struct zwlr_output_head_v1 *h,
         // Out of slots — still attach a no-op listener? Better: ignore extra
         // modes; current_mode will fail to match for them but rarely will the
         // current mode be past slot 64.
+        zwlr_output_mode_v1_destroy(wlr_mode);
         return;
     }
     CWlrMode *slot = &head->modes[head->mode_count++];
@@ -210,6 +212,7 @@ static void wlr_manager_handle_head(void *data, struct zwlr_output_manager_v1 *m
                                     struct zwlr_output_head_v1 *wlr_head) {
     CWlrState *st = (CWlrState *)data;
     if (st->head_count >= WLR_MAX_HEADS) {
+        zwlr_output_head_v1_destroy(wlr_head);
         return;
     }
     CWlrHead *head = &st->heads[st->head_count++];
@@ -256,6 +259,19 @@ static const struct wl_registry_listener wlr_registry_listener = {
     .global        = wlr_registry_handle_global,
     .global_remove = wlr_registry_handle_global_remove,
 };
+
+// wl_display_disconnect does not free proxies, and detection runs every few seconds.
+static void wlr_destroy_heads(CWlrState *state) {
+    for (int32_t i = 0; i < state->head_count; i++) {
+        CWlrHead *h = &state->heads[i];
+        for (int32_t j = 0; j < h->mode_count; j++) {
+            if (h->modes[j].wlr_mode != NULL) {
+                zwlr_output_mode_v1_destroy(h->modes[j].wlr_mode);
+            }
+        }
+        zwlr_output_head_v1_destroy(h->wlr_head);
+    }
+}
 
 // --- entry point ---------------------------------------------------------
 
@@ -322,6 +338,7 @@ static int collect_monitors_wlr(CWlrState *state) {
 
     wl_registry_destroy(registry);
     wl_display_roundtrip(display); // flush any pending requests
+    wlr_destroy_heads(state);
     wl_display_disconnect(display);
 
     return state->failed ? -3 : 0;

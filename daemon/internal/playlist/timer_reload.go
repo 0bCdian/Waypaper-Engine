@@ -43,19 +43,20 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 		return nil
 	}
 	oldSched := run.sched
-	monitors := run.monitors
 	target := run.target
 	playCtx := run.playCtx
 	m.mu.Unlock()
 
 	oldSched.Stop()
 
-	res, applyErr := m.applyImage(ctx, pl, anchorRow, monitors, applyModeFor(target.Extend), compatForward)
+	res, applyErr := m.applyImage(ctx, pl, anchorRow, target, compatForward)
 	row := anchorRow
+	appliedTo := inst.AppliedTo
 	if applyErr != nil {
 		slog.Warn("playlist reconcile: apply image", "playlist_id", playlistID, "error", applyErr)
 	} else if res.AppliedIndex >= 0 {
 		row = res.AppliedIndex
+		appliedTo = res.Monitors
 	}
 
 	slog.Debug("playlist timer reload after PATCH",
@@ -86,7 +87,7 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 
 	pid := playlistID
 	newSched.Start(func(index int) bool {
-		return m.onTick(playCtx, pid, index, monitors, target)
+		return m.onTick(playCtx, pid, index, target)
 	})
 
 	paused := inst.Paused
@@ -103,6 +104,7 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 		upd.PlaylistName = pl.Name
 		upd.TotalImages = len(pl.Images)
 		updateInstanceIndex(upd, pl, row)
+		upd.AppliedTo = appliedTo
 		setSlotDeadline(upd, nextAt)
 	})
 

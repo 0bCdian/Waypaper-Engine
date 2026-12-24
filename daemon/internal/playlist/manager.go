@@ -31,7 +31,6 @@ type playlistRun struct {
 	cancel     context.CancelFunc
 	playCtx    context.Context
 	playlistID int
-	monitors   []monitor.Monitor
 	target     monitor.Target
 }
 
@@ -124,6 +123,10 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 		}
 	}
 
+	if !opts.fromPersisted {
+		m.cancelWaitingRuns(ctx, func(waiting []string) bool { return monitorsOverlap(waiting, targetNames) })
+	}
+
 	timeSlots, startIdx, tIdx, tCur := m.playlistStartIndices(pl, opts)
 	applyRow := startIdx
 	if len(tIdx) > 0 && tCur >= 0 && tCur < len(tIdx) {
@@ -151,7 +154,6 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 		cancel:     playCancel,
 		playCtx:    playCtx,
 		playlistID: pl.ID,
-		monitors:   monitors,
 		target:     target,
 	}
 
@@ -160,12 +162,12 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	m.mu.Unlock()
 
 	if playlistTypeNeedsMissedEventChecker(pl.Configuration.Type) {
-		go m.missedEventChecker(playCtx, pl.ID, monitors, target)
+		go m.missedEventChecker(playCtx, pl.ID, target)
 	}
 
 	effectiveIdx := applyRow
 	if !opts.fromPersisted {
-		result, err := m.applyImage(ctx, pl, applyRow, monitors, applyModeFor(target.Extend), compatForward)
+		result, err := m.applyImage(ctx, pl, applyRow, target, compatForward)
 		if err != nil {
 			slog.Warn("playlist: failed to apply first image", "error", err)
 		}
@@ -179,7 +181,7 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	// the retry-loop collision.
 
 	sched.Start(func(index int) bool {
-		return m.onTick(playCtx, pl.ID, index, monitors, target)
+		return m.onTick(playCtx, pl.ID, index, target)
 	})
 
 	appliedNames := monitorNames(monitors)
@@ -324,7 +326,9 @@ func (m *Manager) JumpTo(ctx context.Context, playlistID, imageID int) error {
 // StopAll stops all running playlists and returns the count of stopped instances.
 // Playback on disk is marked was_running=false so a later daemon start does not auto-resume.
 func (m *Manager) StopAll() int {
-	return m.stopAllPersistingWasRunning(context.Background(), false)
+	ctx := context.Background()
+	m.cancelWaitingRuns(ctx, func([]string) bool { return true })
+	return m.stopAllPersistingWasRunning(ctx, false)
 }
 
 // Shutdown stops every running playlist during daemon teardown. Playback is saved with
@@ -512,20 +516,8 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 		"n_images", len(pl.Images),
 		"selection_mode", m.cfg.GetSelectionMode())
 
-	allMonitors, err := m.monitorManager.GetMonitors(ctx)
-	if err != nil {
-		return err
-	}
-
-	monSet := monitorNameSet2(inst.Monitors)
-	var targetMonitors []monitor.Monitor
-	for _, mon := range allMonitors {
-		if _, ok := monSet[mon.Name]; ok {
-			targetMonitors = append(targetMonitors, mon)
-		}
-	}
-
-	result, applyErr := m.applyImage(ctx, pl, newIdx, targetMonitors, applyModeFor(inst.Extend), walk)
+	target := monitor.Target{Monitors: inst.Monitors, Extend: inst.Extend}
+	result, applyErr := m.applyImage(ctx, pl, newIdx, target, walk)
 	if applyErr != nil {
 		return applyErr
 	}
@@ -550,6 +542,7 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 
 	m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
 		updateInstanceIndex(inst, pl, effectiveIdx)
+		inst.AppliedTo = result.Monitors
 		if effectiveIdx > 0 && len(pl.Images) > 1 {
 			pid := pl.Images[effectiveIdx-1].ImageID
 			inst.PreviousImageID = &pid
@@ -645,7 +638,7 @@ func (m *Manager) ReconcileAfterPlaylistUpdate(ctx context.Context, playlistID i
 
 // onTick is called by the scheduler when it's time to change the wallpaper.
 // Returns whether the slide was applied; the timer scheduler only advances traversal when true.
-func (m *Manager) onTick(ctx context.Context, playlistID int, index int, monitors []monitor.Monitor, target monitor.Target) bool {
+func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target monitor.Target) bool {
 	pl, err := m.playlistStore.GetByID(ctx, playlistID)
 	if err != nil {
 		slog.Warn("playlist tick: load playlist", "playlist_id", playlistID, "error", err)
@@ -655,7 +648,7 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, monitor
 		return false
 	}
 
-	result, err := m.applyImage(ctx, pl, index, monitors, applyModeFor(target.Extend), compatForward)
+	result, err := m.applyImage(ctx, pl, index, target, compatForward)
 	if err != nil {
 		slog.Warn("playlist tick: failed to apply image", "playlist_id", playlistID, "index", index, "error", err)
 		return false
@@ -686,6 +679,7 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, monitor
 
 	m.stateStore.UpdateActivePlaylist(pl.ID, func(inst *store.ActivePlaylistInstance) {
 		updateInstanceIndex(inst, pl, effectiveIdx)
+		inst.AppliedTo = result.Monitors
 		setSlotDeadline(inst, nextChange)
 	})
 
@@ -697,7 +691,7 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, monitor
 			"playlist_id": pl.ID,
 			"image_index": effectiveIdx,
 			"image_id":    pl.Images[effectiveIdx].ImageID,
-			"monitors":    monitorNames(monitors),
+			"monitors":    result.Monitors,
 		},
 	})
 	return true
@@ -721,6 +715,8 @@ type applyResult struct {
 	AppliedIndex int
 	// Skipped is the count of items skipped due to backend incompatibility.
 	Skipped int
+	// Monitors names the connected monitors the image was applied to.
+	Monitors []string
 }
 
 // applyImage resolves the next compatible image starting at index, applies it,
@@ -730,10 +726,16 @@ type applyResult struct {
 //
 // In auto mode, the backend is resolved per item via PickBackend and switched
 // transparently (no restore, no config persist).
-func (m *Manager) applyImage(ctx context.Context, pl *store.Playlist, index int, monitors []monitor.Monitor, mode monitor.MonitorMode, walk compatWalk) (applyResult, error) {
+func (m *Manager) applyImage(ctx context.Context, pl *store.Playlist, index int, target monitor.Target, walk compatWalk) (applyResult, error) {
 	if index >= len(pl.Images) {
 		return applyResult{AppliedIndex: -1}, fmt.Errorf("image index %d out of range (total: %d)", index, len(pl.Images))
 	}
+
+	monitors, err := m.connectedDeclaredMonitors(ctx, target.Monitors)
+	if err != nil {
+		return applyResult{AppliedIndex: -1}, err
+	}
+	mode := applyModeFor(target.Extend)
 
 	selMode := m.cfg.GetSelectionMode()
 
@@ -868,7 +870,7 @@ func (m *Manager) doApply(ctx context.Context, pl *store.Playlist, index int, mo
 		return applyResult{AppliedIndex: -1, Skipped: skipped}, err
 	}
 
-	return applyResult{AppliedIndex: index, Skipped: skipped}, nil
+	return applyResult{AppliedIndex: index, Skipped: skipped, Monitors: monitorNames(monitors)}, nil
 }
 
 // skippedPlaylistItem describes one playlist entry that was not applied because
@@ -958,7 +960,7 @@ func applyModeFor(extend bool) monitor.MonitorMode {
 // (e.g. after system sleep/wake). If the expected next change time has passed
 // by more than 30 seconds, it re-triggers the scheduler by computing the
 // correct current image and applying it.
-func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, monitors []monitor.Monitor, target monitor.Target) {
+func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, target monitor.Target) {
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 
@@ -976,6 +978,9 @@ func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, monito
 			}
 			now := time.Now()
 			if !missedEventDue(inst.NextChangeAt, now, missedEventGrace) {
+				continue
+			}
+			if _, err := m.connectedDeclaredMonitors(ctx, target.Monitors); err != nil {
 				continue
 			}
 
@@ -1001,7 +1006,7 @@ func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, monito
 				continue
 			}
 
-			result, applyErr := m.applyImage(ctx, pl, newIdx, monitors, applyModeFor(target.Extend), compatForward)
+			result, applyErr := m.applyImage(ctx, pl, newIdx, target, compatForward)
 			if applyErr != nil {
 				slog.Warn("missed event: failed to apply image", "error", applyErr)
 				continue
@@ -1030,6 +1035,7 @@ func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, monito
 
 			m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
 				updateInstanceIndex(upd, pl, effectiveIdx)
+				upd.AppliedTo = result.Monitors
 				setSlotDeadline(upd, nextChange)
 			})
 

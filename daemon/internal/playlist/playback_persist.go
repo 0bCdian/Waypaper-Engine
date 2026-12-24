@@ -3,6 +3,7 @@ package playlist
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
@@ -155,10 +156,86 @@ func (m *Manager) RestorePersistedRuns(ctx context.Context) error {
 		if pl.Playback == nil || !pl.Playback.WasRunning || len(pl.Images) == 0 {
 			continue
 		}
+		if m.anyMonitorInUse(pl.Playback.Monitors) {
+			continue
+		}
 		target := monitor.Target{Monitors: pl.Playback.Monitors, Extend: pl.Playback.Extend}
 		if err := m.startPlaylist(ctx, pl.ID, target, startOpts{fromPersisted: true}); err != nil {
 			slog.Warn("playlist restore failed", "playlist_id", pl.ID, "error", err)
 		}
 	}
 	return nil
+}
+
+// cancelWaitingRuns keeps playlists that wait for a monitor from starting once it connects.
+func (m *Manager) cancelWaitingRuns(ctx context.Context, matches func(monitors []string) bool) {
+	playlists, err := m.playlistStore.GetAll(ctx)
+	if err != nil {
+		slog.Warn("playlist: cancel waiting runs", "error", err)
+		return
+	}
+	active := m.stateStore.GetActivePlaylists()
+	for _, pl := range playlists {
+		if _, isActive := active[pl.ID]; isActive || pl.Playback == nil || !pl.Playback.WasRunning || !matches(pl.Playback.Monitors) {
+			continue
+		}
+		playback := *pl.Playback
+		playback.WasRunning = false
+		if err := m.playlistStore.SavePlaybackState(ctx, pl.ID, &playback); err != nil {
+			slog.Warn("playlist: cancel waiting run", "playlist_id", pl.ID, "error", err)
+		}
+	}
+}
+
+func (m *Manager) anyMonitorInUse(names []string) bool {
+	wanted := monitorNameSet2(names)
+	for _, inst := range m.stateStore.GetActivePlaylists() {
+		if monitorsOverlap(inst.Monitors, wanted) {
+			return true
+		}
+	}
+	return false
+}
+
+// MonitorsConnected starts the persisted runs that were waiting for a monitor, and
+// brings the connected monitors up to date with playlists that moved on without them.
+func (m *Manager) MonitorsConnected(ctx context.Context, names []string) {
+	alreadyActive := m.stateStore.GetActivePlaylists()
+	if err := m.RestorePersistedRuns(ctx); err != nil {
+		slog.Warn("playlist: resume after monitor connected", "error", err)
+	}
+
+	connected := monitorNameSet2(names)
+	for playlistID, inst := range m.stateStore.GetActivePlaylists() {
+		missedBy := func(name string) bool {
+			_, isConnected := connected[name]
+			return isConnected && !slices.Contains(inst.AppliedTo, name)
+		}
+		_, wasActive := alreadyActive[playlistID]
+		// The other types either tick as soon as they start or resume on the image already restored.
+		resumedByClock := !wasActive && inst.PlaylistType == "time_of_day"
+		if resumedByClock || slices.ContainsFunc(inst.Monitors, missedBy) {
+			m.reapplyCurrentImage(ctx, playlistID, &inst)
+		}
+	}
+}
+
+func (m *Manager) reapplyCurrentImage(ctx context.Context, playlistID int, inst *store.ActivePlaylistInstance) {
+	pl, err := m.playlistStore.GetByID(ctx, playlistID)
+	if err != nil {
+		slog.Warn("playlist: reapply current image", "playlist_id", playlistID, "error", err)
+		return
+	}
+	target := monitor.Target{Monitors: inst.Monitors, Extend: inst.Extend}
+	result, err := m.applyImage(ctx, pl, resolvePlaylistRowForPlayback(inst, pl), target, compatForward)
+	if err != nil {
+		slog.Warn("playlist: reapply current image", "playlist_id", playlistID, "error", err)
+		return
+	}
+	if result.AppliedIndex < 0 {
+		return
+	}
+	m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
+		upd.AppliedTo = result.Monitors
+	})
 }

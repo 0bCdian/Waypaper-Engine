@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// xrandrProvider detects monitors via `xrandr --query` for X11 sessions.
+// xrandrProvider detects monitors via `xrandr --current` for X11 sessions.
 type xrandrProvider struct{}
 
 // NewXrandrProvider returns a MonitorProvider that queries xrandr.
@@ -34,16 +34,16 @@ func (p *xrandrProvider) Detect(ctx context.Context) ([]Monitor, error) {
 		return nil, fmt.Errorf("%w: xrandr binary not on PATH", ErrProviderNotApplicable)
 	}
 
-	cmd := exec.CommandContext(ctx, "xrandr", "--query")
+	cmd := exec.CommandContext(ctx, "xrandr", "--current")
 	output, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("xrandr --query: %w", err)
+		return nil, fmt.Errorf("xrandr --current: %w", err)
 	}
 
 	return parseXrandr(string(output))
 }
 
-// parseXrandr parses the text output of `xrandr --query` into Monitor structs.
+// parseXrandr parses the text output of `xrandr --current` into Monitor structs.
 func parseXrandr(output string) ([]Monitor, error) {
 	var monitors []Monitor
 	var current *Monitor

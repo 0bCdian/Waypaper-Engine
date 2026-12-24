@@ -115,9 +115,7 @@ func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 	// the assertion is deterministic: onTick is what actually updates
 	// SlotStartedAt via setSlotDeadline, so calling it straight is the most
 	// direct way to exercise that path.
-	monitors, err := monMgr.GetMonitors(ctx)
-	require.NoError(t, err)
-	applied := mgr.onTick(ctx, 2, 1, monitors, monitor.Target{Monitors: []string{"DP-1"}})
+	applied := mgr.onTick(ctx, 2, 1, monitor.Target{Monitors: []string{"DP-1"}})
 	require.True(t, applied, "onTick should have applied the next image")
 
 	instAfterTick := stateStore.GetActivePlaylistByID(2)
