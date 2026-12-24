@@ -11,7 +11,7 @@ function BottomDock({ currentPage, totalPages, handlePageChange }: Props) {
   return (
     <div
       data-prevent-gallery-marquee
-      className="shrink-0 min-w-0 overflow-x-clip overflow-y-visible wp-bottom-dock neo-bottom-dock"
+      className="shrink-0 min-w-0 overflow-x-clip overflow-y-visible"
     >
       {/* Pagination row */}
       {totalPages > 1 && (

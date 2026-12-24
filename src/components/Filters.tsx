@@ -421,11 +421,8 @@ function Filters() {
   /* react-select classNames — neo-rs-* classes are scoped to [data-design="neobrutalist"], no-ops in modern */
   const filterSelectClassNames = useMemo(
     () => ({
-      control: ({ isFocused }: { isFocused: boolean }) =>
-        [
-          "neo-rs-control flex min-h-10 flex-wrap items-center gap-1 bg-transparent px-2 py-1",
-          isFocused ? "neo-rs-control--focused" : "",
-        ].join(" "),
+      control: () =>
+        "neo-rs-control flex min-h-10 flex-wrap items-center gap-1 bg-transparent px-2 py-1",
       valueContainer: () => "flex flex-1 flex-wrap gap-1 py-0.5",
       multiValue: ({ isFocused }: { isFocused: boolean }) =>
         cn(
