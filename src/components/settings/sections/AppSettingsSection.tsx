@@ -1,10 +1,11 @@
 import type React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useDesignSystemStore, type UiScale, UI_SCALE_VALUES } from "@/stores/designSystemStore";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useShallow } from "zustand/react/shallow";
+import { DraftInput } from "../DraftInput";
 import { InlineThemeSelector } from "../InlineThemeSelector";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
 import { useSearchTarget } from "../useSearchTarget";
@@ -168,70 +169,33 @@ const FONT_PRESET_CHOICES: { value: FontPreset; title: string; fontFamily?: stri
   { value: "custom", title: "Custom" },
 ];
 
+const CUSTOM_FONT_FIELDS = [
+  {
+    id: "font-custom-body",
+    key: "font_family_body",
+    label: "Body",
+    placeholder: '"Fira Sans", sans-serif',
+  },
+  {
+    id: "font-custom-display",
+    key: "font_family_display",
+    label: "Display / headings",
+    placeholder: '"Fraunces", serif',
+  },
+  {
+    id: "font-custom-mono",
+    key: "font_family_mono",
+    label: "Monospace",
+    placeholder: '"IBM Plex Mono", monospace',
+  },
+] as const;
+
 const TypographySection: React.FC<{
   config: UnifiedConfig | null;
   saveConfigSection: (section: ConfigSection, data: Record<string, unknown>) => Promise<void>;
 }> = ({ config, saveConfigSection }) => {
   const section: ConfigSection = "app";
   const preset = normalizeFontPreset(config?.app?.font_preset);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const [customBody, setCustomBody] = useState(() => config?.app?.font_family_body ?? "");
-  const [customDisplay, setCustomDisplay] = useState(() => config?.app?.font_family_display ?? "");
-  const [customMono, setCustomMono] = useState(() => config?.app?.font_family_mono ?? "");
-
-  const prevFontCfgRef = useRef({
-    body: config?.app?.font_family_body ?? "",
-    display: config?.app?.font_family_display ?? "",
-    mono: config?.app?.font_family_mono ?? "",
-  });
-  const cfgBody = config?.app?.font_family_body ?? "";
-  const cfgDisplay = config?.app?.font_family_display ?? "";
-  const cfgMono = config?.app?.font_family_mono ?? "";
-  if (
-    prevFontCfgRef.current.body !== cfgBody ||
-    prevFontCfgRef.current.display !== cfgDisplay ||
-    prevFontCfgRef.current.mono !== cfgMono
-  ) {
-    prevFontCfgRef.current = { body: cfgBody, display: cfgDisplay, mono: cfgMono };
-    setCustomBody(cfgBody);
-    setCustomDisplay(cfgDisplay);
-    setCustomMono(cfgMono);
-  }
-
-  const latestCustom = useRef({
-    body: customBody,
-    display: customDisplay,
-    mono: customMono,
-  });
-  useEffect(() => {
-    latestCustom.current = {
-      body: customBody,
-      display: customDisplay,
-      mono: customMono,
-    };
-  });
-
-  const scheduleCustomSave = useCallback(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      debounceRef.current = null;
-      const { body, display, mono } = latestCustom.current;
-      void saveConfigSection(section, {
-        font_preset: "custom",
-        font_family_body: body,
-        font_family_display: display,
-        font_family_mono: mono,
-      });
-    }, 300);
-  }, [saveConfigSection]);
-
-  useEffect(
-    () => () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    },
-    [],
-  );
 
   const setPreset = (value: FontPreset) => {
     void saveConfigSection(section, { font_preset: value });
@@ -271,66 +235,25 @@ const TypographySection: React.FC<{
 
       {preset === "custom" && (
         <div className="space-y-3">
-          <div>
-            <label
-              className="mb-1 block text-xs font-medium"
-              style={{ color: "var(--wp-text-muted)" }}
-              htmlFor="font-custom-body"
-            >
-              Body
-            </label>
-            <input
-              id="font-custom-body"
-              type="text"
-              className="input input-bordered input-sm w-full font-mono text-xs"
-              value={customBody}
-              onChange={(e) => {
-                setCustomBody(e.target.value);
-                scheduleCustomSave();
-              }}
-              placeholder='"Fira Sans", sans-serif'
-            />
-          </div>
-          <div>
-            <label
-              className="mb-1 block text-xs font-medium"
-              style={{ color: "var(--wp-text-muted)" }}
-              htmlFor="font-custom-display"
-            >
-              Display / headings
-            </label>
-            <input
-              id="font-custom-display"
-              type="text"
-              className="input input-bordered input-sm w-full font-mono text-xs"
-              value={customDisplay}
-              onChange={(e) => {
-                setCustomDisplay(e.target.value);
-                scheduleCustomSave();
-              }}
-              placeholder='"Fraunces", serif'
-            />
-          </div>
-          <div>
-            <label
-              className="mb-1 block text-xs font-medium"
-              style={{ color: "var(--wp-text-muted)" }}
-              htmlFor="font-custom-mono"
-            >
-              Monospace
-            </label>
-            <input
-              id="font-custom-mono"
-              type="text"
-              className="input input-bordered input-sm w-full font-mono text-xs"
-              value={customMono}
-              onChange={(e) => {
-                setCustomMono(e.target.value);
-                scheduleCustomSave();
-              }}
-              placeholder='"IBM Plex Mono", monospace'
-            />
-          </div>
+          {CUSTOM_FONT_FIELDS.map(({ id, key, label, placeholder }) => (
+            <div key={key}>
+              <label
+                className="mb-1 block text-xs font-medium"
+                style={{ color: "var(--wp-text-muted)" }}
+                htmlFor={id}
+              >
+                {label}
+              </label>
+              <DraftInput
+                id={id}
+                type="text"
+                className="input input-bordered input-sm w-full font-mono text-xs"
+                value={config?.app?.[key] ?? ""}
+                onCommit={(value) => void saveConfigSection(section, { [key]: value })}
+                placeholder={placeholder}
+              />
+            </div>
+          ))}
         </div>
       )}
     </div>
