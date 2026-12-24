@@ -150,8 +150,9 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 // Random handles POST /wallpaper/random.
 func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Monitor string              `json:"monitor"`
-		Mode    monitor.MonitorMode `json:"mode"`
+		Monitor  string              `json:"monitor"`
+		Monitors []string            `json:"monitors,omitempty"`
+		Mode     monitor.MonitorMode `json:"mode"`
 	}
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		// Allow empty body — use defaults.
@@ -183,7 +184,7 @@ func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 
 	img := &result.Data[0]
 
-	monitors, err := h.resolveMonitors(r.Context(), nil, req.Monitor)
+	monitors, err := h.resolveMonitors(r.Context(), req.Monitors, req.Monitor)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -326,7 +327,7 @@ func (h *WallpaperHandler) resolveMonitors(ctx context.Context, names []string, 
 		for _, name := range names {
 			mon, err := h.monitorManager.GetMonitorByName(ctx, name)
 			if err != nil {
-				slog.Warn("skipping unavailable monitor from history replay", "name", name, "error", err)
+				slog.Warn("skipping unavailable monitor", "name", name, "error", err)
 				continue
 			}
 			resolved = append(resolved, mon)

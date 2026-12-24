@@ -8,8 +8,6 @@ import { notifyWallpaperApplyFailed } from "./daemonUserFacingError";
 
 export function applyToSelectedMonitors(imageId: number) {
   const { monitorSelection } = useMonitorStore.getState();
-  const monitor =
-    monitorSelection.selectedMonitors.length === 1 ? monitorSelection.selectedMonitors[0] : "*";
   const media = (
     useImagesStore.getState().imagesMap.get(imageId)?.media_type || "image"
   ).toLowerCase();
@@ -24,7 +22,12 @@ export function applyToSelectedMonitors(imageId: number) {
       );
   }
   void daemonClient
-    .setWallpaper(imageId, monitor, isExtendUnsupported ? "clone" : monitorSelection.mode)
+    .setWallpaper(
+      imageId,
+      undefined,
+      isExtendUnsupported ? "clone" : monitorSelection.mode,
+      monitorSelection.selectedMonitors,
+    )
     .catch(notifyWallpaperApplyFailed);
 }
 

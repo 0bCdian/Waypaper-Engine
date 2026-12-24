@@ -50,8 +50,13 @@ const electronAPI = {
         mode: mode || "individual",
         monitors,
       }),
-    setRandomWallpaper: (monitor?: string, mode?: MonitorMode) =>
-      invoke({ type: "random_wallpaper", monitor: monitor || "*", mode: mode || "individual" }),
+    setRandomWallpaper: (monitor?: string, mode?: MonitorMode, monitors?: string[]) =>
+      invoke({
+        type: "random_wallpaper",
+        monitor: monitor || "*",
+        mode: mode || "individual",
+        monitors,
+      }),
 
     getPlaylists: () => invoke({ type: "get_playlists" }),
     getPlaylist: (id: number) => invoke({ type: "get_playlist", id }),

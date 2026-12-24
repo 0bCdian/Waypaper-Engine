@@ -658,11 +658,12 @@ function WallhavenPage() {
                     }}
                     onSet={(monitor, mode) => void downloadImportAndSet(wp, monitor, mode)}
                     onApply={() => {
-                      const monitor =
-                        (monitorSelection.selectedMonitors.length === 1
-                          ? monitorSelection.selectedMonitors[0]
-                          : undefined) ?? "*";
-                      void downloadImportAndSet(wp, monitor, monitorSelection.mode);
+                      void downloadImportAndSet(
+                        wp,
+                        "*",
+                        monitorSelection.mode,
+                        monitorSelection.selectedMonitors,
+                      );
                     }}
                   />
                 ))}

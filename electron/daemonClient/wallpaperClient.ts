@@ -31,10 +31,12 @@ export class WallpaperClient {
   async setRandomWallpaper(
     monitor: string = "*",
     mode: MonitorMode = "individual",
+    monitors?: string[],
   ): Promise<SetWallpaperResponse> {
     return this.t.request<SetWallpaperResponse>("POST", "/wallpaper/random", {
       monitor,
       mode,
+      monitors,
     });
   }
 }
