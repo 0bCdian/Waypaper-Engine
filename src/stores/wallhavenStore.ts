@@ -232,8 +232,6 @@ interface WallhavenActions {
   toggleRatio: (label: string) => void;
   /** Set the active color filter (hex without #), or null to clear. */
   setColor: (color: string | null) => void;
-  /** Mark a wallhaven ID as downloaded and persist to localStorage. */
-  addDownloadedId: (id: string) => void;
   /** Toggle the "hide already-downloaded" toolbar switch. */
   setHideDownloaded: (v: boolean) => void;
 }
@@ -328,7 +326,7 @@ async function downloadAndImportWallpaper(wp: WallhavenWallpaper): Promise<numbe
 
   if (!batchId) throw new Error("Import did not return a batch_id");
 
-  return new Promise<number>((resolve, reject) => {
+  const imageId = await new Promise<number>((resolve, reject) => {
     const timeout = setTimeout(() => {
       dispose?.();
       reject(new Error("Timed out waiting for image processing"));
@@ -348,6 +346,13 @@ async function downloadAndImportWallpaper(wp: WallhavenWallpaper): Promise<numbe
       }
     });
   });
+
+  useWallhavenStore.setState((s) => {
+    const downloadedIds = new Set(s.downloadedIds).add(wp.id);
+    persistDownloadedIds(downloadedIds);
+    return { downloadedIds };
+  });
+  return imageId;
 }
 
 const BATCH_CONCURRENCY = 3;
@@ -557,46 +562,7 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
     set({ downloadingIds: new Set([...downloadingIds, wp.id]) });
 
     try {
-      const detail = await fetchWallhavenDetail(wp.id);
-      const tags = detail?.tags?.map((t) => t.name) ?? wp.tags?.map((t) => t.name) ?? [];
-      const colors = detail?.colors ?? wp.colors ?? [];
-
-      const tmpPath = await window.API_RENDERER.wallhaven.download(wp.path);
-
-      const importResult = await daemonClient.importImages([tmpPath]);
-      const batchId =
-        importResult && typeof importResult === "object" && "batch_id" in importResult
-          ? (importResult as { batch_id: string }).batch_id
-          : null;
-
-      if (!batchId) {
-        fail("import did not start");
-        return null;
-      }
-
-      return await new Promise<number | null>((resolve) => {
-        const timeout = setTimeout(() => {
-          dispose?.();
-          fail("import timed out");
-          resolve(null);
-        }, 30000);
-
-        let dispose: (() => void) | null = null;
-        dispose = daemonClient.on("image_processed", (data: unknown) => {
-          const payload = data as {
-            batch_id: string;
-            image?: { id: number };
-          };
-          if (payload.batch_id === batchId && payload.image?.id) {
-            clearTimeout(timeout);
-            if (tags.length > 0 || colors.length > 0) {
-              void patchImageMetadata(payload.image.id, tags, colors);
-            }
-            dispose?.();
-            resolve(payload.image.id);
-          }
-        });
-      });
+      return await downloadAndImportWallpaper(wp);
     } catch (err) {
       logger.error("Wallhaven download failed:", err);
       fail(err instanceof Error ? err.message : "unknown error");
@@ -740,14 +706,6 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
         infiniteHighestPage: 0,
         selectedWallpapers: new Set(),
       };
-    }),
-
-  addDownloadedId: (id) =>
-    set((s) => {
-      const next = new Set(s.downloadedIds);
-      next.add(id);
-      persistDownloadedIds(next);
-      return { downloadedIds: next };
     }),
 
   setHideDownloaded: (v) => set({ hideDownloaded: v }),
