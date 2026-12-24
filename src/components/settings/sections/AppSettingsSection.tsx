@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useDesignSystemStore, type UiScale, UI_SCALE_VALUES } from "@/stores/designSystemStore";
+import { useTheme } from "@/contexts/ThemeContext";
 import { useShallow } from "zustand/react/shallow";
 import { InlineThemeSelector } from "../InlineThemeSelector";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
@@ -28,6 +29,9 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       })),
     );
   const section: ConfigSection = "app";
+  const { currentTheme, currentThemeMeta } = useTheme();
+  const uiScale = useDesignSystemStore((s) => s.uiScale);
+  const fontPreset = normalizeFontPreset(config?.app?.font_preset);
 
   const handleChange = async (key: string, value: unknown) => {
     await saveConfigSection(section, { [key]: value });
@@ -44,15 +48,27 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       {/* ── Theme & Appearance ─────────────────────────── */}
       <SettingSectionHeader title="Theme & Appearance" />
 
-      <CollapsibleSetting settingKey="theme" label="Application Theme">
+      <CollapsibleSetting
+        settingKey="theme"
+        label="Application Theme"
+        value={currentThemeMeta?.displayName ?? currentTheme}
+      >
         <InlineThemeSelector onThemeChange={(themeName) => handleChange("theme", themeName)} />
       </CollapsibleSetting>
 
-      <CollapsibleSetting settingKey="font_preset" label="Typography">
+      <CollapsibleSetting
+        settingKey="font_preset"
+        label="Typography"
+        value={FONT_PRESET_CHOICES.find((o) => o.value === fontPreset)?.title}
+      >
         <TypographySection config={config} saveConfigSection={saveConfigSection} />
       </CollapsibleSetting>
 
-      <CollapsibleSetting settingKey="ui_scale" label="UI Scale">
+      <CollapsibleSetting
+        settingKey="ui_scale"
+        label="UI Scale"
+        value={UI_SCALE_OPTIONS.find((o) => o.value === uiScale)?.label}
+      >
         <UiScaleSection />
       </CollapsibleSetting>
 
@@ -116,8 +132,9 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
 const CollapsibleSetting: React.FC<{
   settingKey: string;
   label: string;
+  value: string | undefined;
   children: React.ReactNode;
-}> = ({ settingKey, label, children }) => {
+}> = ({ settingKey, label, value, children }) => {
   const [open, setOpen] = useState(false);
   const { ref, isTarget } = useSearchTarget(settingKey);
   if (isTarget && !open) setOpen(true);
@@ -128,12 +145,13 @@ const CollapsibleSetting: React.FC<{
         <button
           type="button"
           aria-expanded={open}
-          className="w-full flex items-center justify-between py-4 border-b border-base-content/5 group"
+          className="w-full flex items-center gap-3 py-4 border-b border-base-content/5 group"
           onClick={() => setOpen((v) => !v)}
         >
-          <div className="text-sm font-medium text-base-content">{label}</div>
+          <span className="text-sm font-medium text-base-content">{label}</span>
+          <span className="ml-auto truncate text-sm text-muted">{value}</span>
           <svg
-            className={cn("w-4 h-4 text-faint transition-transform", open && "rotate-180")}
+            className={cn("size-4 shrink-0 text-faint transition-transform", open && "rotate-180")}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -231,7 +249,7 @@ const TypographySection: React.FC<{
           <label
             key={opt.value}
             className={cn(
-              "flex cursor-pointer gap-3 rounded-lg border p-3 text-left transition-colors",
+              "flex cursor-pointer items-center gap-3 rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] p-3 text-left transition-colors",
               preset === opt.value
                 ? "border-primary bg-primary/5"
                 : "border-base-content/10 hover:border-base-content/20",
@@ -241,7 +259,7 @@ const TypographySection: React.FC<{
               type="radio"
               name="app-font-preset"
               aria-label={opt.title}
-              className="radio radio-primary mt-0.5 shrink-0"
+              className="radio radio-primary shrink-0"
               checked={preset === opt.value}
               onChange={() => setPreset(opt.value)}
             />
@@ -348,7 +366,7 @@ const UiScaleSection: React.FC = () => {
           type="button"
           onClick={() => setUiScale(opt.value)}
           className={cn(
-            "flex-1 min-w-[5rem] flex flex-col items-center gap-0.5 rounded-lg border py-2.5 px-3 text-center text-sm transition-colors",
+            "flex-1 min-w-[5rem] flex flex-col items-center gap-0.5 rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] py-2.5 px-3 text-center text-sm transition-colors",
             uiScale === opt.value
               ? "border-primary bg-primary/5 text-base-content"
               : "border-base-content/10 hover:border-base-content/20 text-base-content",
@@ -414,7 +432,7 @@ const DesignSystemSection: React.FC = () => {
               <input
                 type="range"
                 min={1}
-                max={6}
+                max={8}
                 step={1}
                 className="range range-primary range-sm w-full @md:w-28"
                 value={neoConfig.shadowOffsetX}

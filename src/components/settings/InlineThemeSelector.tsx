@@ -51,9 +51,6 @@ interface InlineThemeSelectorProps {
   onThemeChange?: (themeName: string) => void;
 }
 
-const PILLS_SCROLL_CLASS =
-  "max-h-[min(50vh,24rem)] overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]";
-
 const TONE_OPTIONS: { id: ToneFilterId; label: string; hint: string }[] = [
   { id: "all", label: "All", hint: "Every theme" },
   { id: "light", label: "Light", hint: "Light & mixed-tone themes" },
@@ -197,18 +194,13 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
         </div>
       ) : (
         <>
-          <div
-            className={cn(
-              "flex flex-col gap-4 border-t border-base-content/10 pt-3",
-              PILLS_SCROLL_CLASS,
-            )}
-          >
+          <div className="flex flex-col gap-4 border-t border-base-content/10 pt-3">
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-2">
                 <span className="text-2xs font-semibold uppercase tracking-wider text-faint">
                   {group.label}
                 </span>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-3">
                   {group.themes.map((theme) => (
                     <ThemePill
                       key={theme.name}

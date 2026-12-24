@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 vi.mock("../InlineThemeSelector", () => ({
@@ -10,7 +11,7 @@ vi.mock("../InlineThemeSelector", () => ({
 import { SettingsTabs } from "../SettingsTabs";
 
 async function search(term: string) {
-  await userEvent.type(screen.getByPlaceholderText("Search settings..."), term);
+  await userEvent.type(screen.getByPlaceholderText("Search settings"), term);
 }
 
 describe("settings search", () => {
@@ -27,7 +28,7 @@ describe("settings search", () => {
       { name: "wal-qt", available: true },
     ] as never);
     await useSettingsStore.getState().loadConfig();
-    render(<SettingsTabs isModal />);
+    render(<SettingsTabs isModal />, { wrapper: ThemeProvider });
   });
 
   it("changes section only once a result is chosen, then goes to its row", async () => {

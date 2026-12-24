@@ -388,12 +388,13 @@
 
 [data-design="neobrutalist"] .tabs-box .tab {
   border-radius: var(--neo-radius);
-  border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.5);
+  border: var(--neo-border-width) solid transparent;
+  font-size: 0.75rem;
 }
 
 [data-design="neobrutalist"] .tabs-box .tab.tab-active {
-  box-shadow: var(--neo-shadow-x) var(--neo-shadow-y) 0 0
-    oklch(from var(--color-base-content) l c h / 0.5);
+  border-color: var(--wp-border-color);
+  box-shadow: none;
 }
 
 /* ── Alerts ────────────────────────────────────────────────────── */
@@ -1197,8 +1198,8 @@
   border: var(--neo-border-width) solid transparent;
   font-family: var(--font-display, "Space Grotesk Variable", system-ui, sans-serif);
   font-weight: 800;
-  font-size: 0.63rem;
-  letter-spacing: 0.07em;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: oklch(from var(--color-base-content) l c h / 0.7);
   background: transparent;
@@ -1226,8 +1227,8 @@
   border-left: var(--neo-border-width) solid oklch(from var(--color-primary) l c h);
   font-family: var(--font-display, "Space Grotesk Variable", system-ui, sans-serif);
   font-weight: 900;
-  font-size: 0.63rem;
-  letter-spacing: 0.07em;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: oklch(from var(--color-base-content) l c h);
   background: linear-gradient(
