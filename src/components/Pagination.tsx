@@ -1,4 +1,3 @@
-import "../custom.css";
 import { cn } from "../utils/cn";
 import { pageSlots } from "../utils/pageSlots";
 

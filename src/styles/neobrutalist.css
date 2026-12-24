@@ -6,12 +6,8 @@
  * by CSS custom properties that the designSystemStore sets on :root.
  */
 
-/* ── Configurable design tokens (defaults: 4px border, 8px hard black shadow) ─ */
+/* ── Design tokens (offsets, border and radius are set by designSystemStore) ── */
 [data-design="neobrutalist"] {
-  --neo-shadow-x: 8px;
-  --neo-shadow-y: 8px;
-  --neo-border-width: 4px;
-  --neo-radius: 0rem;
   --neo-shadow-color: #000000;
   --neo-shadow-small: calc(var(--neo-shadow-x) / 4) calc(var(--neo-shadow-y) / 4) 0 0
     var(--neo-shadow-color);
@@ -71,8 +67,7 @@
 
 /* ── Inputs & Selects ──────────────────────────────────────────── */
 [data-design="neobrutalist"] .input,
-[data-design="neobrutalist"] .select,
-[data-design="neobrutalist"] .textarea {
+[data-design="neobrutalist"] .select {
   border-color: var(--wp-border-color);
   box-shadow: var(--wp-elev-1);
   font-weight: 700;
@@ -80,8 +75,7 @@
 }
 
 [data-design="neobrutalist"] .input:focus,
-[data-design="neobrutalist"] .select:focus,
-[data-design="neobrutalist"] .textarea:focus {
+[data-design="neobrutalist"] .select:focus {
   transform: translate(-1px, -1px);
   box-shadow: var(--wp-elev-2);
 }
@@ -104,8 +98,7 @@
     background 0.3s ease-out;
 }
 
-[data-design="neobrutalist"] .modal[open] .modal-backdrop,
-[data-design="neobrutalist"] .modal.modal-open .modal-backdrop {
+[data-design="neobrutalist"] .modal[open] .modal-backdrop {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   background: rgba(0, 0, 0, 0.4);
@@ -140,25 +133,7 @@
   stroke-width: 3;
 }
 
-/* ── Modal header (title bar) ───────────────────────────────────── */
-[data-design="neobrutalist"] .wp-modal__header--bar {
-  background: oklch(from var(--color-base-200) l c h);
-  border-bottom: var(--wp-border-w) solid var(--wp-border-color);
-}
-
-/* ── Navbar ────────────────────────────────────────────────────── */
-[data-design="neobrutalist"] .navbar {
-  background: oklch(from var(--color-base-200) l c h);
-  border-bottom: var(--wp-border-w) solid oklch(from var(--color-base-content) l c h / 0.7);
-}
-
-/* ── Drawer / Sidebar — Structural Editorial (plate on void) ───── */
-[data-design="neobrutalist"] .drawer-side > *:not(.drawer-overlay) {
-  background: oklch(from var(--color-base-100) l c h);
-  border-right: var(--wp-border-w) solid var(--neo-shadow-color);
-  box-shadow: var(--neo-shadow-x) 0 0 0 oklch(from var(--color-base-content) l c h / 0.12);
-}
-
+/* ── Sidebar — Structural Editorial (plate on void) ─────────────── */
 /* Level-1 plate: warm surface + undeniable right edge + step into main canvas */
 [data-design="neobrutalist"] aside.neo-sidebar {
   --neo-sidebar-plate: oklch(from var(--color-base-100) l c h);
@@ -422,34 +397,6 @@
   text-transform: uppercase;
 }
 
-/* ── Menu items ────────────────────────────────────────────────── */
-[data-design="neobrutalist"] .menu li > a {
-  border-radius: var(--neo-radius);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-/* ── Tooltip ───────────────────────────────────────────────────── */
-[data-design="neobrutalist"] .tooltip::before,
-[data-design="neobrutalist"] .tooltip::after {
-  z-index: 100;
-}
-
-[data-design="neobrutalist"] .tooltip::before {
-  border-radius: var(--neo-radius);
-  border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.85);
-  box-shadow: 3px 3px 0 0 oklch(from var(--color-base-content) l c h / 0.5);
-  font-weight: 700;
-  /* Explicit surface colors so tooltip text stays readable on Gruvbox etc. */
-  background-color: var(--color-neutral);
-  color: var(--color-neutral-content);
-}
-
-[data-design="neobrutalist"] .tooltip::after {
-  border-top-color: var(--color-neutral);
-}
-
 /* ── Dropdown ──────────────────────────────────────────────────── */
 [data-design="neobrutalist"] .dropdown-content {
   border-radius: var(--neo-radius);
@@ -472,25 +419,8 @@
   letter-spacing: 0.04em;
 }
 
-[data-design="neobrutalist"] .divider {
-  border-color: oklch(from var(--color-base-content) l c h / 0.6);
-}
-
 [data-design="neobrutalist"] .label {
   font-weight: 700;
-}
-
-/* ── Collapse ──────────────────────────────────────────────────── */
-[data-design="neobrutalist"] .collapse {
-  border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.7);
-  border-radius: var(--neo-radius);
-  box-shadow: var(--neo-shadow-x) var(--neo-shadow-y) 0 0
-    oklch(from var(--color-base-content) l c h / 0.3);
-}
-
-[data-design="neobrutalist"] .collapse-title {
-  font-weight: 800;
-  text-transform: uppercase;
 }
 
 /* ── Custom Scrollbar (neobrutalist-scoped) ───────────────────
@@ -574,18 +504,6 @@
 
 [data-design="neobrutalist"] .neo-icon-box:hover {
   box-shadow: var(--wp-elev-2);
-}
-
-/* Polaroid frame when using <Card polaroid> without .neo-polaroid (e.g. future light-mode path) */
-[data-design="neobrutalist"] .wp-card--polaroid:not(.neo-polaroid) {
-  padding: 12px 12px 32px;
-  background:
-    linear-gradient(transparent, oklch(from var(--color-base-content) l c h / 0.04)),
-    var(--color-base-100);
-}
-
-[data-design="neobrutalist"] .wp-card--polaroid:not(.neo-polaroid) :where(img, video) {
-  border: 2px solid oklch(from var(--color-base-content) l c h / 0.1);
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -854,23 +772,6 @@
   margin-bottom: 0;
 }
 
-/* Gallery filter search (react-select unstyled control — classes from Filters.tsx) */
-[data-design="neobrutalist"] .neo-rs-control {
-  border-radius: var(--neo-radius);
-  border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.85);
-  box-shadow: var(--neo-shadow-x) var(--neo-shadow-y) 0 0 var(--neo-shadow-color);
-  background: oklch(from var(--color-base-100) l c h);
-  transition:
-    box-shadow 0.1s ease,
-    transform 0.1s ease;
-}
-
-[data-design="neobrutalist"] .neo-rs-control.neo-rs-control--focused {
-  transform: translate(-1px, -1px);
-  box-shadow: calc(var(--neo-shadow-x) + 2px) calc(var(--neo-shadow-y) + 2px) 0 0
-    var(--neo-shadow-color);
-}
-
 /* Outer shell: one frame for search icon + creatable select + trailing actions */
 [data-design="neobrutalist"] .neo-rs-control-wrapper {
   display: flex;
@@ -899,16 +800,8 @@
   min-height: 2.25rem;
   align-self: stretch;
   align-items: center;
-  border: none;
-  box-shadow: none;
-  background: transparent;
   padding-inline: 0.5rem;
   padding-block: 0;
-}
-
-[data-design="neobrutalist"] .neo-rs-control-wrapper .neo-rs-control.neo-rs-control--focused {
-  transform: none;
-  box-shadow: none;
 }
 
 [data-design="neobrutalist"] .neo-search-inline-icon {
@@ -957,13 +850,6 @@
   background: oklch(from var(--color-base-200) l c h);
   outline: 2px solid oklch(from var(--color-base-content) l c h / 0.35);
   outline-offset: -2px;
-}
-
-/* Bottom dock – pagination + playlist shelf (paper continues; no top hairline) */
-[data-design="neobrutalist"] .neo-bottom-dock {
-  background: transparent;
-  overflow-x: clip;
-  overflow-y: visible;
 }
 
 /* ══════════════════════════════════════════════════════════════════
@@ -1079,7 +965,7 @@
   background: oklch(from var(--color-base-100) l c h);
   border: var(--neo-border-width) solid oklch(from var(--color-base-content) l c h / 0.7);
   border-radius: var(--neo-radius);
-  box-shadow: var(--neo-shadow-x, 4px) var(--neo-shadow-y, 4px) 0
+  box-shadow: var(--neo-shadow-x) var(--neo-shadow-y) 0
     oklch(from var(--color-base-content) l c h / 0.25);
 }
 
@@ -1092,7 +978,7 @@
 }
 
 [data-design="neobrutalist"] .context-menu .context-menu-separator {
-  height: calc(var(--neo-border-width, 2px) - 1px);
+  height: calc(var(--neo-border-width) - 1px);
   min-height: 1px;
   background: oklch(from var(--color-base-content) l c h / 0.3);
 }

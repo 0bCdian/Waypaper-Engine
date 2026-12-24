@@ -1,10 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-vi.mock("../../contexts/ThemeContext", () => ({
-  useTheme: () => ({ currentTheme: "dark", isDarkMode: true }),
-}));
-
 vi.mock("../layout/ModernSidebar", () => ({
   IconRailSidebar: () => <div data-testid="icon-rail">IconRail</div>,
 }));
