@@ -20,7 +20,6 @@ import (
 	"waypaper-engine/daemon/internal/handler/httpjson"
 	img "waypaper-engine/daemon/internal/image"
 	"waypaper-engine/daemon/internal/store"
-	"waypaper-engine/daemon/internal/system"
 	"waypaper-engine/daemon/internal/wallpaper"
 )
 
@@ -326,7 +325,6 @@ func (h *ImageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// If name is being patched, perform the filesystem rename atomically with the DB update.
 	if rawName, ok := updates["name"]; ok {
 		name, _ := rawName.(string)
 		name = strings.TrimSpace(name)
@@ -349,37 +347,7 @@ func (h *ImageHandler) Update(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if name != current.Name {
-			// Auto-suffix for uniqueness.
-			finalName := name
-			for i := 1; ; i++ {
-				taken, err := h.store.IsNameTaken(r.Context(), finalName, id)
-				if err != nil {
-					httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-					return
-				}
-				if !taken {
-					break
-				}
-				finalName = fmt.Sprintf("%s_%d", name, i)
-			}
-
-			ext := filepath.Ext(current.Path)
-			newPath := filepath.Join(filepath.Dir(current.Path), finalName+ext)
-			newPath = system.UniquePath(newPath)
-
-			if err := os.Rename(current.Path, newPath); err != nil {
-				httpjson.WriteErrorf(w, http.StatusInternalServerError, "rename file: %v", err)
-				return
-			}
-
-			// Carry the resolved name and new path into the store update.
-			updates["name"] = finalName
-			updates["path"] = newPath
-		} else {
-			// Name unchanged — remove to avoid a no-op write.
-			delete(updates, "name")
-		}
+		updates["name"] = name
 	}
 
 	image, err := h.store.Update(r.Context(), id, updates)

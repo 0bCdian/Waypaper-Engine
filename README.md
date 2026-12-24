@@ -57,7 +57,7 @@ The big shift is replacing the old **Node.js** backend with a **Go daemon**: one
 ## Features
 
 - **Multiple backends** — awww, hyprpaper, swaybg, feh, mpvpaper, or wal-qt; auto mode can pick a working backend from a priority list. More to come if requested!
-- **Beautiful Gallery** — Multi-resolution thumbs, detail sidebar (tags, metadata, rename on disk; playlists keep stable image IDs), folders, advanced filters, and so much more!
+- **Beautiful Gallery** — Multi-resolution thumbs, detail sidebar (tags, metadata, rename), folders, advanced filters, and so much more!
 - **Playlists** — Time-of-day, daily, interval, or static; per-monitor;
 - **Wallhaven** — Search, favorites, and downloads into the library from inside the app.
 - **Drag and drop (and pickers)** — Drop **images** (e.g. JPG, PNG, GIF, WebP, BMP, SVG, TIFF), **videos** (e.g. MP4, WebM, MKV, MOV), **folders**, a **`waypaper.json` / `project.json`** web wallpaper manifest, or an **`https://` URL**; Shadertoy **`.json`** exports can open in Shader Studio.

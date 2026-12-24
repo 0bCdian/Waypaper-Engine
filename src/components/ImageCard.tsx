@@ -72,12 +72,8 @@ function ImageCard({ Image }: ImageCardProps) {
   const handleRenameSubmit = useCallback(
     async (newName: string) => {
       try {
-        const updated = await useImagesStore.getState().renameImage(Image.id, newName);
-        if (updated.name !== newName) {
-          addToast(`Renamed to "${updated.name}" (original name was taken)`, "info", 3000);
-        } else {
-          addToast("Image renamed", "success", 2000);
-        }
+        await useImagesStore.getState().renameImage(Image.id, newName);
+        addToast("Image renamed", "success", 2000);
       } catch {
         addToast("Failed to rename image", "error");
       }

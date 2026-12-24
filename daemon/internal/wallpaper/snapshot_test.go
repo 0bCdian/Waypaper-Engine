@@ -73,9 +73,6 @@ func (m *snapshotMockImageStore) UpdateAll(context.Context, map[string]any) (int
 }
 func (m *snapshotMockImageStore) GetAllTags(context.Context) ([]string, error) { return nil, nil }
 func (m *snapshotMockImageStore) Count(context.Context) (int, error)           { return 0, nil }
-func (m *snapshotMockImageStore) IsNameTaken(context.Context, string, int) (bool, error) {
-	return false, nil
-}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -573,10 +570,6 @@ func (f *failingImageStore) UpdateAll(context.Context, map[string]any) (int, err
 }
 func (f *failingImageStore) GetAllTags(context.Context) ([]string, error) { return nil, nil }
 func (f *failingImageStore) Count(context.Context) (int, error)           { return 0, nil }
-func (f *failingImageStore) IsNameTaken(context.Context, string, int) (bool, error) {
-	return false, nil
-}
-
 func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "waypaper.json")
 	require.NoError(t, os.WriteFile(path, []byte(`{}`), 0o644))

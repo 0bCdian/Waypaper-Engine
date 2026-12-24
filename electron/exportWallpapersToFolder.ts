@@ -1,5 +1,5 @@
 import { copyFile, cp, mkdir, stat } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { extname, join } from "node:path";
 
 /** Renderer `atom://` paths → absolute filesystem paths. */
 export function atomPathToFs(p: string): string {
@@ -69,8 +69,7 @@ export async function exportWallpapersToDirectory(
         const srcFs = atomPathToFs(item.path);
         await stat(srcFs);
         const ext = extname(srcFs) || "";
-        const stem = basename(srcFs, ext) || sanitizeExportBaseName(item.name);
-        const fileName = uniqueExportName(usedNames, stem, ext);
+        const fileName = uniqueExportName(usedNames, item.name, ext);
         await copyFile(srcFs, join(destDir, fileName));
         exported += 1;
       }

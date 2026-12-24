@@ -33,15 +33,14 @@ var (
 // ---------------------------------------------------------------------------
 
 type MockImageStore struct {
-	GetAllFn      func(ctx context.Context, opts store.ImageQueryOpts) (*store.PaginatedResult[store.Image], error)
-	GetByIDFn     func(ctx context.Context, id int) (*store.Image, error)
-	CreateFn      func(ctx context.Context, images []store.Image) ([]store.Image, error)
-	UpdateFn      func(ctx context.Context, id int, updates map[string]any) (*store.Image, error)
-	DeleteFn      func(ctx context.Context, ids []int) (int, error)
-	UpdateAllFn   func(ctx context.Context, updates map[string]any) (int, error)
-	GetAllTagsFn  func(ctx context.Context) ([]string, error)
-	CountFn       func(ctx context.Context) (int, error)
-	IsNameTakenFn func(ctx context.Context, name string, excludeID int) (bool, error)
+	GetAllFn     func(ctx context.Context, opts store.ImageQueryOpts) (*store.PaginatedResult[store.Image], error)
+	GetByIDFn    func(ctx context.Context, id int) (*store.Image, error)
+	CreateFn     func(ctx context.Context, images []store.Image) ([]store.Image, error)
+	UpdateFn     func(ctx context.Context, id int, updates map[string]any) (*store.Image, error)
+	DeleteFn     func(ctx context.Context, ids []int) (int, error)
+	UpdateAllFn  func(ctx context.Context, updates map[string]any) (int, error)
+	GetAllTagsFn func(ctx context.Context) ([]string, error)
+	CountFn      func(ctx context.Context) (int, error)
 }
 
 func (m *MockImageStore) GetAll(ctx context.Context, opts store.ImageQueryOpts) (*store.PaginatedResult[store.Image], error) {
@@ -98,13 +97,6 @@ func (m *MockImageStore) Count(ctx context.Context) (int, error) {
 		return m.CountFn(ctx)
 	}
 	return 0, nil
-}
-
-func (m *MockImageStore) IsNameTaken(ctx context.Context, name string, excludeID int) (bool, error) {
-	if m.IsNameTakenFn != nil {
-		return m.IsNameTakenFn(ctx, name, excludeID)
-	}
-	return false, nil
 }
 
 // ---------------------------------------------------------------------------

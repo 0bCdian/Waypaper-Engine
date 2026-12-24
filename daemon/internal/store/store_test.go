@@ -562,26 +562,6 @@ func TestImageStore_Count(t *testing.T) {
 	assert.Equal(t, 5, count)
 }
 
-func TestImageStore_IsNameTaken(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	img := testutil.SampleImage(0)
-	img.Name = "test.jpg"
-	created, err := is.Create(ctx, []store.Image{img})
-	require.NoError(t, err)
-	id := created[0].ID
-
-	taken, err := is.IsNameTaken(ctx, "test.jpg", 0)
-	require.NoError(t, err)
-	assert.True(t, taken, "name should be taken when excludeID=0")
-
-	taken, err = is.IsNameTaken(ctx, "test.jpg", id)
-	require.NoError(t, err)
-	assert.False(t, taken, "name should not be taken when excluding own ID")
-}
-
 // ---------------------------------------------------------------------------
 // FolderStore
 // ---------------------------------------------------------------------------

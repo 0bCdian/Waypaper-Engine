@@ -174,43 +174,25 @@ func TestImageHandler_Tags(t *testing.T) {
 	assert.Equal(t, "city", tags[1])
 }
 
-func TestImageHandler_Update(t *testing.T) {
-	sample := testutil.SampleImage(42)
-	// Give the sample a distinct name so rename logic sees name != current.Name.
-	sample.Name = "old_name"
-	sample.Path = "/tmp/images/old_name.jpg"
-	sample.Format = "jpg"
-
+func TestImageHandler_UpdateRenamesOnlyInTheDatabase(t *testing.T) {
+	current := testutil.SampleImage(42)
+	current.Format = "jpg"
+	var updates map[string]any
 	imgStore := &testutil.MockImageStore{
-		GetByIDFn: func(_ context.Context, _ int) (*store.Image, error) {
-			return &sample, nil
-		},
-		IsNameTakenFn: func(_ context.Context, _ string, _ int) (bool, error) {
-			return false, nil
-		},
-		UpdateFn: func(_ context.Context, id int, updates map[string]any) (*store.Image, error) {
-			img := testutil.SampleImage(id)
-			if name, ok := updates["name"].(string); ok {
-				img.Name = name
-			}
-			return &img, nil
+		GetByIDFn: func(context.Context, int) (*store.Image, error) { return &current, nil },
+		UpdateFn: func(_ context.Context, _ int, u map[string]any) (*store.Image, error) {
+			updates = u
+			return &current, nil
 		},
 	}
 	h := NewImageHandler(imgStore, nil, nil, nil, nil, &testutil.MockBus{}, nil, nil)
 
-	// Use a name that does not require an actual os.Rename: patch with same
-	// name as current so the handler takes the no-op branch (delete from updates).
 	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPatch, "/images/42",
-		testutil.JSONBody(t, map[string]any{"name": "old_name"}))
-	r = testutil.WithChiURLParams(r, map[string]string{"id": "42"})
-	h.Update(w, r)
+	r := httptest.NewRequest(http.MethodPatch, "/images/42", testutil.JSONBody(t, map[string]any{"name": " Beach.jpg "}))
+	h.Update(w, testutil.WithChiURLParams(r, map[string]string{"id": "42"}))
 
 	assert.Equal(t, http.StatusOK, w.Code)
-
-	var img store.Image
-	require.NoError(t, json.NewDecoder(w.Body).Decode(&img))
-	assert.Equal(t, 42, img.ID)
+	assert.Equal(t, map[string]any{"name": "Beach"}, updates)
 }
 
 func TestImageHandler_Update_BadField(t *testing.T) {
