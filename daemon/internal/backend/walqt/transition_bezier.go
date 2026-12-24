@@ -8,14 +8,10 @@ import (
 
 var defaultTransitionBezier = [4]float32{0.54, 0, 0.34, 0.99}
 
-func parseTransitionBezierOrDefault(s string) [4]float32 {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return defaultTransitionBezier
-	}
+func parseBezierOr(s string, fallback [4]float32) [4]float32 {
 	out, err := parseTransitionBezierStrict(s)
 	if err != nil {
-		return defaultTransitionBezier
+		return fallback
 	}
 	return out
 }

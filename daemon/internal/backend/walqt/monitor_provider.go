@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 	"waypaper-engine/daemon/internal/backend"
+	"waypaper-engine/daemon/internal/backend/walqt/walqtclient"
 	"waypaper-engine/daemon/internal/monitor"
 )
 
@@ -66,7 +67,7 @@ func withHealthTimeout(parent context.Context, cfg *Config) (context.Context, co
 	return context.WithTimeout(parent, timeout)
 }
 
-func topologyToEngineMonitors(topology []topologyEntry) []monitor.Monitor {
+func topologyToEngineMonitors(topology []walqtclient.MonitorGeometry) []monitor.Monitor {
 	out := make([]monitor.Monitor, 0, len(topology))
 	for _, e := range topology {
 		out = append(out, monitor.Monitor{

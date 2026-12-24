@@ -5,36 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"waypaper-engine/daemon/internal/backend"
+	"waypaper-engine/daemon/internal/backend/walqt/walqtclient"
 )
-
-type loadTarget struct {
-	Name   string `json:"name"`
-	Target string `json:"target"`
-	Kind   string `json:"kind,omitempty"`
-}
-
-type transitionParamsBody struct {
-	Bezier               [4]float32 `json:"bezier"`
-	AngleDeg             float64    `json:"angle_deg"`
-	OriginXPercent       float32    `json:"origin_x_percent"`
-	OriginYPercent       float32    `json:"origin_y_percent"`
-	WaveAmplitudePercent float32    `json:"wave_amplitude_percent"`
-	WaveFrequency        float32    `json:"wave_frequency"`
-}
-
-type loadRequest struct {
-	Kind                  string                `json:"kind,omitempty"`
-	Target                string                `json:"target,omitempty"`
-	Targets               []loadTarget          `json:"targets,omitempty"`
-	AudioEnabled          bool                  `json:"audio_enabled,omitempty"`
-	Transition            string                `json:"transition,omitempty"`
-	TransitionParams      *transitionParamsBody `json:"transition_params,omitempty"`
-	DurationMS            int                   `json:"duration_ms,omitempty"`
-	ImageFitMode          string                `json:"image_fit_mode,omitempty"`
-	ImageRendering        string                `json:"image_rendering,omitempty"`
-	Parallax              map[string]any        `json:"parallax,omitempty"`
-	WallpaperConfigValues json.RawMessage       `json:"wallpaper_config_values,omitempty"`
-}
 
 func contentKindString(c backend.Content) (string, error) {
 	switch c.(type) {
@@ -49,121 +21,85 @@ func contentKindString(c backend.Content) (string, error) {
 	}
 }
 
-func buildSnapshotLoadRequest(snap backend.Snapshot, cfg *Config) (loadRequest, error) {
+func buildSnapshotLoadRequest(snap backend.Snapshot, cfg *Config) (walqtclient.LoadRequest, error) {
 	if len(snap.Outputs) == 0 {
-		return loadRequest{}, fmt.Errorf("wal-qt: snapshot has no outputs")
+		return walqtclient.LoadRequest{}, fmt.Errorf("wal-qt: snapshot has no outputs")
 	}
 
 	rootKind, err := contentKindString(snap.Outputs[0].Content)
 	if err != nil {
-		return loadRequest{}, err
+		return walqtclient.LoadRequest{}, err
 	}
 
-	targets := make([]loadTarget, 0, len(snap.Outputs))
+	targets := make([]walqtclient.WallpaperTarget, 0, len(snap.Outputs))
 	for _, o := range snap.Outputs {
 		name := strings.TrimSpace(o.Monitor.Name)
 		if name == "" {
-			return loadRequest{}, fmt.Errorf("wal-qt: monitor has empty name")
+			return walqtclient.LoadRequest{}, fmt.Errorf("wal-qt: monitor has empty name")
 		}
 		path := strings.TrimSpace(o.Content.Path())
 		if path == "" {
-			return loadRequest{}, fmt.Errorf("wal-qt: empty path for monitor %q", name)
+			return walqtclient.LoadRequest{}, fmt.Errorf("wal-qt: empty path for monitor %q", name)
 		}
 		kind, err := contentKindString(o.Content)
 		if err != nil {
-			return loadRequest{}, err
+			return walqtclient.LoadRequest{}, err
 		}
-		targets = append(targets, loadTarget{
+		targetKind := walqtclient.WallpaperTargetKind(kind)
+		targets = append(targets, walqtclient.WallpaperTarget{
 			Name:   name,
-			Kind:   kind,
+			Kind:   &targetKind,
 			Target: path,
 		})
 	}
 
-	bezier := parseTransitionBezierOrDefault(cfg.TransitionBezier)
-	out := loadRequest{
-		Kind:       rootKind,
-		Targets:    targets,
-		Transition: cfg.Transition,
-		DurationMS: cfg.DurationMS,
-		TransitionParams: &transitionParamsBody{
-			Bezier:               bezier,
-			AngleDeg:             float64(cfg.TransitionAngleDeg),
-			OriginXPercent:       float32(cfg.TransitionOriginXPct),
-			OriginYPercent:       float32(cfg.TransitionOriginYPct),
-			WaveAmplitudePercent: cfg.TransitionWaveAmplitudePercent,
-			WaveFrequency:        cfg.TransitionWaveFrequency,
+	bezier := parseBezierOr(cfg.TransitionBezier, defaultTransitionBezier)
+	bezierValues := bezier[:]
+	angle := float64(cfg.TransitionAngleDeg)
+	originX, originY := float32(cfg.TransitionOriginXPct), float32(cfg.TransitionOriginYPct)
+	waveAmplitude, waveFrequency := cfg.TransitionWaveAmplitudePercent, cfg.TransitionWaveFrequency
+	kind := walqtclient.LoadRequestKind(rootKind)
+	audioEnabled := false
+	out := walqtclient.LoadRequest{
+		Kind:         &kind,
+		Targets:      &targets,
+		AudioEnabled: &audioEnabled,
+		TransitionParams: &walqtclient.LoadTransitionParams{
+			Bezier:               &bezierValues,
+			AngleDeg:             &angle,
+			OriginXPercent:       &originX,
+			OriginYPercent:       &originY,
+			WaveAmplitudePercent: &waveAmplitude,
+			WaveFrequency:        &waveFrequency,
 		},
+		Parallax: loadParallax(buildParallaxRequestBody(cfg)),
 	}
-	out.Parallax = buildParallaxRequestBody(cfg)
+	if cfg.Transition != "" {
+		transition := walqtclient.LoadRequestTransition(cfg.Transition)
+		out.Transition = &transition
+	}
+	if cfg.DurationMS > 0 {
+		out.DurationMs = &cfg.DurationMS
+	}
 
-	switch rootKind {
-	case "image":
-		out.ImageFitMode = cfg.ImageFitMode
-		out.ImageRendering = cfg.ImageRendering
-	case "video":
-		if vid, ok := snap.Outputs[0].Content.(backend.Video); ok {
-			out.AudioEnabled = vid.AudioEnabled
+	switch content := snap.Outputs[0].Content.(type) {
+	case backend.StaticImage, backend.GIF:
+		if cfg.ImageFitMode != "" {
+			out.ImageFitMode = &cfg.ImageFitMode
 		}
-	case "web":
-		if web, ok := snap.Outputs[0].Content.(backend.WebWallpaper); ok {
-			if len(web.Config) > 0 {
-				out.WallpaperConfigValues = web.Config
+		if cfg.ImageRendering != "" {
+			out.ImageRendering = &cfg.ImageRendering
+		}
+	case backend.Video:
+		audioEnabled = content.AudioEnabled
+	case backend.WebWallpaper:
+		if len(content.Config) > 0 {
+			var values map[string]any
+			if err := json.Unmarshal(content.Config, &values); err == nil {
+				out.WallpaperConfigValues = &values
 			}
 		}
 	}
 
 	return out, nil
-}
-
-type parallaxStateSnapshot struct {
-	Enabled     bool       `json:"enabled"`
-	Zoom        float32    `json:"zoom"`
-	OffsetX     float32    `json:"offset_x"`
-	OffsetY     float32    `json:"offset_y"`
-	StepPercent float32    `json:"step_percent"`
-	AnimationMS uint64     `json:"animation_ms"`
-	Easing      [4]float32 `json:"easing"`
-	ResetMS     uint64     `json:"reset_ms"`
-}
-
-type monitorStatusSnapshot struct {
-	Name           string                `json:"name"`
-	Visible        bool                  `json:"visible"`
-	CurrentTarget  *string               `json:"current_target,omitempty"`
-	PendingTarget  *string               `json:"pending_target,omitempty"`
-	LastTransition string                `json:"last_transition"`
-	InProgress     bool                  `json:"in_progress"`
-	CurrentKind    string                `json:"current_kind"`
-	PendingKind    *string               `json:"pending_kind,omitempty"`
-	Parallax       parallaxStateSnapshot `json:"parallax"`
-}
-
-type schedulerSnapshot struct {
-	Mode           string `json:"mode"`
-	MaxQueueSize   int    `json:"max_queue_size"`
-	QueuedRequests int    `json:"queued_requests"`
-}
-
-type wallpaperStatusPayload struct {
-	TopologyPolicy string                  `json:"topology_policy"`
-	MonitorCount   int                     `json:"monitor_count"`
-	Topology       []topologyEntry         `json:"topology"`
-	Monitors       []monitorStatusSnapshot `json:"monitors"`
-	Scheduler      schedulerSnapshot       `json:"scheduler"`
-}
-
-type statusResponse struct {
-	OK         bool                   `json:"ok"`
-	APIVersion string                 `json:"api_version"`
-	Status     wallpaperStatusPayload `json:"status"`
-}
-
-type topologyEntry struct {
-	Name   string  `json:"name"`
-	Width  int     `json:"width"`
-	Height int     `json:"height"`
-	X      int     `json:"x"`
-	Y      int     `json:"y"`
-	Model  *string `json:"model,omitempty"`
 }

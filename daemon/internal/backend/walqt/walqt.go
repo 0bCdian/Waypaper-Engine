@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 	"waypaper-engine/daemon/internal/backend"
+	"waypaper-engine/daemon/internal/backend/walqt/walqtclient"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/parallaxdriver"
 
@@ -463,7 +464,8 @@ func (w *WalQt) syncParallaxDriver(cfg *Config, force bool) {
 	}
 
 	resetCtx, resetCancel := context.WithTimeout(context.Background(), 2*time.Second)
-	_ = client.setParallax(resetCtx, map[string]any{"enabled": false})
+	disabled := false
+	_ = client.setParallax(resetCtx, walqtclient.ParallaxRequest{Enabled: &disabled})
 	_ = client.setParallax(resetCtx, buildParallaxRequestBody(cfg))
 	resetCancel()
 
@@ -740,7 +742,7 @@ func (w *WalQt) Apply(ctx context.Context, snap backend.Snapshot) error {
 	if err != nil {
 		return err
 	}
-	if strings.EqualFold(loadReq.Kind, "web") {
+	if _, isWeb := snap.Outputs[0].Content.(backend.WebWallpaper); isWeb {
 		netClient, cerr := w.makeControlClient(cfg)
 		if cerr != nil {
 			return cerr
@@ -753,7 +755,6 @@ func (w *WalQt) Apply(ctx context.Context, snap backend.Snapshot) error {
 	const loadAttempts = 7
 	delay := 200 * time.Millisecond
 	const maxDelay = 5 * time.Second
-	var lastErr error
 	for attempt := range loadAttempts {
 		if attempt > 0 {
 			select {
@@ -770,7 +771,6 @@ func (w *WalQt) Apply(ctx context.Context, snap backend.Snapshot) error {
 		}
 		statusCode, body, callErr := client.load(ctx, loadReq)
 		if callErr != nil {
-			lastErr = callErr
 			if !isRetryableError(callErr) || attempt == loadAttempts-1 {
 				return fmt.Errorf("wal-qt: load request failed after %d attempt(s): %w", attempt+1, callErr)
 			}
@@ -778,11 +778,11 @@ func (w *WalQt) Apply(ctx context.Context, snap backend.Snapshot) error {
 		}
 
 		if statusCode >= 200 && statusCode < 300 {
-			result, decodeErr := decodeLoadResult(body)
+			results, decodeErr := decodeLoadResult(body)
 			if decodeErr != nil {
 				return decodeErr
 			}
-			if failErr := loadResultError(result); failErr != nil {
+			if failErr := loadResultError(results); failErr != nil {
 				return failErr
 			}
 
@@ -792,35 +792,21 @@ func (w *WalQt) Apply(ctx context.Context, snap backend.Snapshot) error {
 				w.noteWallpaperParallaxDirection(cfg, "")
 			}
 			w.syncParallaxDriver(cfg, false)
-			if loadReq.Parallax != nil {
-				return nil
-			}
-			if strings.EqualFold(loadReq.Kind, "web") {
-				return nil
-			}
-			pErr := client.setParallax(ctx, buildParallaxRequestBody(cfg))
-			if pErr != nil {
-				return fmt.Errorf("wal-qt: parallax sync: %w", pErr)
-			}
 			return nil
 		}
 
 		httpErr := classifyHTTPError(statusCode, body)
-		lastErr = httpErr
 		if !isTransientHTTPStatus(statusCode) || attempt == loadAttempts-1 {
 			return fmt.Errorf("wal-qt: load request failed after %d attempt(s): %w", attempt+1, httpErr)
 		}
 	}
 
-	if lastErr != nil {
-		return fmt.Errorf("wal-qt: load request failed after %d attempt(s): %w", loadAttempts, lastErr)
-	}
-	return fmt.Errorf("wal-qt: load request failed without explicit error")
+	return errors.New("wal-qt: load request failed: no attempt returned")
 }
 
-func loadResultError(result loadResult) error {
+func loadResultError(targets []loadTargetResult) error {
 	var bad []string
-	for _, t := range result.Targets {
+	for _, t := range targets {
 		switch t.Outcome {
 		case "applied", "superseded":
 			continue
