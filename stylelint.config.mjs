@@ -2,7 +2,7 @@
 export default {
   extends: ["stylelint-config-recommended"],
   rules: {
-    "at-rule-no-unknown": [true, { ignoreAtRules: ["plugin"] }],
+    "at-rule-no-unknown": [true, { ignoreAtRules: ["plugin", "theme"] }],
     "no-descending-specificity": null,
   },
 };

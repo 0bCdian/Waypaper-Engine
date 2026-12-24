@@ -105,7 +105,7 @@ For `time_of_day`, give each image a `time` in minutes since midnight: `{ "image
 | POST | `/folders` | Body: `name`, `parent_id`. Returns `201`. |
 | POST | `/folders/move-images` | Body: `image_ids`, `folder_id`. |
 | GET | `/folders/{id}` | One folder. |
-| PATCH | `/folders/{id}` | Rename or move. |
+| PATCH | `/folders/{id}` | Rename or move. Moving a folder inside itself returns `400`. |
 | DELETE | `/folders/{id}` | Query: `mode` = `keep_contents` (default) or `delete_all`. |
 | GET | `/folders/{id}/path` | Breadcrumb path. |
 

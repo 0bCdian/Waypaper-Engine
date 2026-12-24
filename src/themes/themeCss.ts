@@ -62,13 +62,13 @@ function parseColor(value: string): Rgb | null {
 }
 
 function luminance(rgb: Rgb): number {
-  const [r, g, b] = rgb.map(decode);
+  const [r, g, b] = rgb.map(decode) as Rgb;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 function rgbContrast(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
 export function contrast(a: string, b: string): number {
@@ -81,14 +81,14 @@ export function readableAlpha(
   lightest: number,
   target: number,
 ): number {
-  const text = parseColor(tokens["color-base-content"]);
-  const surfaces = ["color-base-100", "color-base-200"].map((key) => parseColor(tokens[key]));
+  const text = parseColor(tokens["color-base-content"]!);
+  const surfaces = ["color-base-100", "color-base-200"].map((key) => parseColor(tokens[key]!));
   if (!text) return 1;
   const readable = (alpha: number) =>
     surfaces.every(
       (surface) =>
         surface &&
-        rgbContrast(text.map((c, i) => c * alpha + surface[i] * (1 - alpha)) as Rgb, surface) >=
+        rgbContrast(text.map((c, i) => c * alpha + surface[i]! * (1 - alpha)) as Rgb, surface) >=
           target,
     );
   for (let percent = lightest * 100; percent < 100; percent++) {

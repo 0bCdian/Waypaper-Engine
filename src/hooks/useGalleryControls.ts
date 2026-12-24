@@ -68,7 +68,7 @@ function moveToCard(grid: HTMLElement, e: KeyboardEvent) {
       ? firstVisibleCard(grid)
       : cards[nextCardIndex(e.key, current, cards.length, columnCount(grid))];
   if (!target) return;
-  if (e.shiftKey && current !== -1) selectCard(cards[current], true);
+  if (e.shiftKey && current !== -1) selectCard(cards[current]!, true);
   selectCard(target, e.shiftKey);
   const focusable = target.dataset.folderId
     ? target

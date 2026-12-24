@@ -43,7 +43,7 @@ describe("palette themes", () => {
     for (const theme of [nord, inverted]) {
       const tokens = themeTokens(theme);
       for (const role of ["primary", "secondary", "accent", "neutral", "info", "success"]) {
-        const ratio = contrast(tokens[`color-${role}`], tokens[`color-${role}-content`]);
+        const ratio = contrast(tokens[`color-${role}`]!, tokens[`color-${role}-content`]!);
         expect(ratio, `${theme.name} ${role}`).toBeGreaterThanOrEqual(4.5);
       }
     }

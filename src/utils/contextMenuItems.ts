@@ -72,7 +72,7 @@ function reportFailure(message: string) {
 
 async function deleteItems(imageIds: number[], folderIds: number[]) {
   const imageName =
-    imageIds.length === 1 && useImagesStore.getState().imagesMap.get(imageIds[0])?.name;
+    imageIds.length === 1 && useImagesStore.getState().imagesMap.get(imageIds[0]!)?.name;
   const subject = [
     folderIds.length > 0 &&
       `${folderIds.length} folder${folderIds.length === 1 ? "" : "s"} with everything inside`,
@@ -93,7 +93,6 @@ async function deleteItems(imageIds: number[], folderIds: number[]) {
   if (!confirmed) return;
   try {
     for (const id of folderIds) {
-      // oxlint-disable-next-line react-doctor/async-await-in-loop -- one recursive delete at a time
       await useFoldersStore.getState().deleteFolder(id, "delete_all");
     }
     if (imageIds.length > 0) await daemonClient.deleteImages(imageIds);
