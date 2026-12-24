@@ -71,7 +71,6 @@ func (s *workspaceParallaxAbsoluteState) tick(
 	ctx context.Context,
 	entries []MonitorWorkspaceEntry,
 	move MoveFunc,
-	resolve ResolveMonitorFunc,
 	expandMoveTargets func(string) []string,
 	vertical bool,
 	chunkSize int,
@@ -84,8 +83,8 @@ func (s *workspaceParallaxAbsoluteState) tick(
 		if e.WorkspaceID <= 0 {
 			continue
 		}
-		outName, ok := outputNameForEntry(ctx, e, resolve)
-		if !ok || outName == "" {
+		outName := strings.TrimSpace(e.OutputName)
+		if outName == "" {
 			continue
 		}
 		outState := s.forOutput(outName)
@@ -113,14 +112,4 @@ func (s *workspaceParallaxAbsoluteState) tick(
 			}
 		}
 	}
-}
-
-func outputNameForEntry(ctx context.Context, e MonitorWorkspaceEntry, resolve ResolveMonitorFunc) (string, bool) {
-	if n := strings.TrimSpace(e.OutputName); n != "" {
-		return n, true
-	}
-	if resolve == nil {
-		return "", false
-	}
-	return resolve(ctx, e)
 }

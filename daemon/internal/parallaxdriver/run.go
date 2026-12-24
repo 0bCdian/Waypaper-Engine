@@ -10,16 +10,9 @@ import (
 // currently active on it.
 type MonitorWorkspaceEntry struct {
 	WorkspaceID int
-	Bounds      Rect
-	// OutputName is the compositor output name (e.g. Hyprland monitor "name"), matching
-	// wal-utauri topology[].name. When set, the driver uses it directly instead of
-	// geometry-based resolution (avoids GDK vs compositor coordinate mismatches).
+	// OutputName is the compositor output name, matching wal-qt topology[].name.
 	OutputName string
 }
-
-// ResolveMonitorFunc maps compositor monitor data to the compositor output name
-// from GET /wallpaper/status topology (wal-utauri `name` field).
-type ResolveMonitorFunc func(ctx context.Context, e MonitorWorkspaceEntry) (outputName string, ok bool)
 
 // MoveFunc posts a relative parallax direction move (POST /wallpaper/parallax-move).
 // direction is one of "left", "right", "up", "down"; outputName scopes the update.
@@ -28,9 +21,6 @@ type MoveFunc func(ctx context.Context, outputName, direction string) error
 // RunOpts configures workspace → parallax direction bridging.
 type RunOpts struct {
 	Move MoveFunc
-	// ResolveMonitor is optional when every MonitorWorkspaceEntry carries OutputName
-	// (Hyprland/Sway paths); otherwise required for geometry-based fallback.
-	ResolveMonitor ResolveMonitorFunc
 	// ChunkSize is the number of workspace ids per chunk (>= 1).
 	ChunkSize int
 	// Vertical returns true when workspace parallax should use the Y axis.

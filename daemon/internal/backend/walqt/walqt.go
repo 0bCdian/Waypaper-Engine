@@ -504,9 +504,8 @@ func (w *WalQt) syncParallaxDriver(cfg *Config, force bool) {
 		Move: func(c context.Context, outputName, direction string) error {
 			return client.parallaxMove(c, outputName, direction)
 		},
-		ResolveMonitor: nil,
-		ChunkSize:      cfg.ParallaxWorkspaceChunkSize,
-		Vertical:       func() bool { return wRef.workspaceParallaxVertical.Load() },
+		ChunkSize: cfg.ParallaxWorkspaceChunkSize,
+		Vertical:  func() bool { return wRef.workspaceParallaxVertical.Load() },
 		ExpandMoveTargets: func(name string) []string {
 			if g := wRef.expandParallaxMoveTargets(name); g != nil {
 				return g

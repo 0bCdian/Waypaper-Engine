@@ -284,14 +284,4 @@ type StateStore interface {
 	// RemoveActivePlaylist removes the active playlist by playlist ID.
 	// No-op if the playlist is not active.
 	RemoveActivePlaylist(playlistID int)
-
-	// RemoveAllActivePlaylists stops tracking all active playlists.
-	RemoveAllActivePlaylists()
-
-	// GetCurrentWallpaper returns the most recent history entry for a monitor.
-	// Returns nil if no wallpaper has been set on that monitor since daemon start.
-	GetCurrentWallpaper(monitor string) *ImageHistoryEntry
-
-	// SetCurrentWallpaper records the most recent wallpaper change for a monitor.
-	SetCurrentWallpaper(monitor string, entry ImageHistoryEntry)
 }

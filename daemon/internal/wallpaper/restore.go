@@ -24,7 +24,6 @@ func StartDeferredDaemonRestore(
 	reg backend.Registry,
 	cfg config.ConfigManager,
 	monitorStateStore store.MonitorStateStore,
-	stateStore store.StateStore,
 	monManager monitor.MonitorManager,
 	images store.ImageStore,
 	splitter *image.Splitter,
@@ -71,7 +70,7 @@ func StartDeferredDaemonRestore(
 				"backend", active.Name(),
 				"attempt", attempt,
 			)
-			Restore(context.Background(), monitorStateStore, stateStore, reg, cfg, monManager, images, splitter, bus)
+			Restore(context.Background(), monitorStateStore, reg, cfg, monManager, images, splitter, bus)
 			return
 		}
 
@@ -99,7 +98,6 @@ func StartDeferredDaemonRestore(
 func Restore(
 	ctx context.Context,
 	monitorStateStore store.MonitorStateStore,
-	stateStore store.StateStore,
 	reg backend.Registry,
 	cfg config.ConfigManager,
 	monManager monitor.MonitorManager,
@@ -152,10 +150,6 @@ func Restore(
 		images,
 		splitter,
 		activeBackend,
-		monitorStateStore,
-		nil, // historyStore — restore does not write history
-		nil, // playlistStore
-		bus,
 		videoAudioDefault,
 	)
 	if err != nil {
@@ -204,17 +198,7 @@ func Restore(
 	}
 	activeName := activeBackend.Name()
 
-	// Update in-memory current wallpaper state for each restored output.
 	for _, out := range snap.Outputs {
-		entry := store.ImageHistoryEntry{
-			Monitors: []string{out.Monitor.Name},
-			Mode:     string(backend.ModeClone), // best-effort; mode not tracked per-output here
-			SetAt:    time.Now(),
-			Source:   store.HistorySource{Type: "restore"},
-			Backend:  activeName,
-		}
-		stateStore.SetCurrentWallpaper(out.Monitor.Name, entry)
-
 		// Re-stamp the persisted row with the backend that actually applied it.
 		// Auto-mode switches backends per playlist tick without persisting the
 		// choice, so rows routinely name a backend the daemon did not boot into.

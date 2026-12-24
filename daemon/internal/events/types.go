@@ -43,5 +43,4 @@ const (
 	WallpaperRestoreFailed      EventType = "wallpaper_restore_failed"
 	PlaylistSkippedIncompatible EventType = "playlist_skipped_incompatible"
 	PlaylistNoCompatibleItem    EventType = "playlist_no_compatible_item"
-	ImageOrphanPurged           EventType = "image_orphan_purged"
 )

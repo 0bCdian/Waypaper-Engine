@@ -34,7 +34,7 @@ func doSwayTick(ctx context.Context, st *workspaceParallaxAbsoluteState, opts Ru
 		return
 	}
 	vert := opts.Vertical != nil && opts.Vertical()
-	st.tick(tickCtx, entries, opts.Move, opts.ResolveMonitor, opts.ExpandMoveTargets, vert, opts.ChunkSize, log)
+	st.tick(tickCtx, entries, opts.Move, opts.ExpandMoveTargets, vert, opts.ChunkSize, log)
 }
 
 func runSwaySubscribe(ctx context.Context, opts RunOpts, log *slog.Logger) error {
@@ -103,7 +103,7 @@ func runSwayPoll(ctx context.Context, opts RunOpts, log *slog.Logger, every time
 }
 
 // swayAllOutputWorkspaces returns an entry for every Sway output with its
-// focused workspace and geometry.
+// focused workspace.
 func swayAllOutputWorkspaces(ctx context.Context) ([]MonitorWorkspaceEntry, bool) {
 	rawOutputs, err := swaymsgJSON(ctx, "get_outputs")
 	if err != nil {
@@ -152,11 +152,7 @@ func swayAllOutputWorkspaces(ctx context.Context) ([]MonitorWorkspaceEntry, bool
 		}
 		entries = append(entries, MonitorWorkspaceEntry{
 			WorkspaceID: wsID,
-			Bounds: Rect{
-				X: o.Rect.X, Y: o.Rect.Y,
-				Width: o.Rect.Width, Height: o.Rect.Height,
-			},
-			OutputName: o.Name,
+			OutputName:  o.Name,
 		})
 	}
 	return entries, len(entries) > 0
@@ -180,8 +176,6 @@ func swaymsgJSON(ctx context.Context, msgType string) ([]byte, error) {
 }
 
 type swayRect struct {
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
 }

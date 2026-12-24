@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/monitor"
 )
 
 type stubBackend struct {
@@ -34,10 +33,9 @@ type stubRegistry struct {
 	active   *stubBackend
 }
 
-func (r *stubRegistry) Register(_ backend.Backend) error                          { return nil }
-func (r *stubRegistry) SetActive(_ string) error                                  { return nil }
-func (r *stubRegistry) Available() []backend.BackendInfo                          { return nil }
-func (r *stubRegistry) Compatible(_ monitor.CompositorType) []backend.BackendInfo { return nil }
+func (r *stubRegistry) Register(_ backend.Backend) error { return nil }
+func (r *stubRegistry) SetActive(_ string) error         { return nil }
+func (r *stubRegistry) Available() []backend.BackendInfo { return nil }
 
 func (r *stubRegistry) HasActive() bool { return r.active != nil }
 func (r *stubRegistry) Active() backend.Backend {

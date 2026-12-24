@@ -33,13 +33,6 @@ func TestLockFile_AcquireRelease(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "lock file should be removed after Release")
 }
 
-func TestLockFile_Path(t *testing.T) {
-	p := "/some/path/test.pid"
-	lf := NewLockFile(p)
-
-	assert.Equal(t, p, lf.Path())
-}
-
 func TestLockFile_AcquireTwice(t *testing.T) {
 	p := lockPath(t)
 	lf := NewLockFile(p)

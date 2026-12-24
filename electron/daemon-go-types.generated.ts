@@ -46,8 +46,7 @@ export type DaemonEventType =
   | "backend_unavailable"
   | "wallpaper_restore_failed"
   | "playlist_skipped_incompatible"
-  | "playlist_no_compatible_item"
-  | "image_orphan_purged";
+  | "playlist_no_compatible_item";
 
 export interface Pagination {
   page: number;

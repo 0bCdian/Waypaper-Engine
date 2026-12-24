@@ -1,7 +1,5 @@
 package backend
 
-import "waypaper-engine/daemon/internal/monitor"
-
 type BackendInfo struct {
 	Name         string       `json:"name"`
 	Available    bool         `json:"available"`
@@ -16,5 +14,4 @@ type Registry interface {
 	HasActive() bool
 	SetActive(name string) error
 	Available() []BackendInfo
-	Compatible(compositor monitor.CompositorType) []BackendInfo
 }

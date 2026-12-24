@@ -33,7 +33,7 @@ func runHyprlandPoll(ctx context.Context, opts RunOpts, log *slog.Logger, every 
 			entries, ok := hyprlandAllMonitorWorkspaces(tickCtx, log)
 			if ok {
 				vert := opts.Vertical != nil && opts.Vertical()
-				st.tick(tickCtx, entries, opts.Move, opts.ResolveMonitor, opts.ExpandMoveTargets, vert, opts.ChunkSize, log)
+				st.tick(tickCtx, entries, opts.Move, opts.ExpandMoveTargets, vert, opts.ChunkSize, log)
 			}
 			cancel()
 		}
@@ -41,7 +41,7 @@ func runHyprlandPoll(ctx context.Context, opts RunOpts, log *slog.Logger, every 
 }
 
 // hyprlandAllMonitorWorkspaces returns an entry for every connected Hyprland monitor
-// with its active workspace id, geometry, and compositor monitor index.
+// with its active workspace id.
 func hyprlandAllMonitorWorkspaces(ctx context.Context, log *slog.Logger) ([]MonitorWorkspaceEntry, bool) {
 	if log == nil {
 		log = slog.Default()

@@ -58,8 +58,6 @@ func parseHyprActiveWorkspaceID(raw json.RawMessage) int {
 
 type hyprMonitorJSON struct {
 	Name     string          `json:"name"`
-	X        float64         `json:"x"`
-	Y        float64         `json:"y"`
 	Width    float64         `json:"width"`
 	Height   float64         `json:"height"`
 	ActiveWS json.RawMessage `json:"activeWorkspace"`
@@ -85,7 +83,6 @@ func parseHyprlandMonitorsJSON(raw []byte) ([]MonitorWorkspaceEntry, error) {
 		}
 		entries = append(entries, MonitorWorkspaceEntry{
 			WorkspaceID: wsID,
-			Bounds:      Rect{X: m.X, Y: m.Y, Width: m.Width, Height: m.Height},
 			OutputName:  m.Name,
 		})
 	}

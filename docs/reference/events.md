@@ -64,7 +64,6 @@ Emitted during a batch import from `POST /images`; all carry the `batch_id` that
 | Event | Payload |
 | ----- | ------- |
 | `gallery_changed` | `domain`: `images`, `folders`, `playlists` or `history`. Re-fetch that collection. |
-| `image_orphan_purged` | `image_id`, `reason` (`row_missing`, `file_missing`), `monitor_states_purged`, `history_entries_purged`, `playlists_affected` |
 
 ## Backend
 
