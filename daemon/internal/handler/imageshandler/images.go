@@ -163,6 +163,13 @@ type importWebRequest struct {
 	FolderID *int   `json:"folder_id,omitempty"`
 }
 
+// AddImagesResponse is the JSON body for POST /images.
+type AddImagesResponse struct {
+	Status  string `json:"status"`
+	Total   int    `json:"total"`
+	BatchID string `json:"batch_id"`
+}
+
 // Add handles POST /images.
 func (h *ImageHandler) Add(w http.ResponseWriter, r *http.Request) {
 	var req addRequest
@@ -205,15 +212,18 @@ func (h *ImageHandler) ImportWeb(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("images"))
 	httpjson.WriteJSON(w, http.StatusOK, record)
 }
 
 // cancelImportRequest is the JSON body for POST /images/cancel-import.
 type cancelImportRequest struct {
+	BatchID string `json:"batch_id"`
+}
+
+// CancelImportResponse is the JSON body for POST /images/cancel-import.
+type CancelImportResponse struct {
+	Status  string `json:"status"`
 	BatchID string `json:"batch_id"`
 }
 
@@ -360,10 +370,7 @@ func (h *ImageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		wallpaper.SyncWebImageToRenderer(r.Context(), h.registry, image)
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("images"))
 
 	httpjson.WriteJSON(w, http.StatusOK, image)
 }
@@ -385,6 +392,11 @@ func validateImageName(name string) error {
 // deleteRequest is the JSON body for DELETE /images.
 type deleteRequest struct {
 	IDs []int `json:"ids"`
+}
+
+// DeleteImagesResponse is the JSON body for DELETE /images.
+type DeleteImagesResponse struct {
+	Deleted int `json:"deleted"`
 }
 
 // Delete handles DELETE /images.
@@ -463,6 +475,12 @@ func (h *ImageHandler) DeleteImages(ctx context.Context, ids []int) (int, error)
 	return count, nil
 }
 
+// SelectAllResponse is the JSON body for POST /images/select-all.
+type SelectAllResponse struct {
+	Updated  int  `json:"updated"`
+	Selected bool `json:"selected"`
+}
+
 // SelectAll handles POST /images/select-all.
 func (h *ImageHandler) SelectAll(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -483,6 +501,11 @@ func (h *ImageHandler) SelectAll(w http.ResponseWriter, r *http.Request) {
 		Updated:  updated,
 		Selected: body.Selected,
 	})
+}
+
+// TagsResponse is the JSON body for GET /images/tags.
+type TagsResponse struct {
+	Tags []string `json:"tags"`
 }
 
 // Tags handles GET /images/tags — returns all unique tags across images.

@@ -44,3 +44,7 @@ const (
 	PlaylistSkippedIncompatible EventType = "playlist_skipped_incompatible"
 	PlaylistNoCompatibleItem    EventType = "playlist_no_compatible_item"
 )
+
+func NewGalleryChanged(domain string) Event {
+	return Event{Type: GalleryChanged, Data: map[string]any{"domain": domain}}
+}

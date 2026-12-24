@@ -35,6 +35,10 @@ func NewFolderHandler(
 	}
 }
 
+type FolderListResponse struct {
+	Data []store.Folder `json:"data"`
+}
+
 func (h *FolderHandler) List(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
@@ -93,6 +97,10 @@ func (h *FolderHandler) Get(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, folder)
 }
 
+type FolderPathResponse struct {
+	Data []store.Folder `json:"data"`
+}
+
 func (h *FolderHandler) GetPath(w http.ResponseWriter, r *http.Request) {
 	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
 	if err != nil {
@@ -136,10 +144,7 @@ func (h *FolderHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "folders"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("folders"))
 
 	httpjson.WriteJSON(w, http.StatusCreated, folder)
 }
@@ -190,12 +195,14 @@ func (h *FolderHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "folders"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("folders"))
 
 	httpjson.WriteJSON(w, http.StatusOK, folder)
+}
+
+type DeleteFolderResponse struct {
+	Deleted bool   `json:"deleted"`
+	Mode    string `json:"mode"`
 }
 
 // Delete handles DELETE /folders/{id}.
@@ -240,15 +247,9 @@ func (h *FolderHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "folders"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("folders"))
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("images"))
 
 	httpjson.WriteJSON(w, http.StatusOK, DeleteFolderResponse{Deleted: true, Mode: mode})
 }
@@ -360,6 +361,10 @@ type moveImagesRequest struct {
 	FolderID *int  `json:"folder_id"`
 }
 
+type MoveImagesResponse struct {
+	Moved int `json:"moved"`
+}
+
 func (h *FolderHandler) MoveImages(w http.ResponseWriter, r *http.Request) {
 	var req moveImagesRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
@@ -386,10 +391,7 @@ func (h *FolderHandler) MoveImages(w http.ResponseWriter, r *http.Request) {
 		moved++
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("images"))
 
 	httpjson.WriteJSON(w, http.StatusOK, MoveImagesResponse{Moved: moved})
 }

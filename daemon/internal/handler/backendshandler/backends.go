@@ -25,6 +25,11 @@ func (h *BackendHandler) List(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, h.registry.Available())
 }
 
+type ActivateBackendResponse struct {
+	Status  string `json:"status"`
+	Backend string `json:"backend"`
+}
+
 func (h *BackendHandler) Activate(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	if err := h.control.ActivateBackend(r.Context(), name); err != nil {

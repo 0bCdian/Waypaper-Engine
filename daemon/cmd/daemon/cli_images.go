@@ -274,7 +274,7 @@ func buildImagesCancelImportCmd() *cobra.Command {
 }
 
 func splitCSV(s string) []string {
-	var result []string
+	result := []string{}
 	for _, part := range strings.Split(s, ",") {
 		part = strings.TrimSpace(part)
 		if part != "" {
