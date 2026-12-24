@@ -17,6 +17,8 @@ The strip lives in the bottom dock. Drag images or folders in from the gallery, 
 | **Random Image** | Sets one random wallpaper on the selected displays. |
 | **Clear** | Stops the playlist and empties the strip. |
 
+The strip follows the displays you select: it shows the playlist running on exactly those, or else the one you are building for them. Unsaved changes are kept for each set of displays, also across restarts. Changes to a running playlist are discarded when it stops there or another one starts.
+
 ::: warning Pick your displays first
 Save and Load refuse to run with no display selected.
 :::

@@ -3,8 +3,6 @@ import { act } from "@testing-library/react";
 import { usePlaylistStore } from "../playlist";
 import type { PlaylistConfiguration } from "../../../electron/daemon-go-types";
 
-const STORAGE_KEY = "waypaper-playlist";
-
 describe("usePlaylistStore", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -13,7 +11,7 @@ describe("usePlaylistStore", () => {
     });
   });
 
-  it("initial state loads from localStorage or defaults to empty", () => {
+  it("initial state is empty", () => {
     const state = usePlaylistStore.getState();
     expect(state.playlist.images).toEqual([]);
     expect(state.playlist.name).toBe("");
@@ -35,9 +33,6 @@ describe("usePlaylistStore", () => {
     for (const img of state.playlist.images) {
       expect(typeof img.time).toBe("number");
     }
-
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(persisted.images).toHaveLength(3);
   });
 
   it("addImagesToPlaylist skips duplicates", () => {
@@ -56,7 +51,7 @@ describe("usePlaylistStore", () => {
     expect(ids).toContain(3);
   });
 
-  it("setConfiguration updates config and persists", () => {
+  it("setConfiguration updates config", () => {
     const newConfig: PlaylistConfiguration = {
       type: "time_of_day",
       interval: 600,
@@ -72,21 +67,15 @@ describe("usePlaylistStore", () => {
     expect(state.playlist.configuration.type).toBe("time_of_day");
     expect(state.playlist.configuration.order).toBe("random");
     expect(state.isDirty).toBe(true);
-
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(persisted.configuration.type).toBe("time_of_day");
   });
 
-  it("setName updates name and persists", () => {
+  it("setName updates name", () => {
     act(() => {
       usePlaylistStore.getState().setName("My Playlist");
     });
 
     expect(usePlaylistStore.getState().playlist.name).toBe("My Playlist");
     expect(usePlaylistStore.getState().isDirty).toBe(true);
-
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(persisted.name).toBe("My Playlist");
   });
 
   it("removeImagesFromPlaylist removes by ID set", () => {
@@ -106,7 +95,7 @@ describe("usePlaylistStore", () => {
     expect(state.playlistImagesSet.has(4)).toBe(false);
   });
 
-  it("clearPlaylist resets to empty and persists", () => {
+  it("clearPlaylist resets to empty", () => {
     act(() => {
       usePlaylistStore.getState().addImagesToPlaylist([1, 2]);
       usePlaylistStore.getState().setName("Test");
@@ -122,7 +111,7 @@ describe("usePlaylistStore", () => {
     expect(state.isDirty).toBe(false);
   });
 
-  it("setPlaylist sets full playlist and persists", () => {
+  it("setPlaylist sets full playlist", () => {
     act(() => {
       usePlaylistStore.getState().setPlaylist({
         name: "Loaded Playlist",
@@ -146,9 +135,6 @@ describe("usePlaylistStore", () => {
     expect(state.isDirty).toBe(false);
     expect(state.playlistImagesSet.has(10)).toBe(true);
     expect(state.playlistImagesSet.has(20)).toBe(true);
-
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(persisted.name).toBe("Loaded Playlist");
   });
 
   it("day_of_week limits to 7 images", () => {

@@ -6,6 +6,7 @@ import type { rendererPlaylist } from "../types/rendererTypes";
 import { useEffect } from "react";
 import type { ActivePlaylistInstance } from "../../electron/daemon-go-types";
 import { daemonClient } from "@/client";
+import { combinationKey, updateUnsavedPlaylists } from "../utils/unsavedPlaylists";
 
 export function monitorSetsMatch(selected: string[], playlistMonitors: string[]): boolean {
   if (selected.length !== playlistMonitors.length) return false;
@@ -14,45 +15,50 @@ export function monitorSetsMatch(selected: string[], playlistMonitors: string[])
 }
 
 /**
- * Refetches the active playlist for the current monitor selection and syncs
- * usePlaylistStore / useActivePlaylistStore with the result. This is the same
- * logic useSetLastActivePlaylist's daemon-event listeners use to stay current;
- * useResyncOnReconnect calls it after an SSE reconnect or system resume, when
- * events published during the gap were dropped and never reached those listeners.
+ * Syncs the strip and the player with the selected monitor combination: the playlist
+ * running on exactly those monitors, else the new one being built there. Unsaved edits
+ * survive until their playlist stops running there or another one starts; while the
+ * daemon can't be reached nothing is dropped. `playlistsChanged` also rereads the
+ * shown playlist, unless it has unsaved edits.
  */
-export async function refreshActivePlaylist(): Promise<void> {
+export async function refreshActivePlaylist({ playlistsChanged = false } = {}): Promise<void> {
   const selection = useMonitorStore.getState().monitorSelection;
   const { selectedMonitors } = selection;
+  const combination = combinationKey(selectedMonitors);
   const isStale = () => useMonitorStore.getState().monitorSelection !== selection;
 
-  let activePlaylists: ActivePlaylistInstance[] | undefined;
+  let activePlaylists: ActivePlaylistInstance[];
   try {
-    activePlaylists = await daemonClient.getActivePlaylists();
+    activePlaylists = (await daemonClient.getActivePlaylists()) ?? [];
   } catch {
+    if (!isStale()) usePlaylistStore.getState().showCombination(combination);
     return;
   }
   if (isStale()) return;
 
-  if (!activePlaylists || activePlaylists.length === 0) {
-    usePlaylistStore.getState().clearPlaylist();
-    useActivePlaylistStore.getState().clear();
-    return;
-  }
+  const runningOn = (monitors: string[]) =>
+    activePlaylists.find((ap) => monitorSetsMatch(monitors, ap.monitors));
+  const match = combination === null ? activePlaylists[0] : runningOn(selectedMonitors);
 
-  const match =
-    selectedMonitors.length === 0
-      ? activePlaylists[0]
-      : activePlaylists.find((ap) => monitorSetsMatch(selectedMonitors, ap.monitors));
+  usePlaylistStore.getState().showCombination(combination);
+  const connected = new Set(useMonitorStore.getState().monitorsList.map((m) => m.name));
+  updateUnsavedPlaylists((monitors, unsaved) => {
+    // A playlist waiting for an unplugged monitor has not been stopped.
+    const waiting = monitors.some((name) => !connected.has(name));
+    return waiting || runningOn(monitors)?.playlist_id === unsaved.id ? unsaved : null;
+  });
+
+  const { playlist, isDirty, clearPlaylist } = usePlaylistStore.getState();
 
   if (!match) {
-    usePlaylistStore.getState().clearPlaylist();
     useActivePlaylistStore.getState().clear();
+    if (combination === null || playlist.id != null) clearPlaylist();
     return;
   }
 
   useActivePlaylistStore.getState().setActivePlaylist(match);
 
-  if (useActivePlaylistStore.getState().lastSyncedPlaylistId === match.playlist_id) return;
+  if (playlist.id === match.playlist_id && (isDirty || !playlistsChanged)) return;
 
   try {
     const fullPlaylist = await daemonClient.getPlaylist(match.playlist_id);
@@ -60,8 +66,9 @@ export async function refreshActivePlaylist(): Promise<void> {
     if (!fullPlaylist || !fullPlaylist.images || fullPlaylist.images.length < 1) {
       return;
     }
+    const shown = usePlaylistStore.getState();
+    if (shown.playlist.id === match.playlist_id && shown.isDirty) return;
 
-    useActivePlaylistStore.getState().setLastSyncedPlaylistId(match.playlist_id);
     const currentPlaylist: rendererPlaylist = {
       id: fullPlaylist.id,
       name: fullPlaylist.name,
@@ -103,7 +110,9 @@ export function useSetLastActivePlaylist() {
       }),
       daemonClient.on("gallery_changed", (data: unknown) => {
         const payload = data as { domain?: string };
-        if (payload?.domain === "playlists") void refreshActivePlaylist();
+        if (payload?.domain === "playlists") {
+          void refreshActivePlaylist({ playlistsChanged: true });
+        }
       }),
     ];
 

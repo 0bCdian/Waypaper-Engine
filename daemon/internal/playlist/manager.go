@@ -323,7 +323,8 @@ func (m *Manager) stopAllPersistingWasRunning(ctx context.Context, resumeAfterRe
 		m.stopPlaylist(playlistID)
 		count++
 	}
-	if count > 0 {
+	// A shutdown is not a stop: these runs resume, and clients must not treat them as ended.
+	if count > 0 && !resumeAfterRestart {
 		m.bus.Publish(events.Event{
 			Type: events.PlaylistStopped,
 			Data: map[string]any{"action": "stop_all", "stopped": count},

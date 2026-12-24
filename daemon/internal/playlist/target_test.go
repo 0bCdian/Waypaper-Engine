@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
 )
@@ -208,4 +209,23 @@ func TestMonitorsConnected_leavesOtherPlaylistOnThatMonitorRunning(t *testing.T)
 
 	assert.NotNil(t, stateStore.GetActivePlaylistByID(1))
 	assert.Nil(t, stateStore.GetActivePlaylistByID(2))
+}
+
+type recordingBus struct {
+	noopBus
+	published []events.EventType
+}
+
+func (b *recordingBus) Publish(e events.Event) { b.published = append(b.published, e.Type) }
+
+func TestShutdown_doesNotAnnounceRunsAsStopped(t *testing.T) {
+	ctx := context.Background()
+	mgr, _, _ := newTargetTestManager(t, "DP-1")
+	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
+	bus := &recordingBus{}
+	mgr.bus = bus
+
+	require.Equal(t, 1, mgr.Shutdown(ctx))
+
+	assert.NotContains(t, bus.published, events.PlaylistStopped)
 }

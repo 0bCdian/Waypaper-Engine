@@ -11,12 +11,24 @@ vi.mock("zustand/react/shallow", () => ({
 const mockClearPlaylist = vi.fn();
 const mockSetPlaylist = vi.fn();
 
+let mockOpenId = 1;
+
 vi.mock("../../stores/playlist", () => ({
-  usePlaylistStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({
-      clearPlaylist: mockClearPlaylist,
-      setPlaylist: mockSetPlaylist,
-    }),
+  usePlaylistStore: Object.assign(
+    (selector: (s: Record<string, unknown>) => unknown) =>
+      selector({
+        clearPlaylist: mockClearPlaylist,
+        setPlaylist: mockSetPlaylist,
+      }),
+    { getState: () => ({ playlist: { id: mockOpenId } }) },
+  ),
+}));
+
+vi.mock("@/client", () => ({
+  daemonClient: {
+    stopPlaylist: vi.fn().mockResolvedValue(undefined),
+    deletePlaylist: vi.fn().mockResolvedValue(undefined),
+  },
 }));
 
 vi.mock("../../stores/monitors", () => ({
@@ -97,7 +109,6 @@ function makePlaylist(id: number, name: string): Playlist {
 
 const defaultProps = {
   playlistsInDB: [] as Playlist[],
-  currentPlaylistName: "",
   onPlaylistChanged: vi.fn(),
 };
 
@@ -150,5 +161,22 @@ describe("LoadPlaylistModal", () => {
     render(<LoadPlaylistModal {...defaultProps} playlistsInDB={playlists} />);
 
     expect(screen.getByRole("button", { name: /Delete/i })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the open", 1, 1],
+    ["another", 2, 0],
+  ])("deleting %s playlist clears the strip %i time(s)", async (_, openId, calls) => {
+    mockOpenId = openId;
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    render(
+      <LoadPlaylistModal playlistsInDB={[makePlaylist(1, "A")]} onPlaylistChanged={onChanged} />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Delete/i }));
+
+    await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(mockClearPlaylist).toHaveBeenCalledTimes(calls === 1 ? 1 : 0);
   });
 });

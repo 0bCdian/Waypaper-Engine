@@ -92,7 +92,6 @@ function PlaylistTrack() {
     clearStripScrollIntent,
     movePlaylistArrayOrder,
     clearPlaylist,
-    setPlaylist,
     setName,
   } = usePlaylistStore(
     useShallow((s) => ({
@@ -103,7 +102,6 @@ function PlaylistTrack() {
       clearStripScrollIntent: s.clearStripScrollIntent,
       movePlaylistArrayOrder: s.movePlaylistArrayOrder,
       clearPlaylist: s.clearPlaylist,
-      setPlaylist: s.setPlaylist,
       setName: s.setName,
     })),
   );
@@ -214,39 +212,11 @@ function PlaylistTrack() {
       isFirstRender.current = false;
       return;
     }
-    if (playlist.images.length === 0) {
+    // An emptied saved playlist keeps its id: its edits are not a new playlist.
+    if (playlist.images.length === 0 && playlist.id == null) {
       clearPlaylist();
     }
-  }, [playlist.images, clearPlaylist]);
-
-  useEffect(() => {
-    const dispose = daemonClient.on("gallery_changed", (data: unknown) => {
-      const payload = data as { domain?: string };
-      if (payload?.domain !== "playlists") return;
-      if (playlist.id) {
-        daemonClient.getPlaylist(playlist.id).then((fullPlaylist) => {
-          if (fullPlaylist) {
-            setPlaylist({
-              id: fullPlaylist.id,
-              name: fullPlaylist.name,
-              configuration: fullPlaylist.configuration,
-              images: fullPlaylist.images,
-            });
-            void useImagesStore
-              .getState()
-              .fetchMissingImages(fullPlaylist.images.map((img) => img.image_id));
-          }
-        });
-      }
-    });
-    return dispose;
-  }, [playlist.id, setPlaylist]);
-
-  useEffect(() => {
-    if (playlist.configuration.type === "time_of_day") {
-      reorderSortingCriteria();
-    }
-  }, [playlist.configuration.type, reorderSortingCriteria]);
+  }, [playlist.id, playlist.images, clearPlaylist]);
 
   const imagesMap = useImagesStore((s) => s.imagesMap);
   useEffect(() => {

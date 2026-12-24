@@ -74,7 +74,8 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		r.Post("/", h.Playlists.Create)
 
 		// Bulk active-playlist actions (must be before /{id} to avoid chi conflict).
-		r.Get("/active", h.Playlists.ListActive)
+		// Gated: before the startup restore finishes, every playlist would look stopped.
+		r.With(gated).Get("/active", h.Playlists.ListActive)
 		r.Get("/active/{monitor}", h.Playlists.GetActiveByMonitor)
 		r.With(gated).Post("/active/stop", h.Playlists.StopAll)
 		r.With(gated).Post("/active/pause", h.Playlists.PauseAll)

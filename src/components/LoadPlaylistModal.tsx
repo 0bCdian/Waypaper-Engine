@@ -13,7 +13,6 @@ import { daemonClient } from "@/client";
 
 interface Props {
   playlistsInDB: Playlist[];
-  currentPlaylistName: string;
   onPlaylistChanged: () => void;
 }
 
@@ -47,7 +46,7 @@ async function loadAndStartPlaylist(
   }
 }
 
-const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged, currentPlaylistName }: Props) => {
+const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
   const { clearPlaylist, setPlaylist } = usePlaylistStore(
     useShallow((s) => ({
       clearPlaylist: s.clearPlaylist,
@@ -204,7 +203,7 @@ const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged, currentPlaylistNa
                     onPlaylistChanged();
                     setError("");
 
-                    if (currentPlaylistName !== "") {
+                    if (usePlaylistStore.getState().playlist.id === playlistToDelete.id) {
                       clearPlaylist();
                     }
                   } catch (deleteErr) {
