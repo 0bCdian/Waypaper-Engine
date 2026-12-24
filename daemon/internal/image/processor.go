@@ -259,6 +259,7 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 	})
 
 	if err := os.MkdirAll(p.imagesDir, 0o755); err != nil {
+		_ = p.emitTerminal(ctx, batchID, total, 0, total, startTime)
 		return nil, fmt.Errorf("processor: create images dir: %w", err)
 	}
 
