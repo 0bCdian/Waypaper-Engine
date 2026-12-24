@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { goDaemonClient } from "../goDaemonClient";
-import { daemonMonitor } from "./DaemonMonitor";
+import { restartDaemon, startDaemon, stopDaemon } from "../daemonLifecycle";
 import { logger } from "../logger";
 import type { Image } from "../daemon-go-types";
 import type { DaemonRequest } from "../ipc-types";
@@ -26,7 +26,6 @@ import {
   type MultipassPayload,
   type ShaderWebWallpaperFiles,
 } from "../../src/shaderStudio/buildWallpaperPackage";
-import { ensureDaemonActionSuccess } from "../ipcEnvelope";
 import { writeAnimatedWebpPreviewFromPngs } from "../shaderWallpaperPreviewWriter";
 import { MAX_PREVIEW_FRAMES } from "../../src/shaderStudio/captureShaderPreviewPngs";
 import {
@@ -144,35 +143,23 @@ export class IPCManager {
     this.registerHandler({
       channel: "get-daemon-status",
       handler: async () => {
-        return daemonMonitor.getStatus();
+        return { isRunning: await goDaemonClient.health.ping() };
       },
     });
 
     this.registerHandler({
       channel: "restart-daemon",
-      handler: async () => {
-        const result = await daemonMonitor.restartDaemon();
-        ensureDaemonActionSuccess("restart-daemon", result);
-        return result;
-      },
+      handler: restartDaemon,
     });
 
     this.registerHandler({
       channel: "start-daemon",
-      handler: async () => {
-        const result = await daemonMonitor.startDaemon();
-        ensureDaemonActionSuccess("start-daemon", result);
-        return result;
-      },
+      handler: startDaemon,
     });
 
     this.registerHandler({
       channel: "stop-daemon",
-      handler: async () => {
-        const result = await daemonMonitor.stopDaemon();
-        ensureDaemonActionSuccess("stop-daemon", result);
-        return result;
-      },
+      handler: stopDaemon,
     });
   }
 

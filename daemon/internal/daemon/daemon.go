@@ -221,6 +221,8 @@ func (d *Daemon) Start(ctx context.Context) error {
 
 	playlistMgr.Shutdown(shutdownCtx)
 
+	bus.Close()
+
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("server shutdown error", "error", err)
 	}
