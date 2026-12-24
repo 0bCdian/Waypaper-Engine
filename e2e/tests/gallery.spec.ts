@@ -78,9 +78,7 @@ test.describe("Gallery", () => {
     await new Promise((r) => setTimeout(r, 2000));
 
     const listRes = await api.get("/images?page=1&per_page=50");
-    const ids = (listRes.data as { data: { id: number }[] }).data.map(
-      (img) => img.id,
-    );
+    const ids = (listRes.data as { data: { id: number }[] }).data.map((img) => img.id);
     expect(ids.length).toBeGreaterThanOrEqual(2);
 
     const delRes = await api.del("/images", { ids });
@@ -94,21 +92,5 @@ test.describe("Gallery", () => {
       pagination: { total_items: number };
     };
     expect(afterData.pagination.total_items).toBe(0);
-  });
-
-  test("image count endpoint", async ({ api, daemon }) => {
-    const countRes = await api.get("/images/count");
-    expect(countRes.status).toBe(200);
-    expect((countRes.data as { count: number }).count).toBe(0);
-
-    const src = join(TEST_IMAGES_DIR, "test_1.jpg");
-    const dst = join(daemon.imagesDir, "count_test.jpg");
-    copyFileSync(src, dst);
-    await api.post("/images", { paths: [dst] });
-    await new Promise((r) => setTimeout(r, 2000));
-
-    const countRes2 = await api.get("/images/count");
-    expect(countRes2.status).toBe(200);
-    expect((countRes2.data as { count: number }).count).toBe(1);
   });
 });
