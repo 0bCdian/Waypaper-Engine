@@ -332,6 +332,7 @@ function PlaylistTrack() {
                   onChange={(e) => rename.setRenameName(e.target.value)}
                   onBlur={() => void rename.submitRename()}
                   onKeyDown={(e) => {
+                    e.stopPropagation();
                     if (e.key === "Enter") rename.renameInputRef.current?.blur();
                     else if (e.key === "Escape") rename.cancelRename();
                   }}
