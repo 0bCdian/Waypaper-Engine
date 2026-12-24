@@ -9,7 +9,7 @@ The strip lives in the bottom dock. Drag images or folders in from the gallery, 
 1. Select your displays with **Select Display** in the top bar ([Displays & monitors](/manual/displays)).
 2. Add more than one image to the strip.
 3. Click **Configure** to set the type, interval and order.
-4. Click **Save**. It writes the playlist and (re)starts it on the selected displays. It shows `Save*` when you have unsaved changes.
+4. Click **Save**. It writes the playlist and (re)starts it on the selected displays. It shows `Save*` when you have unsaved changes. For a saved playlist, give it another name and click **Save as new** to keep the original and start the copy.
 
 | Button | What it does |
 | --- | --- |
