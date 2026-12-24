@@ -106,12 +106,17 @@ async function atomProtocolResponse(request: Request, filePath: string): Promise
   return new Response(webStream as unknown as BodyInit, {
     status: 200,
     headers: {
+      "Access-Control-Allow-Origin": "*",
       "Content-Type": mime,
       "Content-Length": String(size),
       "Accept-Ranges": "bytes",
     },
   });
 }
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: "atom", privileges: { corsEnabled: true, stream: true } },
+]);
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;

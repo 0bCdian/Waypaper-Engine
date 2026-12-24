@@ -75,14 +75,14 @@ vi.mock("../../stores/monitors", () => ({
 vi.mock("../../stores/playlist", () => ({
   usePlaylistStore: Object.assign(
     (selector: (s: typeof mockPlaylistState) => unknown) => selector(mockPlaylistState),
-    { getState: () => mockPlaylistState },
+    { getState: () => mockPlaylistState, setState: vi.fn() },
   ),
 }));
 
 vi.mock("../../stores/images", () => ({
   useImagesStore: Object.assign(
     (selector: (s: typeof mockImagesState) => unknown) => selector(mockImagesState),
-    { getState: () => mockImagesState },
+    { getState: () => ({ ...mockImagesState, imagesMap: new Map() }) },
   ),
 }));
 

@@ -1,163 +1,202 @@
 import type { ReactNode } from "react";
 import type { Draggable, DragOperation, Droppable } from "@dnd-kit/abstract";
 import { DragDropProvider, DragOverlay } from "@dnd-kit/react";
-import { PointerSensor, PointerActivationConstraints } from "@dnd-kit/dom";
-import { isSortable } from "@dnd-kit/dom/sortable";
-import { useDragStore, type DragSourceData, type DropTargetData } from "../stores/dragStore";
+import { AutoScroller, PointerSensor, PointerActivationConstraints } from "@dnd-kit/dom";
+import {
+  useDragStore,
+  type DragItem,
+  type DragLanding,
+  type DragSourceData,
+  type DropTargetData,
+} from "../stores/dragStore";
 import { useFoldersStore, getAllImageIdsInFolder } from "../stores/foldersStore";
 import { useImagesStore } from "../stores/images";
 import { usePlaylistStore } from "../stores/playlist";
-import DragPreview from "./DragPreview";
+import DragStack from "./DragStack";
+import { useDragOut } from "../hooks/useDragOut";
+import { isInView, STACK_MAX_CARDS } from "../utils/dragStack";
 import { logger } from "../utils/logger";
-import { moveItems } from "../utils/folderNavigation";
-import {
-  reorderPlaylistImagesBySortableMove,
-  reorderTimeOfDayPlaylistImages,
-} from "../utils/playlistStripReorder";
+import { moveItems, selectedStripIds } from "../utils/folderNavigation";
+import { movePlaylistImages } from "../utils/playlistStripReorder";
 import { playlistGalleryDragAddsImages } from "../utils/playlistGalleryDrag";
+
+const SIDEWAYS_AUTO_SCROLL = AutoScroller.configure({ threshold: { x: 0.2, y: 0 } });
 
 const POINTER_SENSOR = PointerSensor.configure({
   activationConstraints: [new PointerActivationConstraints.Distance({ value: 8 })],
 });
 
-function getIds(data: DragSourceData): number[] {
-  if (data.type === "image" && data.imageId != null) {
-    const { selectedImages } = useImagesStore.getState();
-    return selectedImages.has(data.imageId) ? Array.from(selectedImages) : [data.imageId];
-  }
-  if (data.type === "folder" && data.folderId != null) {
-    const { selectedFolderIds } = useFoldersStore.getState();
-    return selectedFolderIds.has(data.folderId) ? Array.from(selectedFolderIds) : [data.folderId];
-  }
-  if (data.type === "playlist-item" && data.imageId != null) return [data.imageId];
-  return [];
-}
-
 function getDraggedItems(data: DragSourceData): { imageIds: number[]; folderIds: number[] } {
+  if (data.type === "playlist-item") {
+    const selected = selectedStripIds();
+    const isSelected = data.imageId != null && selected.includes(data.imageId);
+    return { imageIds: isSelected ? selected : [data.imageId!], folderIds: [] };
+  }
   const { selectedImages } = useImagesStore.getState();
   const { selectedFolderIds } = useFoldersStore.getState();
   const isSelected =
-    (data.type === "image" && data.imageId != null && selectedImages.has(data.imageId)) ||
-    (data.type === "folder" && data.folderId != null && selectedFolderIds.has(data.folderId));
+    (data.imageId != null && selectedImages.has(data.imageId)) ||
+    (data.folderId != null && selectedFolderIds.has(data.folderId));
   if (isSelected) {
     return { imageIds: Array.from(selectedImages), folderIds: Array.from(selectedFolderIds) };
   }
-  const ids = getIds(data);
   return data.type === "folder"
-    ? { imageIds: [], folderIds: ids }
-    : { imageIds: ids, folderIds: [] };
+    ? { imageIds: [], folderIds: [data.folderId!] }
+    : { imageIds: [data.imageId!], folderIds: [] };
+}
+
+const stripSelector = (item: DragItem) => `[data-playlist-image-id="${item.id}"]`;
+
+const homeSelector = (type: DragSourceData["type"]) => (item: DragItem) => {
+  if (item.kind === "folder") return `[data-folder-card][data-folder-id="${item.id}"]`;
+  return type === "playlist-item"
+    ? stripSelector(item)
+    : `[data-gallery-image-root][data-image-id="${item.id}"]`;
+};
+
+type Operation = DragOperation<Draggable, Droppable>;
+
+const GONE: DragLanding = { find: () => "", isAbsorbed: true };
+
+function stackItems(data: DragSourceData): DragItem[] {
+  const { imageIds, folderIds } = getDraggedItems(data);
+  const items: DragItem[] = [
+    ...imageIds.map((id) => ({ kind: "image" as const, id })),
+    ...folderIds.map((id) => ({ kind: "folder" as const, id })),
+  ];
+  const findHome = homeSelector(data.type);
+  return items.map((item, index) => {
+    if (index >= STACK_MAX_CARDS) return item;
+    const home = document.querySelector(findHome(item));
+    if (!home) return item;
+    const picture = home.querySelector("img");
+    if (!isInView(home)) return { ...item, picture };
+    const { x, y, width, height } = home.getBoundingClientRect();
+    return { ...item, picture, origin: { x: x + width / 2, y: y + height / 2, width } };
+  });
+}
+
+function getLanding(source: DragSourceData, target: DropTargetData | undefined): DragLanding {
+  if (source.type === "playlist-item" && (!target || target.type === "gallery")) return GONE;
+  if (target?.type === "playlist") {
+    if (source.type === "playlist-item") return { find: stripSelector };
+    const alreadyAdded = usePlaylistStore.getState().playlistImagesSet;
+    const findHome = homeSelector(source.type);
+    return {
+      find: (item) => {
+        if (item.kind === "folder") return "";
+        return alreadyAdded.has(item.id) ? findHome(item) : stripSelector(item);
+      },
+    };
+  }
+  if (source.type !== "playlist-item" && target?.type === "folder") {
+    return {
+      find: () => `[data-folder-card][data-folder-id="${target.folderId}"]`,
+      isAbsorbed: true,
+    };
+  }
+  if (source.type !== "playlist-item" && target?.type === "breadcrumb") return GONE;
+  return { find: homeSelector(source.type) };
+}
+
+function findInsertAt({ source, target, position }: Operation): number | null {
+  const data = source?.data as DragSourceData | undefined;
+  if (!data || (target?.data as DropTargetData | undefined)?.type !== "playlist") return null;
+  const { dragType, dragIds } = useDragStore.getState();
+  const isReordering = data.type === "playlist-item";
+  if (!isReordering && !playlistGalleryDragAddsImages(dragType, dragIds)) return null;
+  const strip = document.querySelector<HTMLElement>("[data-playlist-strip]");
+  if (!strip) return null;
+  const x = position.current.x - strip.getBoundingClientRect().left + strip.scrollLeft;
+  const lifted = new Set(isReordering ? dragIds.map(String) : []);
+  return [...strip.querySelectorAll<HTMLElement>("[data-strip-slot]")].filter(
+    (slot) => !lifted.has(slot.dataset.stripSlot!) && slot.offsetLeft + slot.offsetWidth / 2 < x,
+  ).length;
+}
+
+const trackInsertion = ({ operation }: { operation: Operation }) =>
+  useDragStore.getState().setInsertAt(findInsertAt(operation));
+
+function DragOut() {
+  useDragOut();
+  return null;
 }
 
 export default function AppDragDropProvider({ children }: { children: ReactNode }) {
   return (
     <DragDropProvider
       sensors={[POINTER_SENSOR]}
-      onDragStart={(event) => {
-        const data = event.operation.source?.data as DragSourceData | undefined;
+      plugins={(defaults) => [...defaults, SIDEWAYS_AUTO_SCROLL]}
+      onDragStart={({ operation }) => {
+        const data = operation.source?.data as DragSourceData | undefined;
         if (!data) return;
-        useDragStore.getState().setDragStart(data.type, getIds(data));
+        const { imageIds, folderIds } = getDraggedItems(data);
+        useDragStore
+          .getState()
+          .setDragStart(
+            data.type,
+            data.type === "folder" ? folderIds : imageIds,
+            stackItems(data),
+            operation.position.current,
+          );
+        trackInsertion({ operation });
       }}
-      onDragOver={(event) => {
-        const sourceData = event.operation.source?.data as DragSourceData | undefined;
-        const target = event.operation?.target;
-        const galleryOrFolder = sourceData?.type === "image" || sourceData?.type === "folder";
-
-        if (!target) {
-          useDragStore.getState().setOverTarget(null);
+      onDragMove={trackInsertion}
+      onDragOver={trackInsertion}
+      onDragEnd={({ operation, canceled }) => {
+        const { finish } = useDragStore.getState();
+        const source = operation.source?.data as DragSourceData | undefined;
+        const target = operation.target?.data as DropTargetData | undefined;
+        if (!source) {
+          finish(GONE);
           return;
         }
-        const targetData = target.data as DropTargetData | undefined;
-
-        let playlistInsertPreviewAt: number | null = null;
-        const dragSnap = useDragStore.getState();
-        const addsToPlaylist = playlistGalleryDragAddsImages(dragSnap.dragType, dragSnap.dragIds);
-        if (galleryOrFolder && addsToPlaylist && targetData) {
-          const len = usePlaylistStore.getState().playlist.images.length;
-          if (len > 0) {
-            if (targetData.type === "playlist-item" && typeof targetData.insertIndex === "number") {
-              playlistInsertPreviewAt = targetData.insertIndex;
-            } else if (targetData.type === "playlist") {
-              playlistInsertPreviewAt = len;
-            }
-          }
-        }
-
-        if (targetData) {
-          useDragStore.getState().setOverTarget({
-            type: targetData.type,
-            id: targetData.folderId ?? undefined,
-            playlistInsertPreviewAt,
-          });
-        }
-      }}
-      onDragEnd={(event) => {
-        const { operation, canceled } = event;
-        if (canceled || !operation.target) {
-          if (!canceled) {
-            const srcData = operation.source?.data as DragSourceData | undefined;
-            if (srcData?.type === "playlist-item" && srcData.imageId != null) {
-              usePlaylistStore.getState().removeImagesFromPlaylist(new Set([srcData.imageId]));
-            }
-          }
-          useDragStore.getState().reset();
+        if (canceled) {
+          finish({ find: homeSelector(source.type) });
           return;
         }
-
-        const sourceData = operation.source?.data as DragSourceData | undefined;
-        const targetData = operation.target?.data as DropTargetData | undefined;
-
-        if (!sourceData || !targetData) {
-          useDragStore.getState().reset();
-          return;
-        }
-
-        dispatchDrop(sourceData, targetData, operation as DragOperation<Draggable, Droppable>)
-          .catch((err) => {
-            logger.error("Drop handler error:", err);
-          })
-          .finally(() => useDragStore.getState().reset());
+        const landing = getLanding(source, target);
+        dispatchDrop(source, target).catch((err) => {
+          logger.error("Drop handler error:", err);
+        });
+        finish(landing);
       }}
     >
       {children}
-      <DragOverlay>{(source) => <DragPreview source={source} />}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{null}</DragOverlay>
+      <DragStack />
+      <DragOut />
     </DragDropProvider>
   );
 }
 
-async function dispatchDrop(
-  sourceData: DragSourceData,
-  targetData: DropTargetData,
-  operation: DragOperation<Draggable, Droppable>,
-) {
-  // Reorder within the playlist strip using sortable indices so Zustand matches dnd-kit even when
-  // collision resolves to the strip container (`playlist`), not another card.
-  if (sourceData.type === "playlist-item" && sourceData.imageId != null) {
-    const isStripTarget = targetData.type === "playlist" || targetData.type === "playlist-item";
-    // Cast: DragOperation.source has a DragDropManager generic that isSortable's overload doesn't
-    // accept, but the runtime check and SortableDraggable narrowing are correct.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const src = operation.source as any;
-    if (isStripTarget && src && isSortable(src) && "initialIndex" in src) {
-      const from = (src as { initialIndex: number }).initialIndex;
-      const to = (src as { index: number }).index;
-      const store = usePlaylistStore.getState();
-      // time_of_day: times are slot-bound, so a reorder swaps the dragged cards'
-      // times rather than moving the array (which the chronological sort would undo).
-      const next =
-        store.playlist.configuration.type === "time_of_day"
-          ? reorderTimeOfDayPlaylistImages(store.playlist.images, from, to)
-          : reorderPlaylistImagesBySortableMove(store.playlist.images, from, to);
-      if (next != null) {
-        store.movePlaylistArrayOrder(next);
-      }
-      return;
+async function dispatchDrop(sourceData: DragSourceData, targetData: DropTargetData | undefined) {
+  const insertAt = useDragStore.getState().insertAt ?? undefined;
+  const { imageIds, folderIds } = getDraggedItems(sourceData);
+
+  if (sourceData.type === "playlist-item") {
+    const movedIds = new Set(imageIds);
+    const { playlist, removeImagesFromPlaylist, movePlaylistArrayOrder } =
+      usePlaylistStore.getState();
+    if (!targetData || targetData.type === "gallery") {
+      removeImagesFromPlaylist(movedIds);
+    } else if (insertAt !== undefined) {
+      const { images, configuration } = playlist;
+      const next = movePlaylistImages(
+        images,
+        movedIds,
+        insertAt,
+        configuration.type === "time_of_day",
+      );
+      if (next.some((img, i) => img.image_id !== images[i]?.image_id)) movePlaylistArrayOrder(next);
     }
+    return;
   }
 
+  if (!targetData) return;
+
   if (targetData.type === "folder" || targetData.type === "breadcrumb") {
-    if (sourceData.type === "playlist-item") return;
     const destination = targetData.folderId ?? null;
-    const { imageIds, folderIds } = getDraggedItems(sourceData);
     await moveItems(
       imageIds,
       folderIds.filter((id) => id !== destination),
@@ -166,26 +205,10 @@ async function dispatchDrop(
     return;
   }
 
-  if (targetData.type === "playlist" || targetData.type === "playlist-item") {
-    const insertAt =
-      targetData.type === "playlist-item" && typeof targetData.insertIndex === "number"
-        ? targetData.insertIndex
-        : undefined;
-
-    if (sourceData.type !== "playlist-item") {
-      const { imageIds, folderIds } = getDraggedItems(sourceData);
-      const nested = await Promise.all(folderIds.map(getAllImageIdsInFolder));
-      const ids = [...imageIds, ...nested.flat()];
-      if (ids.length > 0) usePlaylistStore.getState().addImagesToPlaylist(ids, insertAt);
-      return;
-    }
-    if (targetData.type === "playlist") return;
-  }
-
-  if (targetData.type === "gallery") {
-    if (sourceData.type === "playlist-item" && sourceData.imageId != null) {
-      usePlaylistStore.getState().removeImagesFromPlaylist(new Set([sourceData.imageId]));
-    }
-    return;
+  if (targetData.type === "playlist") {
+    const nested =
+      folderIds.length > 0 ? await Promise.all(folderIds.map(getAllImageIdsInFolder)) : [];
+    const ids = [...imageIds, ...nested.flat()];
+    if (ids.length > 0) usePlaylistStore.getState().addImagesToPlaylist(ids, insertAt);
   }
 }

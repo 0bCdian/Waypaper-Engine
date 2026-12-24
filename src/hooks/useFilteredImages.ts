@@ -1,4 +1,5 @@
 import { useDeferredValue, useMemo } from "react";
+import { useDragStore } from "../stores/dragStore";
 import { useImagesStore } from "../stores/images";
 import { useShallow } from "zustand/react/shallow";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -43,7 +44,7 @@ export function useFilteredImages() {
 
   useHotkeys(["mod+a", "ctrl+shift+a"], selectAllImages, { preventDefault: true });
   useHotkeys("escape", () => {
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("dialog[open]") || useDragStore.getState().stack) return;
     clearGallerySelection();
     const focused = document.activeElement as HTMLElement | null;
     if (focused?.closest("[data-gallery-image-root], [data-folder-card]")) focused.blur();

@@ -194,3 +194,35 @@ func TestNextAll_NoActivePlaylists(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 0, n)
 }
+
+func TestJumpTo(t *testing.T) {
+	ctx := context.Background()
+	images := map[int]*store.Image{}
+	pl := &store.Playlist{
+		ID:            10,
+		Name:          "timer",
+		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 300, Order: "ordered"},
+	}
+	for id := 1; id <= 4; id++ {
+		images[id] = &store.Image{ID: id, Path: "/x.jpg", MediaType: "image"}
+		pl.Images = append(pl.Images, store.PlaylistImage{ImageID: id, MediaType: "image"})
+	}
+	stateStore := newInMemStateStore()
+	mgr := NewManager(
+		newInMemPlaylistStore(pl), stateStore, &noopHistoryStore{},
+		&stubImageStore{images: images}, &noopMonitorStateStore{},
+		&simpleRegistry{active: &recordingBackend{}},
+		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}, &noopBus{}, nil, &noopConfig{},
+	)
+	require.Error(t, mgr.JumpTo(ctx, pl.ID, 3), "not running")
+	require.NoError(t, mgr.Start(ctx, pl.ID, monitor.Target{Monitors: []string{"DP-1"}}))
+	defer mgr.StopAll()
+
+	require.NoError(t, mgr.JumpTo(ctx, pl.ID, 3))
+	assert.Equal(t, 3, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
+	require.NoError(t, mgr.Next(ctx, pl.ID))
+	assert.Equal(t, 4, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
+
+	require.Error(t, mgr.JumpTo(ctx, pl.ID, 99))
+	assert.Equal(t, 4, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
+}

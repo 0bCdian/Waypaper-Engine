@@ -1,4 +1,15 @@
-import { ipcMain, BrowserWindow, dialog, app, shell } from "electron";
+import {
+  ipcMain,
+  BrowserWindow,
+  clipboard,
+  ClipboardItem,
+  dialog,
+  app,
+  nativeImage,
+  shell,
+} from "electron";
+import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -38,6 +49,14 @@ function withAtomPaths(image: Image): Image {
     preview_path: image.preview_path && toAtomUrl(image.preview_path),
     thumbnails,
   };
+}
+
+export type FileDragPayload = { paths: string[]; icon: string; scaleFactor: number };
+
+function existingFiles(paths: string[]): string[] {
+  const files = paths.map(atomPathToFs).filter((path) => existsSync(path));
+  if (files.length === 0) throw new Error("No files found");
+  return files;
 }
 
 export interface IPCHandler {
@@ -379,6 +398,30 @@ export class IPCManager {
     });
 
     this.registerHandler({
+      channel: "copy-files",
+      handler: async (_event, ...args: unknown[]) => {
+        const files = existingFiles(args[0] as string[]);
+        const uris = files.map((file) => pathToFileURL(file).href).join("\r\n");
+        await clipboard.write([new ClipboardItem({ "text/uri-list": uris })]);
+      },
+    });
+
+    this.registerHandler({
+      channel: "start-file-drag",
+      handler: (event, ...args: unknown[]) => {
+        const { paths, icon, scaleFactor } = args[0] as FileDragPayload;
+        const files = existingFiles(paths);
+        event.sender.startDrag({
+          file: files[0]!,
+          files,
+          icon: nativeImage.createFromBuffer(Buffer.from(icon.split(",")[1]!, "base64"), {
+            scaleFactor,
+          }),
+        });
+      },
+    });
+
+    this.registerHandler({
       channel: "export-wallpapers-to-folder",
       handler: async (event, ...args: unknown[]) => {
         const items = args[0] as ExportWallpaperPayload[];
@@ -478,6 +521,8 @@ export class IPCManager {
           return await goDaemonClient.playlists.resumePlaylist(req.id);
         case "next_playlist_image":
           return await goDaemonClient.playlists.nextPlaylistImage(req.id);
+        case "jump_to_playlist_image":
+          return await goDaemonClient.playlists.jumpToPlaylistImage(req.id, req.image_id);
         case "previous_playlist_image":
           return await goDaemonClient.playlists.previousPlaylistImage(req.id);
         case "get_active_playlists":

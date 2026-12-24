@@ -44,6 +44,7 @@ interface State {
   isDirty: boolean;
   playlistImagesSet: Set<number>;
   playlistImagesTimeSet: Set<number>;
+  selectedIds: Set<number>;
   lastAddedImageID: number;
   /** One-shot: scroll the strip to this image (set only from addImagesToPlaylist). */
   stripScrollToImageIdOnce: number | null;
@@ -84,6 +85,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   isDirty: false,
   playlistImagesSet: _initial.imagesSet,
   playlistImagesTimeSet: _initial.timesSet,
+  selectedIds: new Set<number>(),
   lastAddedImageID: -1,
   stripScrollToImageIdOnce: null,
 
@@ -240,6 +242,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
         isDirty: true,
         playlistImagesSet: newImagesSet,
         playlistImagesTimeSet: newTimesSet,
+        selectedIds: state.selectedIds.difference(imageIds),
       };
     });
   },
@@ -259,6 +262,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       isDirty: false,
       playlistImagesSet: new Set<number>(),
       playlistImagesTimeSet: new Set<number>(),
+      selectedIds: new Set<number>(),
       lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));
@@ -317,6 +321,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       isDirty: false,
       playlistImagesSet: new Set<number>(),
       playlistImagesTimeSet: new Set<number>(),
+      selectedIds: new Set<number>(),
       lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));

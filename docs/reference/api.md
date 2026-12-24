@@ -77,6 +77,7 @@ Failures return a non-2xx status and:
 | POST | `/playlists/{id}/resume` | |
 | POST | `/playlists/{id}/next` | |
 | POST | `/playlists/{id}/previous` | |
+| POST | `/playlists/{id}/jump` | Body: `image_id`. Shows that image; the playlist continues from it. `404` if it is not in the playlist. |
 | GET | `/playlists/active` | Running playlists. |
 | GET | `/playlists/active/{monitor}` | Running playlist on one monitor. |
 | POST | `/playlists/active/stop` | Stop all. Returns `stopped` count. |

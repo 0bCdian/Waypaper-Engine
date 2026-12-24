@@ -42,6 +42,7 @@ export const daemonClient = {
   pausePlaylist: (id: number) => gd().pausePlaylist(id),
   resumePlaylist: (id: number) => gd().resumePlaylist(id),
   nextPlaylistImage: (id: number) => gd().nextPlaylistImage(id),
+  jumpToPlaylistImage: (id: number, imageId: number) => gd().jumpToPlaylistImage(id, imageId),
   previousPlaylistImage: (id: number) => gd().previousPlaylistImage(id),
   getActivePlaylists: () => gd().getActivePlaylists(),
 
