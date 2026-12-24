@@ -144,7 +144,7 @@ describe("useImagesStore", () => {
     expect(useImagesStore.getState().selectedImages.has(5)).toBe(false);
   });
 
-  it("selectAllImagesInCurrentPage selects all images", async () => {
+  it("toggleSelectPage selects all images", async () => {
     const useImagesStore = await getStore();
     const imgs = [sampleRendererImage(1), sampleRendererImage(2), sampleRendererImage(3)];
 
@@ -152,7 +152,7 @@ describe("useImagesStore", () => {
       seed(useImagesStore, imgs);
     });
     act(() => {
-      useImagesStore.getState().selectAllImagesInCurrentPage();
+      useImagesStore.getState().toggleSelectPage();
     });
 
     const selected = useImagesStore.getState().selectedImages;
@@ -160,6 +160,23 @@ describe("useImagesStore", () => {
     expect(selected.has(1)).toBe(true);
     expect(selected.has(2)).toBe(true);
     expect(selected.has(3)).toBe(true);
+  });
+
+  it("toggleSelectPage leaves out images hidden by a filter", async () => {
+    const useImagesStore = await getStore();
+    const imgs = [sampleRendererImage(1), { ...sampleRendererImage(2), format: "png" }];
+
+    act(() => {
+      seed(useImagesStore, imgs);
+      useImagesStore.setState({
+        filters: { ...useImagesStore.getState().filters, filterTokens: ["ext:png"] },
+      });
+    });
+    act(() => {
+      useImagesStore.getState().toggleSelectPage();
+    });
+
+    expect([...useImagesStore.getState().selectedImages]).toEqual([2]);
   });
 
   it("clearSelection empties selected set", async () => {

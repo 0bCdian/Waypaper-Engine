@@ -214,6 +214,14 @@ function effectiveMediaTypes(
   return [];
 }
 
+/** The images of the current page that the gallery shows. */
+export function filterShownImages(images: rendererImage[], filters: Filters): rendererImage[] {
+  const parsed = parseGalleryFilterTokens(filters.filterTokens);
+  return images.filter((image) =>
+    clientImageMatchesFilters(image, parsed, filters.mediaType, filters.advancedFilters.resolution),
+  );
+}
+
 export function clientImageMatchesFilters(
   image: rendererImage,
   parsed: ParsedGalleryTokens,

@@ -8,7 +8,7 @@ import {
   loadGalleryFiltersFromStorage,
   persistGalleryFilters,
 } from "../utils/galleryFilterStorage";
-import { mapFiltersToImageQueryParams } from "../utils/galleryFilterTokens";
+import { filterShownImages, mapFiltersToImageQueryParams } from "../utils/galleryFilterTokens";
 import { daemonClient } from "@/client";
 
 interface State {
@@ -29,8 +29,7 @@ interface State {
   removeFromSelectedImages: (imageSelected: rendererImage) => void;
   getSelectedImages: () => rendererImage[];
   clearSelection: () => void;
-  selectAllImagesInCurrentPage: () => void;
-  selectAllImagesInGallery: () => void;
+  toggleSelectPage: () => void;
   renameImage: (id: number, newName: string) => Promise<rendererImage>;
   fetchMissingImages: (imageIds: number[]) => Promise<void>;
 }
@@ -158,13 +157,13 @@ export const useImagesStore = create<State>()((set, get) => ({
   clearSelection() {
     set(() => ({ selectedImages: new Set<number>() }));
   },
-  selectAllImagesInCurrentPage() {
-    const allImageIds = new Set(get().imagesArray.map((img) => img.id));
-    set(() => ({ selectedImages: allImageIds }));
-  },
-  selectAllImagesInGallery() {
-    const allImageIds = new Set(get().imagesArray.map((img) => img.id));
-    set(() => ({ selectedImages: allImageIds }));
+  toggleSelectPage() {
+    const { imagesArray, filters, selectedImages } = get();
+    const shown = filterShownImages(imagesArray, filters).map((img) => img.id);
+    const allSelected = shown.length > 0 && shown.every((id) => selectedImages.has(id));
+    set(() => ({
+      selectedImages: allSelected ? selectedImages.difference(new Set(shown)) : new Set(shown),
+    }));
   },
   async renameImage(id: number, newName: string): Promise<rendererImage> {
     const updated = (await daemonClient.updateImage(id, {
