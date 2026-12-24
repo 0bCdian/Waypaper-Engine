@@ -140,7 +140,6 @@ func NewWaylandLegacyProvider() MonitorProvider {
 
 func (p *waylandLegacyProvider) Name() string               { return "wayland-wl-output" }
 func (p *waylandLegacyProvider) Compositor() CompositorType { return CompositorWayland }
-func (p *waylandLegacyProvider) Priority() int              { return 5 }
 
 func (p *waylandLegacyProvider) Detect(ctx context.Context) ([]Monitor, error) {
 	if os.Getenv("WAYLAND_DISPLAY") == "" {

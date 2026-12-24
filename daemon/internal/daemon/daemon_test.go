@@ -66,7 +66,6 @@ type fakeMonitorProvider struct{}
 
 func (fakeMonitorProvider) Name() string                       { return "fake" }
 func (fakeMonitorProvider) Compositor() monitor.CompositorType { return monitor.CompositorWayland }
-func (fakeMonitorProvider) Priority() int                      { return 1 }
 func (fakeMonitorProvider) Detect(context.Context) ([]monitor.Monitor, error) {
 	return []monitor.Monitor{{Name: "TEST-1", Width: 1920, Height: 1080}}, nil
 }

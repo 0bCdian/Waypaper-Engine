@@ -15,13 +15,11 @@ import (
 type stubProvider struct {
 	name       string
 	compositor CompositorType
-	priority   int
 	detectFn   func(context.Context) ([]Monitor, error)
 }
 
 func (s *stubProvider) Name() string               { return s.name }
 func (s *stubProvider) Compositor() CompositorType { return s.compositor }
-func (s *stubProvider) Priority() int              { return s.priority }
 
 func (s *stubProvider) Detect(ctx context.Context) ([]Monitor, error) {
 	if s.detectFn != nil {
@@ -36,7 +34,6 @@ func newTestManager(t *testing.T, detectFn func(context.Context) ([]Monitor, err
 	provider := &stubProvider{
 		name:       "test-provider",
 		compositor: CompositorWayland,
-		priority:   20,
 		detectFn: func(ctx context.Context) ([]Monitor, error) {
 			*detectCount++
 			return detectFn(ctx)
@@ -111,81 +108,81 @@ func TestMonitorManager_Compositor(t *testing.T) {
 // TestMonitorManager_FallsThroughOnNotApplicable verifies the manager skips
 // providers that return ErrProviderNotApplicable and pins the next one.
 func TestMonitorManager_FallsThroughOnNotApplicable(t *testing.T) {
-	highCalls := 0
-	high := &stubProvider{
-		name: "high", compositor: CompositorWayland, priority: 30,
+	firstCalls := 0
+	first := &stubProvider{
+		name: "first", compositor: CompositorWayland,
 		detectFn: func(_ context.Context) ([]Monitor, error) {
-			highCalls++
+			firstCalls++
 			return nil, fmt.Errorf("%w: not here", ErrProviderNotApplicable)
 		},
 	}
-	lowCalls := 0
-	low := &stubProvider{
-		name: "low", compositor: CompositorWayland, priority: 10,
+	secondCalls := 0
+	second := &stubProvider{
+		name: "second", compositor: CompositorWayland,
 		detectFn: func(_ context.Context) ([]Monitor, error) {
-			lowCalls++
+			secondCalls++
 			return []Monitor{{Name: "DP-1"}}, nil
 		},
 	}
 
-	mgr, err := NewMonitorManager([]MonitorProvider{low, high}, CompositorWayland)
+	mgr, err := NewMonitorManager([]MonitorProvider{first, second}, CompositorWayland)
 	require.NoError(t, err)
 
 	mons, err := mgr.GetMonitors(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, []Monitor{{Name: "DP-1"}}, mons)
-	assert.Equal(t, 1, highCalls)
-	assert.Equal(t, 1, lowCalls)
+	assert.Equal(t, 1, firstCalls)
+	assert.Equal(t, 1, secondCalls)
 
-	// Subsequent Refresh should hit only the pinned (low) provider.
+	// Subsequent Refresh should hit only the pinned (second) provider.
 	require.NoError(t, mgr.Refresh(context.Background()))
-	assert.Equal(t, 1, highCalls, "high should not be tried again after low is pinned")
-	assert.Equal(t, 2, lowCalls)
+	assert.Equal(t, 1, firstCalls, "first should not be tried again after second is pinned")
+	assert.Equal(t, 2, secondCalls)
 }
 
 // TestMonitorManager_RealErrorDoesNotFallThrough verifies that a real (non-sentinel)
-// error from a high-priority provider is surfaced immediately rather than masked
+// error from an earlier provider is surfaced immediately rather than masked
 // by trying the next candidate.
 func TestMonitorManager_RealErrorDoesNotFallThrough(t *testing.T) {
-	highCalls := 0
-	high := &stubProvider{
-		name: "high", compositor: CompositorWayland, priority: 30,
+	firstCalls := 0
+	first := &stubProvider{
+		name: "first", compositor: CompositorWayland,
 		detectFn: func(_ context.Context) ([]Monitor, error) {
-			highCalls++
+			firstCalls++
 			return nil, errors.New("dispatch failed")
 		},
 	}
-	lowCalls := 0
-	low := &stubProvider{
-		name: "low", compositor: CompositorWayland, priority: 10,
+	secondCalls := 0
+	second := &stubProvider{
+		name: "second", compositor: CompositorWayland,
 		detectFn: func(_ context.Context) ([]Monitor, error) {
-			lowCalls++
+			secondCalls++
 			return []Monitor{{Name: "DP-1"}}, nil
 		},
 	}
 
-	mgr, err := NewMonitorManager([]MonitorProvider{low, high}, CompositorWayland)
+	mgr, err := NewMonitorManager([]MonitorProvider{first, second}, CompositorWayland)
 	require.NoError(t, err)
 
 	_, err = mgr.GetMonitors(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "dispatch failed")
-	assert.Equal(t, 1, highCalls)
-	assert.Equal(t, 0, lowCalls, "low should not be tried after high returned a real error")
+	assert.Equal(t, 1, firstCalls)
+	assert.Equal(t, 0, secondCalls, "second should not be tried after first returned a real error")
 }
 
 // TestMonitorManager_AllNotApplicable verifies the wrapped sentinel when every
 // candidate declines.
 func TestMonitorManager_AllNotApplicable(t *testing.T) {
-	makeStub := func(name string, prio int) *stubProvider {
+	makeStub := func(name string) *stubProvider {
 		return &stubProvider{
-			name: name, compositor: CompositorWayland, priority: prio,
+			name: name, compositor: CompositorWayland,
 			detectFn: func(_ context.Context) ([]Monitor, error) {
 				return nil, ErrProviderNotApplicable
 			},
 		}
 	}
-	mgr, err := NewMonitorManager([]MonitorProvider{makeStub("a", 30), makeStub("b", 10)}, CompositorWayland)
+	mgr, err := NewMonitorManager([]MonitorProvider{makeStub("a"), makeStub("b")}, CompositorWayland)
 	require.NoError(t, err)
 
 	_, err = mgr.GetMonitors(context.Background())
@@ -200,13 +197,13 @@ func TestMonitorManager_AllNotApplicable(t *testing.T) {
 // compositor are ignored.
 func TestMonitorManager_FilterByCompositor(t *testing.T) {
 	wayland := &stubProvider{
-		name: "wayland", compositor: CompositorWayland, priority: 30,
+		name: "wayland", compositor: CompositorWayland,
 		detectFn: func(_ context.Context) ([]Monitor, error) {
 			return []Monitor{{Name: "DP-1"}}, nil
 		},
 	}
 	x11 := &stubProvider{
-		name: "x11", compositor: CompositorX11, priority: 50,
+		name: "x11", compositor: CompositorX11,
 		detectFn: func(_ context.Context) ([]Monitor, error) {
 			t.Fatal("x11 provider must not be tried in a wayland session")
 			return nil, nil
@@ -224,7 +221,7 @@ func TestMonitorManager_FilterByCompositor(t *testing.T) {
 // TestMonitorManager_NoProvidersForCompositor verifies the construction-time
 // error when nothing matches the requested compositor.
 func TestMonitorManager_NoProvidersForCompositor(t *testing.T) {
-	x11 := &stubProvider{name: "x11", compositor: CompositorX11, priority: 50}
+	x11 := &stubProvider{name: "x11", compositor: CompositorX11}
 
 	_, err := NewMonitorManager([]MonitorProvider{x11}, CompositorWayland)
 	require.Error(t, err)
