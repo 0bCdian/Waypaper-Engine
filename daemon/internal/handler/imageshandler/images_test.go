@@ -242,8 +242,7 @@ func TestImageHandler_CancelImport_EmptyBatchID(t *testing.T) {
 }
 
 // The following endpoints have no handler-level test exercising their success
-// response body (Add/CancelImport success/SelectAll all
-// require the concrete *img.Processor, which is impractical to fake here).
+// response body (Add/CancelImport success require the concrete *img.Processor, which is impractical to fake here).
 // Per the task's wire-format verification requirement, we instead marshal each
 // new response struct and compare against the exact JSON the old inline map
 // literal produced.
@@ -265,13 +264,4 @@ func TestCancelImportResponse_WireFormat(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"status":"cancelled","batch_id":"12345"}`, string(got))
-}
-
-func TestSelectAllResponse_WireFormat(t *testing.T) {
-	got, err := json.Marshal(SelectAllResponse{
-		Updated:  4,
-		Selected: true,
-	})
-	require.NoError(t, err)
-	assert.JSONEq(t, `{"updated":4,"selected":true}`, string(got))
 }

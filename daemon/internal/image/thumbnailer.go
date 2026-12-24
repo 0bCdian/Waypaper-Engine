@@ -26,8 +26,6 @@ var DefaultThumbnailResolutions = []ThumbnailResolution{
 	{Label: "default", MaxWidth: 300, MaxHeight: 0},
 	{Label: "720p", MaxWidth: 1280, MaxHeight: 720},
 	{Label: "1080p", MaxWidth: 1920, MaxHeight: 1080},
-	{Label: "1440p", MaxWidth: 2560, MaxHeight: 1440},
-	{Label: "4k", MaxWidth: 3840, MaxHeight: 2160},
 }
 
 // Thumbnailer generates multi-resolution WebP thumbnails from source images.

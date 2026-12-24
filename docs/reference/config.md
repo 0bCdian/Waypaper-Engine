@@ -21,7 +21,7 @@ Config routes are listed in the [HTTP API](/reference/api). `backend` is not a p
 | File edited on disk | Re-read automatically; emits [`config_changed`](/reference/events#config). |
 | `[daemon]` | Restart the daemon. |
 | `[backend.<name>]` | Next wallpaper change. Patching the active backend re-applies the current wallpaper. |
-| `[app]`, `[monitors]`, `[wallhaven]` | Stored for the GUI; the daemon doesn't read them. |
+| `[app]`, `[monitors]`, `[wallhaven]` | Stored for the GUI; the daemon only reads `app.image_history_limit`. |
 
 Section patches (`app`, `daemon`, `monitors`, `wallhaven`) aren't range-checked. Backend patches are validated, as noted per backend.
 
@@ -41,9 +41,7 @@ Section patches (`app`, `daemon`, `monitors`, `wallhaven`) aren't range-checked.
 | `font_family_body` | `""` | CSS font-family for body text when `font_preset = "custom"`. |
 | `font_family_display` | `""` | Same, for headings. |
 | `font_family_mono` | `""` | Same, for monospace. |
-| `image_history_limit` | `100` | (unused) |
-| `sort_by` | `"imported_at"` | Default gallery sort: `name`, `imported_at`, `file_size`. |
-| `sort_order` | `"desc"` | `asc` or `desc`. |
+| `image_history_limit` | `100` | Wallpaper history entries to keep. |
 
 ## `[daemon]`
 

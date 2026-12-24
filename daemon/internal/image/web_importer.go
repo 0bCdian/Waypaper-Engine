@@ -124,7 +124,6 @@ func (p *Processor) ImportWebWallpaper(ctx context.Context, sourcePath string, f
 		Colors:                   []string{},
 		ImportedAt:               time.Now(),
 		SourcePath:               sourcePath,
-		IsSelected:               false,
 		Thumbnails:               map[string]string{},
 		PreviewPath:              previewPath,
 		FolderID:                 folderID,

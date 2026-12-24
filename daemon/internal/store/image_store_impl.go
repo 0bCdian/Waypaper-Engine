@@ -195,7 +195,6 @@ func (s *imageStore) Create(_ context.Context, images []Image) ([]Image, error) 
 		doc.Set("colors", img.Colors)
 		doc.Set("imported_at", img.ImportedAt)
 		doc.Set("source_path", img.SourcePath)
-		doc.Set("is_selected", img.IsSelected)
 		doc.Set("thumbnails", img.Thumbnails)
 		doc.Set("preview_path", img.PreviewPath)
 		if img.WebMeta != nil {
@@ -228,18 +227,6 @@ func (s *imageStore) Update(_ context.Context, id int, updates map[string]any) (
 	}
 
 	return FindOne[Image](s.db, q, fmt.Sprintf("image store: image %d after update", id))
-}
-
-func (s *imageStore) UpdateAll(_ context.Context, updates map[string]any) (int, error) {
-	q := query.NewQuery(CollectionImages)
-	count, err := s.db.Count(q)
-	if err != nil {
-		return 0, fmt.Errorf("image store: count for update all: %w", err)
-	}
-	if err := s.db.Update(q, updates); err != nil {
-		return 0, fmt.Errorf("image store: update all: %w", err)
-	}
-	return count, nil
 }
 
 func (s *imageStore) Delete(_ context.Context, ids []int) (int, error) {

@@ -68,7 +68,6 @@ export interface Image {
   colors: Array<string>;
   imported_at: string;
   source_path: string;
-  is_selected: boolean;
   thumbnails: Record<string, string>;
   preview_path: string;
   web_meta?: WebMeta;
@@ -253,8 +252,6 @@ export interface AppConfig {
   font_family_display: string;
   font_family_mono: string;
   image_history_limit: number;
-  sort_by: "name" | "imported_at" | "file_size";
-  sort_order: "asc" | "desc";
 }
 
 export interface DaemonConfig {

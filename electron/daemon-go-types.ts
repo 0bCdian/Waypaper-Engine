@@ -199,7 +199,6 @@ export interface UpdateImageRequest {
   name?: string;
   tags?: string[];
   colors?: string[];
-  is_selected?: boolean;
   wallpaper_config_overrides?: Record<string, unknown>;
   /** Partial merge into web_meta.capabilities; synced to waypaper.json `capabilities` by the daemon. */
   web_capabilities?: Partial<WebCapabilities>;
@@ -217,8 +216,4 @@ export interface ImportWebWallpaperRequest {
 
 export interface DeleteImagesRequest {
   ids: number[];
-}
-
-export interface SelectAllImagesRequest {
-  selected: boolean;
 }

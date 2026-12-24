@@ -20,8 +20,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
       font_family_display: "",
       font_family_mono: "",
       image_history_limit: 1000,
-      sort_by: "imported_at" as const,
-      sort_order: "desc" as const,
     },
     daemon: {
       images_dir: "/tmp/images",

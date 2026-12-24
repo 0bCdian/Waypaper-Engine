@@ -34,13 +34,10 @@ function makeImage(partial: Partial<Image> = {}): Image {
     colors: [],
     imported_at: "2026-01-01T00:00:00Z",
     source_path: "/src/wallpaper.png",
-    is_selected: false,
     thumbnails: {
       default: "/t/default.png",
       "720p": "",
       "1080p": "/t/1080.png",
-      "1440p": "",
-      "4k": "",
     },
     preview_path: "",
     folder_id: null,

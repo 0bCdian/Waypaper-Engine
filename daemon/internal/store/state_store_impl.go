@@ -1,7 +1,6 @@
 package store
 
 import (
-	"slices"
 	"sync"
 )
 
@@ -35,18 +34,6 @@ func (s *stateStore) GetActivePlaylistByID(playlistID int) *ActivePlaylistInstan
 
 	if inst, ok := s.activePlaylists[playlistID]; ok {
 		return &inst
-	}
-	return nil
-}
-
-func (s *stateStore) GetActivePlaylistForMonitor(monitor string) *ActivePlaylistInstance {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	for _, inst := range s.activePlaylists {
-		if slices.Contains(inst.Monitors, monitor) {
-			return &inst
-		}
 	}
 	return nil
 }

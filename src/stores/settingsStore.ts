@@ -59,8 +59,6 @@ const defaultConfig: UnifiedConfig = {
     font_family_body: "",
     font_family_display: "",
     font_family_mono: "",
-    sort_by: "imported_at",
-    sort_order: "desc",
     image_history_limit: 100,
   },
   daemon: {

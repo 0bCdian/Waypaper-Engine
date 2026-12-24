@@ -22,8 +22,6 @@ type AppConfig struct {
 	FontFamilyDisplay       string `mapstructure:"font_family_display" json:"font_family_display"`
 	FontFamilyMono          string `mapstructure:"font_family_mono" json:"font_family_mono"`
 	ImageHistoryLimit       int    `mapstructure:"image_history_limit" json:"image_history_limit"`
-	SortBy                  string `mapstructure:"sort_by" json:"sort_by" ts:"'name' | 'imported_at' | 'file_size'"`
-	SortOrder               string `mapstructure:"sort_order" json:"sort_order" ts:"'asc' | 'desc'"`
 }
 
 type DaemonConfig struct {
