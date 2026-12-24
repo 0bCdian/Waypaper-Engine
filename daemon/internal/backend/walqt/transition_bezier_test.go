@@ -9,16 +9,16 @@ import (
 )
 
 func TestParseTransitionBezierOrDefault(t *testing.T) {
-	got := parseTransitionBezierOrDefault("0.1, 0.2 ,0.3,1")
+	got := parseBezierOr("0.1, 0.2 ,0.3,1", defaultTransitionBezier)
 	assert.Equal(t, [4]float32{0.1, 0.2, 0.3, 1}, got)
 
-	got = parseTransitionBezierOrDefault("")
+	got = parseBezierOr("", defaultTransitionBezier)
 	assert.Equal(t, defaultTransitionBezier, got)
 
-	got = parseTransitionBezierOrDefault("not,numbers")
+	got = parseBezierOr("not,numbers", defaultTransitionBezier)
 	assert.Equal(t, defaultTransitionBezier, got)
 
-	got = parseTransitionBezierOrDefault("1,2,3")
+	got = parseBezierOr("1,2,3", defaultTransitionBezier)
 	assert.Equal(t, defaultTransitionBezier, got)
 }
 
