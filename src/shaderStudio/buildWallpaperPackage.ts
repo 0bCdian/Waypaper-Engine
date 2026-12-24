@@ -31,37 +31,41 @@ export function buildShaderWebWallpaperFiles(opts: {
   const fragGl1 = buildFragmentShader(user, false).source;
   const cubeJson = JSON.stringify(detectCubeChannels(user));
 
-  const manifest = {
-    waypaper: "1",
-    title,
-    entry: "index.html",
-    capabilities: {
-      pointer_interactive: true,
-    },
-  };
+  return packageFiles(
+    { title, capabilities: { pointer_interactive: true } },
+    "",
+    `<canvas id="c"></canvas>
+<script>window.__WP_FRAG_GL2=${safeScriptJson(fragGl2)};window.__WP_FRAG_GL1=${safeScriptJson(fragGl1)};window.__WP_CUBE__=${cubeJson};</script>
+<script>
+${PACKAGE_RUNTIME}
+</script>`,
+  );
+}
 
+function packageFiles(
+  manifest: { title: string; capabilities: Record<string, boolean>; shader?: object },
+  extraCss: string,
+  body: string,
+): ShaderWebWallpaperFiles {
   const indexHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml(title)}</title>
+<title>${escapeHtml(manifest.title)}</title>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;}
-#c{display:block;width:100vw;height:100vh;}
+#c{display:block;width:100vw;height:100vh;}${extraCss}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<script>window.__WP_FRAG_GL2=${JSON.stringify(fragGl2)};window.__WP_FRAG_GL1=${JSON.stringify(fragGl1)};window.__WP_CUBE__=${cubeJson};</script>
-<script>
-${PACKAGE_RUNTIME}
-</script>
+${body}
 </body>
 </html>`;
 
   return {
-    "waypaper.json": JSON.stringify(manifest, null, 2) + "\n",
+    "waypaper.json":
+      JSON.stringify({ waypaper: "1", entry: "index.html", ...manifest }, null, 2) + "\n",
     "index.html": indexHtml,
   };
 }
@@ -146,45 +150,26 @@ export function buildShaderMultipassWebWallpaperFiles(
     "payload" in opts ? { ...opts.payload } : serializeMultipass(opts.prepared);
   payload.title = title;
 
-  const manifest = {
-    waypaper: "1",
-    title,
-    entry: "index.html",
-    capabilities: {
-      pointer_interactive: true,
-      keyboard_interactive: true,
+  return packageFiles(
+    {
+      title,
+      capabilities: {
+        pointer_interactive: true,
+        keyboard_interactive: true,
+      },
+      shader: {
+        kind: "multipass",
+        passes: payload.passes.map((p) => ({ name: p.name, kind: p.kind })),
+      },
     },
-    shader: {
-      kind: "multipass",
-      passes: payload.passes.map((p) => ({ name: p.name, kind: p.kind })),
-    },
-  };
-
-  const indexHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${escapeHtml(title)}</title>
-<style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;}
-#c{display:block;width:100vw;height:100vh;}
-#err{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;color:#f55;font-family:monospace;white-space:pre-wrap;background:#111;}
-</style>
-</head>
-<body>
-<canvas id="c" tabindex="0"></canvas>
+    `
+#err{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;color:#f55;font-family:monospace;white-space:pre-wrap;background:#111;}`,
+    `<canvas id="c" tabindex="0"></canvas>
 <script>window.__WP_MP__=${safeScriptJson(payload)};</script>
 <script>
 ${PACKAGE_RUNTIME_MULTIPASS}
-</script>
-</body>
-</html>`;
-
-  return {
-    "waypaper.json": JSON.stringify(manifest, null, 2) + "\n",
-    "index.html": indexHtml,
-  };
+</script>`,
+  );
 }
 
 /**

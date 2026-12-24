@@ -32,6 +32,15 @@ describe("buildShaderWebWallpaperFiles", () => {
     expect(html).toContain("<!DOCTYPE html>");
   });
 
+  it("keeps </script> in the shader from breaking out of the script tag", () => {
+    const { "index.html": html } = buildShaderWebWallpaperFiles({
+      shader: "// </script><b id=leak>x</b>\nvoid mainImage(out vec4 c, in vec2 f){c=vec4(0);}",
+      title: "evil",
+    });
+    const page = new DOMParser().parseFromString(html, "text/html");
+    expect(page.getElementById("leak")).toBeNull();
+  });
+
   it("uses fallback shader when empty", () => {
     const { "index.html": html } = buildShaderWebWallpaperFiles({
       shader: "  ",
