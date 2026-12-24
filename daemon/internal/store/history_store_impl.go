@@ -69,10 +69,6 @@ func (s *historyStore) GetRecent(_ context.Context, opts HistoryQueryOpts) ([]Im
 	return UnmarshalAll[ImageHistoryEntry](docs), nil
 }
 
-func (s *historyStore) Count(_ context.Context) (int, error) {
-	return countCollection(s.db, CollectionHistory, "history store")
-}
-
 func (s *historyStore) Clear(_ context.Context) error {
 	if err := s.db.Delete(query.NewQuery(CollectionHistory)); err != nil {
 		return fmt.Errorf("history store: clear: %w", err)

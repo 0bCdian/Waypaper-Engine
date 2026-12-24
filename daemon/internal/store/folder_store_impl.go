@@ -123,7 +123,3 @@ func (s *folderStore) Search(_ context.Context, searchQuery string) ([]Folder, e
 	}
 	return filtered, nil
 }
-
-func (s *folderStore) Count(_ context.Context) (int, error) {
-	return countCollection(s.db, CollectionFolders, "folder store")
-}

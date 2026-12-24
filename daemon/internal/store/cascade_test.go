@@ -12,7 +12,7 @@ import (
 	"waypaper-engine/daemon/internal/testutil"
 )
 
-func setupCascadeFixture(t *testing.T, imageID int) (store.DB, context.Context) {
+func setupCascadeFixture(t *testing.T, imageID int) (*store.DB, context.Context) {
 	t.Helper()
 	db := testutil.OpenTestDB(t)
 	ctx := context.Background()

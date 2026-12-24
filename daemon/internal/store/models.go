@@ -132,17 +132,6 @@ type WebMeta struct {
 	WallpaperConfig json.RawMessage `json:"wallpaper_config,omitempty" ts:"Record<string, { type: string; default?: unknown; label?: string; min?: number; max?: number; step?: number }>"`
 }
 
-// ImageUpdate contains the mutable fields for PATCH /images/{id}.
-// Only non-nil / non-zero fields are applied.
-type ImageUpdate struct {
-	Name                     *string         `json:"name,omitempty"`
-	Tags                     *[]string       `json:"tags,omitempty"`
-	Colors                   *[]string       `json:"colors,omitempty"`
-	IsSelected               *bool           `json:"is_selected,omitempty"`
-	FolderID                 *int            `json:"folder_id,omitempty"`
-	WallpaperConfigOverrides json.RawMessage `json:"wallpaper_config_overrides,omitempty"`
-}
-
 // ---------------------------------------------------------------------------
 // Folder
 // ---------------------------------------------------------------------------

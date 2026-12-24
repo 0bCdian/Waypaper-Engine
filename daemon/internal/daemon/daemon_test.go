@@ -105,7 +105,7 @@ func startTestDaemon(t *testing.T) (*http.Client, string, context.CancelFunc) {
 type testDaemonSetup struct {
 	backend   *mockBackend
 	providers []monitor.MonitorProvider
-	seed      func(store.DB)
+	seed      func(*store.DB)
 }
 
 func startTestDaemonWith(t *testing.T, setup testDaemonSetup) (*http.Client, string, context.CancelFunc) {
@@ -300,10 +300,10 @@ func TestDaemon_GetBackends(t *testing.T) {
 }
 
 // seedRestorableWallpaper stores images A and B and a persisted monitor state showing A on TEST-1.
-func seedRestorableWallpaper(t *testing.T, dir string) (func(store.DB), *[2]store.Image) {
+func seedRestorableWallpaper(t *testing.T, dir string) (func(*store.DB), *[2]store.Image) {
 	t.Helper()
 	var imgs [2]store.Image
-	return func(db store.DB) {
+	return func(db *store.DB) {
 		ctx := context.Background()
 		var batch []store.Image
 		for _, name := range []string{"a.png", "b.png"} {

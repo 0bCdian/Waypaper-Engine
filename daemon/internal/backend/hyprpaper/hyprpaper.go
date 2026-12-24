@@ -49,28 +49,8 @@ func isProcessRunning() bool {
 }
 
 func (h *Hyprpaper) killProcess() {
-	_ = exec.Command("pkill", "-x", "hyprpaper").Run()
-
-	if h.process != nil {
-		done := make(chan struct{})
-		go func() {
-			_, _ = h.process.Wait()
-			close(done)
-		}()
-		select {
-		case <-done:
-		case <-time.After(3 * time.Second):
-			_ = h.process.Signal(syscall.SIGKILL)
-		}
-		h.process = nil
-	}
-
-	for range 20 {
-		if !isProcessRunning() {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	backend.KillProcess("hyprpaper", h.process)
+	h.process = nil
 }
 
 func (h *Hyprpaper) startDaemon() error {

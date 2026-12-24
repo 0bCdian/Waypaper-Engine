@@ -50,8 +50,7 @@ func doHyprlandTick(ctx context.Context, st *workspaceParallaxAbsoluteState, opt
 	if !ok {
 		return
 	}
-	vert := opts.Vertical != nil && opts.Vertical()
-	st.tick(tickCtx, entries, opts.Move, opts.ExpandMoveTargets, vert, opts.ChunkSize, log)
+	st.tick(tickCtx, entries, opts.Move, opts.Vertical(), opts.ChunkSize, log)
 }
 
 // runHyprlandSocket2 reads Hyprland socket2 until ctx is cancelled.
@@ -61,10 +60,6 @@ func runHyprlandSocket2(ctx context.Context, opts RunOpts, log *slog.Logger) err
 	if sock == "" {
 		return errors.New("hyprland socket2: missing env")
 	}
-	if log == nil {
-		log = slog.Default()
-	}
-
 	st := &workspaceParallaxAbsoluteState{}
 	const reconnectDelay = 120 * time.Millisecond
 

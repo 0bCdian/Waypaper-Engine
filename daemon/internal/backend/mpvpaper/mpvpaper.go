@@ -31,46 +31,15 @@ type Mpvpaper struct {
 	mu    sync.Mutex
 	procs map[string]*procState
 	v     backend.ConfigReader
-	// execFn starts an mpvpaper process with the given args and returns the cmd.
-	// In tests, returns (nil, nil) to avoid spawning a real process.
-	execFn func(output string, args []string) (*exec.Cmd, error)
-	// killFn terminates a running process entry. In tests, a no-op.
-	killFn func(output string, ps *procState)
 }
 
 // New returns a new mpvpaper backend.
 func New() backend.Backend {
-	m := &Mpvpaper{procs: make(map[string]*procState)}
-	m.execFn = m.execReal
-	m.killFn = m.killReal
-	return m
+	return &Mpvpaper{procs: make(map[string]*procState)}
 }
 
-// SetExecForTest replaces the exec seam and returns the previous fn for restore.
-func (m *Mpvpaper) SetExecForTest(fn func(output string, args []string) (*exec.Cmd, error)) (prev func(string, []string) (*exec.Cmd, error)) {
-	prev = m.execFn
-	m.execFn = fn
-	return prev
-}
-
-// SetKillForTest replaces the kill seam with a simpler fn(output string) signature,
-// hiding the unexported procState from test packages. Returns the previous kill fn.
-func (m *Mpvpaper) SetKillForTest(fn func(output string)) (prev func(string, *procState)) {
-	prev = m.killFn
-	m.killFn = func(output string, _ *procState) { fn(output) }
-	return prev
-}
-
-// ResetProcsForTest clears the internal process map so each shadow-test run
-// starts from a clean state. Only call from test helpers.
-func (m *Mpvpaper) ResetProcsForTest() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.procs = make(map[string]*procState)
-}
-
-// execReal starts mpvpaper and returns the cmd.
-func (m *Mpvpaper) execReal(output string, args []string) (*exec.Cmd, error) {
+// start launches mpvpaper and returns the cmd.
+func (m *Mpvpaper) start(output string, args []string) (*exec.Cmd, error) {
 	cmd := exec.Command(binary, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err := cmd.Start(); err != nil {
@@ -78,13 +47,6 @@ func (m *Mpvpaper) execReal(output string, args []string) (*exec.Cmd, error) {
 	}
 	go func(c *exec.Cmd) { _ = c.Wait() }(cmd)
 	return cmd, nil
-}
-
-// killReal sends SIGTERM to a running process.
-func (m *Mpvpaper) killReal(_ string, ps *procState) {
-	if ps != nil {
-		killMpvpaperCmd(ps.cmd)
-	}
 }
 
 var _ backend.Backend = (*Mpvpaper)(nil)
@@ -109,7 +71,7 @@ func (m *Mpvpaper) Shutdown(context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for out, ps := range m.procs {
-		m.killFn(out, ps)
+		killMpvpaperCmd(ps.cmd)
 		delete(m.procs, out)
 	}
 	return nil
@@ -121,11 +83,6 @@ func (m *Mpvpaper) Shutdown(context.Context) error {
 //   - Outputs not currently running → start a new process.
 //   - Outputs whose path or audio flag changed → kill old, start new.
 //   - Running outputs NOT in snap.Outputs → kill (they should stop).
-//
-// Equivalence for shadow testing: the set of (monitor → argv) started and the
-// set of monitors killed must match between Apply and SetWallpaper for the same
-// logical state. Byte-identical argv comparison is used for start actions;
-// set equality is used for kill actions.
 func (m *Mpvpaper) Apply(ctx context.Context, snap backend.Snapshot) error {
 	if len(snap.Outputs) == 0 {
 		return nil
@@ -148,7 +105,7 @@ func (m *Mpvpaper) Apply(ctx context.Context, snap backend.Snapshot) error {
 	// Kill outputs no longer in desired set.
 	for out, ps := range m.procs {
 		if _, ok := desired[out]; !ok {
-			m.killFn(out, ps)
+			killMpvpaperCmd(ps.cmd)
 			delete(m.procs, out)
 		}
 	}
@@ -169,13 +126,13 @@ func (m *Mpvpaper) Apply(ctx context.Context, snap backend.Snapshot) error {
 			continue
 		}
 		if existing != nil {
-			m.killFn(out, existing)
+			killMpvpaperCmd(existing.cmd)
 			delete(m.procs, out)
 		}
 
 		args := buildMpvpaperArgs(out, path, cfg, audio)
 		slog.Debug("mpvpaper Apply command", "binary", binary, "output", out, "args", args)
-		cmd, err := m.execFn(out, args)
+		cmd, err := m.start(out, args)
 		if err != nil {
 			return err
 		}
@@ -201,9 +158,6 @@ func (m *Mpvpaper) SetConfigReader(r backend.ConfigReader) {
 }
 
 func (m *Mpvpaper) ValidateConfig(raw json.RawMessage) error {
-	if err := backend.UnmarshalValidateConfig[Config](raw); err != nil {
-		return err
-	}
 	var c Config
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return fmt.Errorf("mpvpaper: parse config: %w", err)

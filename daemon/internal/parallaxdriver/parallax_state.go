@@ -71,14 +71,10 @@ func (s *workspaceParallaxAbsoluteState) tick(
 	ctx context.Context,
 	entries []MonitorWorkspaceEntry,
 	move MoveFunc,
-	expandMoveTargets func(string) []string,
 	vertical bool,
 	chunkSize int,
 	log *slog.Logger,
 ) {
-	if log == nil {
-		log = slog.Default()
-	}
 	for _, e := range entries {
 		if e.WorkspaceID <= 0 {
 			continue
@@ -97,19 +93,11 @@ func (s *workspaceParallaxAbsoluteState) tick(
 		if direction == "" {
 			continue
 		}
-		targets := []string{outName}
-		if expandMoveTargets != nil {
-			if t := expandMoveTargets(outName); len(t) > 0 {
-				targets = t
-			}
-		}
-		for _, name := range targets {
-			mctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			err := move(mctx, name, direction)
-			cancel()
-			if err != nil {
-				log.Warn("parallaxdriver: parallax-move failed", "output", name, "direction", direction, "error", err)
-			}
+		mctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		err := move(mctx, outName, direction)
+		cancel()
+		if err != nil {
+			log.Warn("parallaxdriver: parallax-move failed", "output", outName, "direction", direction, "error", err)
 		}
 	}
 }

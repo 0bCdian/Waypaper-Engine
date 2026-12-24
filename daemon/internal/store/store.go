@@ -155,9 +155,6 @@ type FolderStore interface {
 
 	// Search returns folders whose name matches the query (case-insensitive substring).
 	Search(ctx context.Context, query string) ([]Folder, error)
-
-	// Count returns the total number of folders.
-	Count(ctx context.Context) (int, error)
 }
 
 // ---------------------------------------------------------------------------
@@ -189,9 +186,6 @@ type PlaylistStore interface {
 	// Delete removes a playlist by ID.
 	// Returns an error if not found.
 	Delete(ctx context.Context, id int) error
-
-	// Count returns the total number of playlists in the collection.
-	Count(ctx context.Context) (int, error)
 }
 
 // ---------------------------------------------------------------------------
@@ -209,9 +203,6 @@ type HistoryStore interface {
 	// GetRecent returns history entries in reverse chronological order (newest first),
 	// with optional filtering by monitor and since_id.
 	GetRecent(ctx context.Context, opts HistoryQueryOpts) ([]ImageHistoryEntry, error)
-
-	// Count returns the total number of history entries.
-	Count(ctx context.Context) (int, error)
 
 	// Clear removes all history entries and resets the ID sequence.
 	Clear(ctx context.Context) error
