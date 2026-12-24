@@ -47,17 +47,17 @@ function Pagination({ label, currentPage, totalPages, onPageChange }: Props) {
         disabled={currentPage <= 1}
         onClick={() => onPageChange(currentPage - 1)}
       />
-      {pageSlots(currentPage, totalPages).map((slot) =>
+      {pageSlots(currentPage, totalPages).map((slot, position) =>
         typeof slot === "number" ? (
           <PageButton
-            key={slot}
+            key={position}
             label={String(slot)}
             ariaLabel={`Page ${slot}`}
             active={slot === currentPage}
             onClick={() => onPageChange(slot)}
           />
         ) : (
-          <PageButton key={slot} label="…" ariaLabel="More pages" disabled />
+          <PageButton key={position} label="…" ariaLabel="More pages" disabled />
         ),
       )}
       <PageButton
