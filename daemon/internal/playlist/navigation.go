@@ -108,7 +108,7 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 		return fmt.Errorf("playlist manager: playlist %d has no images", playlistID)
 	}
 
-	if pl.Configuration.Type == "time_of_day" || pl.Configuration.Type == "day_of_week" {
+	if followsClock(pl) {
 		return ErrManualAdvanceNotAllowed
 	}
 
@@ -135,7 +135,7 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 	}
 
 	m.moveScheduler(playlistID, result.AppliedIndex)
-	m.recordImageChange(ctx, pl, result, "")
+	m.recordImageChange(ctx, pl, result)
 	return nil
 }
 
@@ -158,11 +158,7 @@ func (m *Manager) playOrder(pl *store.Playlist) []int {
 			return order
 		}
 	}
-	order := make([]int, len(pl.Images))
-	for i := range order {
-		order[i] = i
-	}
-	return order
+	return rowsInOrder(len(pl.Images))
 }
 
 // advancePlaylistRow is Next/Previous stepping along the play order; uses the same row resolution as

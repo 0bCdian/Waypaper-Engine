@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -110,9 +111,8 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 		return err
 	}
 
-	targetNames := monitorNameSet2(target.Monitors)
 	for _, inst := range m.stateStore.GetActivePlaylists() {
-		if inst.PlaylistID == playlistID || monitorsOverlap(inst.Monitors, targetNames) {
+		if inst.PlaylistID == playlistID || overlaps(inst.Monitors, target.Monitors) {
 			id := inst.PlaylistID
 			instCopy := inst
 			m.persistPlaybackWithInst(ctx, id, &instCopy, false)
@@ -121,26 +121,20 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	}
 
 	if !opts.fromPersisted {
-		m.cancelWaitingRuns(ctx, func(waiting []string) bool { return monitorsOverlap(waiting, targetNames) })
-	}
-
-	timeSlots, startIdx, tIdx, tCur := m.playlistStartIndices(pl, opts)
-	applyRow := startIdx
-	if len(tIdx) > 0 && tCur >= 0 && tCur < len(tIdx) {
-		applyRow = tIdx[tCur]
+		m.cancelWaitingRuns(ctx, func(waiting []string) bool { return overlaps(waiting, target.Monitors) })
 	}
 
 	resumePaused := opts.fromPersisted && pl.Playback != nil && pl.Playback.Paused
+	row, shuffle := startPosition(pl, opts, time.Now())
 
 	sched := NewScheduler(SchedulerConfig{
 		Type:         pl.Configuration.Type,
 		Interval:     pl.Configuration.Interval,
 		Order:        pl.Configuration.Order,
 		TotalImages:  len(pl.Images),
-		StartIndex:   startIdx,
-		TimeSlots:    timeSlots,
-		TimerIndices: tIdx,
-		TimerCursor:  tCur,
+		StartIndex:   row,
+		TimeSlots:    buildTimeSlots(pl),
+		TimerIndices: shuffle,
 		StartPaused:  resumePaused,
 	})
 
@@ -158,35 +152,25 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	m.runs[pl.ID] = run
 	m.mu.Unlock()
 
-	if playlistTypeNeedsMissedEventChecker(pl.Configuration.Type) {
-		go m.missedEventChecker(playCtx, pl.ID, target)
-	}
-
-	effectiveIdx := applyRow
-	if !opts.fromPersisted {
-		result, err := m.applyImage(ctx, pl, applyRow, target, compatForward)
+	// wallpaper.Restore already shows the saved image, and applying it again can drop
+	// another monitor's load in wal-qt. Only a clock can have moved on since it was saved.
+	alreadyShown := opts.fromPersisted && (resumePaused || !followsClock(pl))
+	if !alreadyShown {
+		result, err := m.applyImage(ctx, pl, row, target, compatForward)
 		if err != nil {
 			slog.Warn("playlist: failed to apply first image", "error", err)
 		}
 		if result.AppliedIndex >= 0 {
-			effectiveIdx = result.AppliedIndex
+			row = result.AppliedIndex
 		}
 	}
-	// On fromPersisted, wallpaper.Restore already set the wallpaper for each
-	// monitor in monitor_state. Re-applying here races with that path and (in
-	// wal-qt) can cause the second monitor's load to be dropped during
-	// the retry-loop collision.
 
 	sched.Start(func(index int) int {
 		return m.onTick(playCtx, pl.ID, index, target)
 	})
-	sched.AfterManualNavigation(effectiveIdx)
+	sched.AfterManualNavigation(row)
 
 	appliedNames := monitorNames(monitors)
-	nextAt := sched.NextChangeAt()
-	if resumePaused {
-		nextAt = nil
-	}
 	instance := store.ActivePlaylistInstance{
 		ActivePlaylistState: store.ActivePlaylistState{
 			PlaylistID:   pl.ID,
@@ -200,8 +184,8 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 		AppliedTo: appliedNames,
 		Extend:    target.Extend,
 	}
-	setSlotDeadline(&instance, nextAt)
-	updateInstanceIndex(&instance, pl, effectiveIdx)
+	setSlotDeadline(&instance, sched.NextChangeAt())
+	updateInstanceIndex(&instance, pl, row)
 	m.stateStore.SetActivePlaylist(instance)
 
 	if inst := m.stateStore.GetActivePlaylistByID(pl.ID); inst != nil {
@@ -416,8 +400,7 @@ func (m *Manager) stopPlaylist(playlistID int) {
 
 // ReconcileAfterPlaylistUpdate reloads the running timer playlist from the persisted document after PATCH.
 // Maps the same slide onto the new images[] order (resolvePlaylistRowForPlayback), then
-// timerReloadAfterPlaylistDocumentChange — same intent as legacy Node updatePlaylist() +
-// timedPlaylist(firstPlay). No-op if not running; stops if doc is empty, not timer, or no active instance.
+// timerReloadAfterPlaylistDocumentChange. No-op if not running; stops if doc is empty, not timer, or no active instance.
 func (m *Manager) ReconcileAfterPlaylistUpdate(ctx context.Context, playlistID int) error {
 	m.mu.RLock()
 	run := m.runs[playlistID]
@@ -473,35 +456,8 @@ func (m *Manager) ReconcileAfterPlaylistUpdate(ctx context.Context, playlistID i
 	return m.timerReloadAfterPlaylistDocumentChange(ctx, playlistID, pl, anchorRow, inst)
 }
 
-// computeInitialState returns the time slots and starting image index for a
-// playlist, respecting AlwaysStartOnFirstImage and playlist type.
-func computeInitialState(pl *store.Playlist) ([]TimeSlot, int) {
-	var timeSlots []TimeSlot
-	if pl.Configuration.Type == "time_of_day" {
-		timeSlots = buildTimeSlots(pl)
-	}
-
-	if pl.Configuration.AlwaysStartOnFirstImage {
-		return timeSlots, 0
-	}
-
-	switch pl.Configuration.Type {
-	case "time_of_day":
-		return timeSlots, findClosestTimeSlot(timeSlots)
-	case "day_of_week":
-		weekday := int(time.Now().Weekday())
-		if weekday >= len(pl.Images) {
-			return timeSlots, len(pl.Images) - 1
-		}
-		return timeSlots, weekday
-	default:
-		return timeSlots, 0
-	}
-}
-
 // buildTimeSlots extracts TimeSlot entries from the playlist's images and sorts them
-// by minutes ascending. findClosestTimeSlot and timeOfDayScheduler.nextTransition require
-// this ordering (same assumption as legacy Node binary search on a time-sorted strip).
+// by minutes ascending.
 func buildTimeSlots(pl *store.Playlist) []TimeSlot {
 	var slots []TimeSlot
 	for i, pimg := range pl.Images {
@@ -527,55 +483,6 @@ func monitorNames(monitors []monitor.Monitor) []string {
 	return names
 }
 
-// monitorNameSet2 builds a set from a string slice.
-func monitorNameSet2(names []string) map[string]struct{} {
-	s := make(map[string]struct{}, len(names))
-	for _, n := range names {
-		s[n] = struct{}{}
-	}
-	return s
-}
-
-// monitorsOverlap returns true if any monitor name in the instance's list
-// is present in the target set.
-func monitorsOverlap(instMonitors []string, targetSet map[string]struct{}) bool {
-	for _, name := range instMonitors {
-		if _, ok := targetSet[name]; ok {
-			return true
-		}
-	}
-	return false
-}
-
-// findClosestTimeSlot returns the image index for the time slot closest to
-// (but not after) the current time. Uses binary search. Returns 0 if no
-// slots or all slots are in the future (wraps to last slot).
-func findClosestTimeSlot(slots []TimeSlot) int {
-	if len(slots) == 0 {
-		return 0
-	}
-
-	now := time.Now()
-	currentMinutes := now.Hour()*60 + now.Minute()
-
-	// Binary search for the latest slot that is <= currentMinutes.
-	low, high := 0, len(slots)-1
-	closestIdx := -1
-
-	for low <= high {
-		mid := (low + high) / 2
-		if slots[mid].Minutes <= currentMinutes {
-			closestIdx = mid
-			low = mid + 1
-		} else {
-			high = mid - 1
-		}
-	}
-
-	// If no slot before current time, wrap to last slot (yesterday's last slot).
-	if closestIdx == -1 {
-		closestIdx = len(slots) - 1
-	}
-
-	return slots[closestIdx].ImageIndex
+func overlaps(a, b []string) bool {
+	return slices.ContainsFunc(a, func(name string) bool { return slices.Contains(b, name) })
 }

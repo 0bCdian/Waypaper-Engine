@@ -136,7 +136,6 @@ export interface PlaylistPlayback {
   monitors: Array<string>;
   extend: boolean;
   timer_indices?: Array<number>;
-  timer_cursor?: number;
 }
 
 export interface ActivePlaylistInstance {

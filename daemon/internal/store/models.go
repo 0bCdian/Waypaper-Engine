@@ -239,7 +239,7 @@ type Playlist struct {
 
 // PlaylistPlayback is stored in the playlist document so the daemon can restore
 // running playlists after a crash (WasRunning) and resume from the last row index.
-// Timer + random also stores the shuffle traversal (indices + cursor).
+// Timer + random also stores the shuffled row order.
 type PlaylistPlayback struct {
 	WasRunning   bool     `json:"was_running"`
 	CurrentIndex int      `json:"current_index"`
@@ -249,7 +249,6 @@ type PlaylistPlayback struct {
 	// TimerIndices is the shuffled row order for timer+random; length must match
 	// images when present.
 	TimerIndices []int `json:"timer_indices,omitempty"`
-	TimerCursor  int   `json:"timer_cursor,omitempty"`
 }
 
 // PlaylistConfiguration defines how a playlist rotates through its images.

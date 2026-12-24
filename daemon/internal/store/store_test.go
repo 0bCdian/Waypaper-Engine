@@ -740,7 +740,6 @@ func TestPlaylistStore_SavePlaybackState(t *testing.T) {
 		Monitors:     []string{"DP-1"},
 		Extend:       true,
 		TimerIndices: []int{1, 0},
-		TimerCursor:  0,
 	}
 	err = ps.SavePlaybackState(ctx, created.ID, pb)
 	require.NoError(t, err)
@@ -754,7 +753,6 @@ func TestPlaylistStore_SavePlaybackState(t *testing.T) {
 	assert.Equal(t, []string{"DP-1"}, got.Playback.Monitors)
 	assert.True(t, got.Playback.Extend)
 	assert.Equal(t, []int{1, 0}, got.Playback.TimerIndices)
-	assert.Equal(t, 0, got.Playback.TimerCursor)
 
 	err = ps.SavePlaybackState(ctx, created.ID, nil)
 	require.NoError(t, err)

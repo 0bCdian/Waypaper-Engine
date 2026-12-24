@@ -34,7 +34,7 @@ data: {"image_id":42,"media_type":"image","monitors":["DP-1"],"mode":"individual
 | `playlist_stopped` | `playlist_id`; stop-all sends `action: "stop_all"`, `stopped` (count) |
 | `playlist_paused` | `playlist_id`; pause-all sends `action: "pause_all"`, `paused` (count) |
 | `playlist_resumed` | `playlist_id`; resume-all sends `action: "resume_all"`, `resumed` (count) |
-| `playlist_image_changed` | `playlist_id`, `image_index`, `image_id`, `monitors`, and `source: "missed_event_recovery"` when catching up after a missed tick |
+| `playlist_image_changed` | `playlist_id`, `image_index`, `image_id`, `monitors` |
 | `playlist_skipped_incompatible` | `playlist_id`, `playlist_name`, `backend`, `skipped`, `applied_index`, `skipped_items` (list of `image_id`, `media_type`, `slot_index`) |
 | `playlist_no_compatible_item` | `playlist_id`, `playlist_name`, `total_images`, and `backend` (fixed mode) or `media_type` (auto mode) |
 
