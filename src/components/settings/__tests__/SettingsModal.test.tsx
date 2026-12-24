@@ -36,7 +36,7 @@ describe("SettingsModal", () => {
   });
 
   it("Escape clears the search before it closes Settings", async () => {
-    await userEvent.type(screen.getByPlaceholderText("Search settings..."), "zzz{Escape}");
+    await userEvent.type(screen.getByPlaceholderText("Search settings"), "zzz{Escape}");
     expect(isOpen()).toBe(true);
     expect(useSettingsStore.getState().searchTerm).toBe("");
     await userEvent.keyboard("{Escape}");

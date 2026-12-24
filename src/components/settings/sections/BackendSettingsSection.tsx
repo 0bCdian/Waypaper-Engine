@@ -683,7 +683,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
         </label>
         <div
           role="tablist"
-          className="tabs tabs-boxed w-full overflow-x-auto hidden @xl:flex flex-nowrap"
+          className="tabs tabs-box w-full overflow-x-auto hidden @xl:flex flex-nowrap"
         >
           <button
             type="button"
@@ -849,7 +849,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
           >
             <button
               type="button"
-              className="btn btn-sm btn-outline btn-warning"
+              className="btn btn-sm btn-warning"
               onClick={async () => {
                 const tab = activeSettingsTab;
                 const confirmed = await confirmDialog({

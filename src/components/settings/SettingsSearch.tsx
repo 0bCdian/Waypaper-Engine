@@ -22,7 +22,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
   onSearchClear,
   onNavigateToSection,
   className = "",
-  placeholder = "Search settings...",
+  placeholder = "Search settings",
   showSuggestions = true,
   compact = false,
 }) => {
@@ -113,7 +113,8 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
           ref={inputRef}
           type="text"
           className={cn(
-            "input input-bordered w-full pl-8 pr-8",
+            "input input-bordered w-full pl-8",
+            searchTerm && "pr-8",
             compact ? "input-sm text-xs" : "focus:input-primary",
             isFocused && !compact && "ring-2 ring-primary/20",
           )}
@@ -149,7 +150,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
       {showSuggestions && isFocused && filtered.length > 0 && (
         <div
           ref={suggestionsRef}
-          className="absolute z-50 w-full mt-1 bg-base-100 border border-base-300 rounded-lg shadow-lg max-h-64 overflow-y-auto"
+          className="absolute z-50 w-full mt-1 bg-base-100 border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] rounded-[var(--wp-radius-md)] shadow-lg max-h-64 overflow-y-auto"
         >
           {filtered.map((s, i) => (
             <button
@@ -167,7 +168,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
               <div className="flex items-center gap-2">
                 <span className="font-medium text-xs">{s.label}</span>
                 <span
-                  className="text-xs px-1.5 py-0.5 rounded"
+                  className="text-xs px-1.5 py-0.5 rounded-[var(--wp-radius-sm)]"
                   style={{
                     color: "var(--wp-text-muted)",
                     backgroundColor: "var(--wp-surface-2)",

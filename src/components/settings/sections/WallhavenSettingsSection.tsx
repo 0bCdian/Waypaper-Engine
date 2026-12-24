@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useShallow } from "zustand/react/shallow";
-import { SettingRow, SettingSectionHeader } from "../SettingRow";
+import { SettingRow } from "../SettingRow";
 import { WallhavenDisclaimerModal } from "@/components/WallhavenDisclaimerModal";
 
 interface WallhavenSettingsSectionProps {
@@ -67,8 +67,8 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
   };
 
   return (
-    <div className={cn("space-y-1", className)}>
-      <SettingSectionHeader title="Wallhaven" />
+    <div className={cn("space-y-0", className)}>
+      <h2 className="text-lg font-semibold text-base-content mb-1">Wallhaven</h2>
 
       <SettingRow
         settingKey="enabled"
@@ -95,11 +95,11 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
         description="Your Wallhaven API key. Required for NSFW content and favorites. Found at wallhaven.cc/settings/account."
         stacked
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <div className="relative flex-1">
             <input
               type={showKey ? "text" : "password"}
-              className="input input-bordered w-full pr-10 text-sm font-mono"
+              className="input input-bordered input-sm w-full pr-10 text-sm font-mono"
               placeholder="Enter your Wallhaven API key"
               value={keyDraft ?? wallhaven.api_key}
               onChange={(e) => setKeyDraft(e.target.value)}
