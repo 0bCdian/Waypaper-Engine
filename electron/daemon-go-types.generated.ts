@@ -149,8 +149,6 @@ export interface ActivePlaylistInstance {
   playlist_type: PlaylistConfiguration["type"];
   current_index: number;
   current_image_id: number;
-  previous_image_id: number | null;
-  next_image_id: number | null;
   total_images: number;
   paused: boolean;
   started_at: string;

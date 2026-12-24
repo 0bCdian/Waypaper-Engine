@@ -21,8 +21,6 @@ describe("useActivePlaylistStore", () => {
     playlist_type: "manual",
     current_index: 0,
     current_image_id: 42,
-    previous_image_id: null,
-    next_image_id: 43,
     total_images: 5,
     paused: false,
     started_at: new Date().toISOString(),

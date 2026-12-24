@@ -4,12 +4,15 @@ import (
 	"context"
 	"log/slog"
 	"math/rand"
+	"slices"
 	"sync"
 	"time"
 )
 
 type Scheduler interface {
-	Start(callback func(index int) bool)
+	// Start calls back with the playlist row to show. The callback returns the row it
+	// applied, which differs when items are skipped, or -1 when nothing was applied.
+	Start(callback func(index int) int)
 	Stop()
 	Pause()
 	Resume()
@@ -88,7 +91,7 @@ type timerScheduler struct {
 	totalImages  int
 	currentIndex int
 	indices      []int
-	callback     func(int) bool
+	callback     func(int) int
 	activeCancel context.CancelFunc
 	stopCh       chan struct{}
 	stopOnce     sync.Once
@@ -115,8 +118,8 @@ func newTimerScheduler(cfg SchedulerConfig) *timerScheduler {
 		}
 		s.currentIndex = ci
 	} else {
-		s.currentIndex = cfg.StartIndex
 		s.indices = s.buildIndices()
+		s.currentIndex = slices.Index(s.indices, cfg.StartIndex)
 	}
 	s.paused = cfg.StartPaused
 	return s
@@ -152,7 +155,7 @@ func (s *timerScheduler) buildIndices() []int {
 	return indices
 }
 
-func (s *timerScheduler) Start(callback func(int) bool) {
+func (s *timerScheduler) Start(callback func(int) int) {
 	s.mu.Lock()
 	s.callback = callback
 	if !s.paused {
@@ -239,19 +242,18 @@ func (s *timerScheduler) runLoop() {
 			s.nextChange = &deadline
 			s.mu.Unlock()
 
-			ok := true
+			applied := imgIdx
 			if cb != nil {
-				ok = cb(imgIdx)
-				if !ok {
-					slog.Debug("timer scheduler tick skipped (onTick returned false)",
-						"playlist_row_index", imgIdx)
-				}
+				applied = cb(imgIdx)
+			}
+			if applied < 0 {
+				slog.Debug("timer scheduler tick skipped, nothing applied",
+					"playlist_row_index", imgIdx)
+				continue
 			}
 
 			s.mu.Lock()
-			if ok {
-				s.currentIndex = nextPos
-			}
+			s.currentIndex = slices.Index(s.indices, applied)
 			s.mu.Unlock()
 		}
 	}
@@ -263,12 +265,7 @@ func (s *timerScheduler) syncToPlaylistIndexAndRelease(req timerSyncReq) {
 		s.activeCancel()
 		s.activeCancel = nil
 	}
-	for j, v := range s.indices {
-		if v == req.playlistIdx {
-			s.currentIndex = j
-			break
-		}
-	}
+	s.currentIndex = slices.Index(s.indices, req.playlistIdx)
 	if !s.paused {
 		n := time.Now().Add(s.interval)
 		s.nextChange = &n
@@ -338,7 +335,7 @@ func (s *timerScheduler) NextChangeAt() *time.Time {
 type timeOfDayScheduler struct {
 	mu         sync.Mutex
 	slots      []TimeSlot
-	callback   func(int) bool
+	callback   func(int) int
 	stopCh     chan struct{}
 	stopOnce   sync.Once
 	paused     bool
@@ -355,7 +352,7 @@ func newTimeOfDayScheduler(cfg SchedulerConfig) *timeOfDayScheduler {
 	}
 }
 
-func (s *timeOfDayScheduler) Start(callback func(int) bool) {
+func (s *timeOfDayScheduler) Start(callback func(int) int) {
 	s.mu.Lock()
 	s.callback = callback
 	if !s.paused {
@@ -485,7 +482,7 @@ func (s *timeOfDayScheduler) AfterManualNavigation(_ int) {}
 type dayOfWeekScheduler struct {
 	mu          sync.Mutex
 	totalImages int
-	callback    func(int) bool
+	callback    func(int) int
 	stopCh      chan struct{}
 	stopOnce    sync.Once
 	paused      bool
@@ -502,7 +499,7 @@ func newDayOfWeekScheduler(cfg SchedulerConfig) *dayOfWeekScheduler {
 	}
 }
 
-func (s *dayOfWeekScheduler) Start(callback func(int) bool) {
+func (s *dayOfWeekScheduler) Start(callback func(int) int) {
 	s.mu.Lock()
 	s.callback = callback
 	paused := s.paused
@@ -627,7 +624,7 @@ func newManualScheduler(cfg SchedulerConfig) *manualScheduler {
 	}
 }
 
-func (s *manualScheduler) Start(_ func(int) bool) {}
+func (s *manualScheduler) Start(_ func(int) int) {}
 
 func (s *manualScheduler) Stop() {}
 

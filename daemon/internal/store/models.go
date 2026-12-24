@@ -332,18 +332,16 @@ type MonitorState struct {
 // ActivePlaylistState holds the shared fields for an active playlist, used by
 // both the per-monitor instance and the grouped API response.
 type ActivePlaylistState struct {
-	PlaylistID      int        `json:"playlist_id"`
-	PlaylistName    string     `json:"playlist_name"`
-	PlaylistType    string     `json:"playlist_type" ts:"PlaylistConfiguration['type']"`
-	CurrentIndex    int        `json:"current_index"`
-	CurrentImageID  int        `json:"current_image_id"`
-	PreviousImageID *int       `json:"previous_image_id"`
-	NextImageID     *int       `json:"next_image_id"`
-	TotalImages     int        `json:"total_images"`
-	Paused          bool       `json:"paused"`
-	StartedAt       time.Time  `json:"started_at"`
-	NextChangeAt    *time.Time `json:"next_change_at"`
-	SlotStartedAt   *time.Time `json:"slot_started_at"`
+	PlaylistID     int        `json:"playlist_id"`
+	PlaylistName   string     `json:"playlist_name"`
+	PlaylistType   string     `json:"playlist_type" ts:"PlaylistConfiguration['type']"`
+	CurrentIndex   int        `json:"current_index"`
+	CurrentImageID int        `json:"current_image_id"`
+	TotalImages    int        `json:"total_images"`
+	Paused         bool       `json:"paused"`
+	StartedAt      time.Time  `json:"started_at"`
+	NextChangeAt   *time.Time `json:"next_change_at"`
+	SlotStartedAt  *time.Time `json:"slot_started_at"`
 }
 
 // ActivePlaylistInstance represents a running playlist and the monitors it owns.

@@ -66,48 +66,56 @@ func allVideoPlaylist() *store.Playlist {
 	}
 }
 
+func listOrder(pl *store.Playlist) []int {
+	order := make([]int, len(pl.Images))
+	for i := range order {
+		order[i] = i
+	}
+	return order
+}
+
 func defaultStubImages() *stubImageStore {
 	return &stubImageStore{images: map[int]*store.Image{}}
 }
 
 func TestFindCompatibleIndex_FirstItemCompatible(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 0, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, imageOnlyCaps(), defaultStubImages())
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 0, skipped)
 }
 
 func TestFindCompatibleIndex_SkipsIncompatible(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 1, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 1, compatForward, imageOnlyCaps(), defaultStubImages())
 	assert.Equal(t, 3, idx)
 	assert.Equal(t, 2, skipped)
 }
 
 func TestFindCompatibleIndex_WrapsAround(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 4, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 4, compatForward, imageOnlyCaps(), defaultStubImages())
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 1, skipped)
 }
 
 func TestFindCompatibleIndex_NoCompatible(t *testing.T) {
 	pl := allVideoPlaylist()
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 0, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, imageOnlyCaps(), defaultStubImages())
 	assert.Equal(t, -1, idx)
 	assert.Equal(t, 2, skipped)
 }
 
 func TestFindCompatibleIndex_AllCompatible(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 2, allMediaCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 2, compatForward, allMediaCaps(), defaultStubImages())
 	assert.Equal(t, 2, idx)
 	assert.Equal(t, 0, skipped)
 }
 
 func TestFindCompatibleIndex_VideoOnly(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 0, videoOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, videoOnlyCaps(), defaultStubImages())
 	assert.Equal(t, 1, idx)
 	assert.Equal(t, 1, skipped)
 }
@@ -125,7 +133,7 @@ func TestFindCompatibleIndex_BackwardSkipsToPreviousCompatible(t *testing.T) {
 		},
 	}
 	// Raw "previous" from index 2 is 1 (web); backward must reach index 0.
-	idx, skipped, items := findCompatibleIndexWithWalk(context.Background(), pl, 1, compatBackward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, items := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 1, compatBackward, imageOnlyCaps(), defaultStubImages())
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 1, skipped)
 	require.Len(t, items, 1)
@@ -148,7 +156,7 @@ func TestFindCompatibleIndex_FallbackToImageStore(t *testing.T) {
 			2: {ID: 2, MediaType: "image"},
 		},
 	}
-	idx, skipped := findCompatibleIndex(context.Background(), pl, 0, imageOnlyCaps(), imgStore)
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, imageOnlyCaps(), imgStore)
 	assert.Equal(t, 1, idx)
 	assert.Equal(t, 1, skipped)
 }
@@ -161,4 +169,11 @@ func TestBackendSupportsMedia(t *testing.T) {
 	require.True(t, backend.SupportsMedia(caps, ""))
 	require.False(t, backend.SupportsMedia(caps, "video"))
 	require.False(t, backend.SupportsMedia(caps, "web"))
+}
+
+func TestFindCompatibleIndex_SkipsAlongPlayOrder(t *testing.T) {
+	pl := mixedPlaylist()
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, []int{3, 1, 0, 2, 4}, 1, compatForward, imageOnlyCaps(), defaultStubImages())
+	assert.Equal(t, 0, idx)
+	assert.Equal(t, 1, skipped)
 }

@@ -116,7 +116,7 @@ func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 	// SlotStartedAt via setSlotDeadline, so calling it straight is the most
 	// direct way to exercise that path.
 	applied := mgr.onTick(ctx, 2, 1, monitor.Target{Monitors: []string{"DP-1"}})
-	require.True(t, applied, "onTick should have applied the next image")
+	require.Equal(t, 1, applied, "onTick should have applied the next image")
 
 	instAfterTick := stateStore.GetActivePlaylistByID(2)
 	require.NotNil(t, instAfterTick)
