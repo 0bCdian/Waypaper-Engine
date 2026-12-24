@@ -5,7 +5,6 @@ import { useNoBackendStore } from "../stores/noBackendStore";
 import type {
   WallpaperChangedPayload,
   ProcessingCompletePayload,
-  ProcessingStartedPayload,
   PlaylistEventPayload,
   MonitorEventPayload,
 } from "../../electron/daemon-go-types";
@@ -27,13 +26,6 @@ export default function useNotifications(): void {
         const payload = data as WallpaperChangedPayload;
         const monitors = payload?.monitors?.join(", ") ?? "unknown";
         addToast(`Wallpaper set on ${monitors}`, "success");
-      }),
-    );
-
-    disposers.push(
-      daemonClient.on("processing_started", (data: unknown) => {
-        const payload = data as ProcessingStartedPayload;
-        addToast(`Importing ${payload?.total ?? 0} images...`, "info");
       }),
     );
 

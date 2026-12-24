@@ -1,5 +1,6 @@
 import { useToastStore, type ToastType } from "../stores/toastStore";
 import { useShallow } from "zustand/react/shallow";
+import { ImageProcessingProgress } from "./ImageProcessingProgress";
 
 const ToastContainer = () => {
   const { toasts, removeToast } = useToastStore(
@@ -90,10 +91,9 @@ const ToastContainer = () => {
     }
   };
 
-  if (toasts.length === 0) return null;
-
   return (
     <div className="toast toast-end toast-top z-[10000] pointer-events-none [&>*]:pointer-events-auto">
+      <ImageProcessingProgress />
       {toasts.map((toast) => (
         <div
           key={toast.id}

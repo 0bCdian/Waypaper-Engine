@@ -26,7 +26,7 @@ function BatchCard({ batchId, batch }: { batchId: string; batch: BatchProgress }
   };
 
   return (
-    <div className="bg-base-100 p-4 rounded-lg shadow-lg min-w-80 border border-base-300">
+    <div className="bg-base-100 p-4 rounded-lg shadow-lg w-80 self-end border border-base-300">
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium text-base-content">Processing Images</span>
         <div className="flex items-center gap-2">
@@ -74,13 +74,7 @@ function BatchCard({ batchId, batch }: { batchId: string; batch: BatchProgress }
 export function ImageProcessingProgress() {
   const batches = useImageProcessingStore((s) => s.batches);
 
-  if (batches.size === 0) return null;
-
-  return (
-    <div className="fixed top-4 right-4 z-50 flex flex-col gap-2">
-      {Array.from(batches.entries()).map(([batchId, batch]) => (
-        <BatchCard key={batchId} batchId={batchId} batch={batch} />
-      ))}
-    </div>
-  );
+  return Array.from(batches.entries()).map(([batchId, batch]) => (
+    <BatchCard key={batchId} batchId={batchId} batch={batch} />
+  ));
 }
