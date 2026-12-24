@@ -90,6 +90,7 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		r.With(gated).Post("/{id}/pause", h.Playlists.Pause)
 		r.With(gated).Post("/{id}/resume", h.Playlists.Resume)
 		r.With(gated).Post("/{id}/next", h.Playlists.Next)
+		r.With(gated).Post("/{id}/jump", h.Playlists.Jump)
 		r.With(gated).Post("/{id}/previous", h.Playlists.Previous)
 	})
 

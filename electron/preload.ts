@@ -66,6 +66,8 @@ const electronAPI = {
     pausePlaylist: (id: number) => invoke({ type: "pause_playlist", id }),
     resumePlaylist: (id: number) => invoke({ type: "resume_playlist", id }),
     nextPlaylistImage: (id: number) => invoke({ type: "next_playlist_image", id }),
+    jumpToPlaylistImage: (id: number, image_id: number) =>
+      invoke({ type: "jump_to_playlist_image", id, image_id }),
     previousPlaylistImage: (id: number) => invoke({ type: "previous_playlist_image", id }),
     getActivePlaylists: () => invoke({ type: "get_active_playlists" }),
 

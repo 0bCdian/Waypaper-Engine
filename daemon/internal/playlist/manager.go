@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -301,12 +302,23 @@ func (m *Manager) Resume(ctx context.Context, playlistID int) error {
 
 // Next advances to the next image in the playlist.
 func (m *Manager) Next(ctx context.Context, playlistID int) error {
-	return m.advancePlaylist(ctx, playlistID, 1)
+	return m.movePlaylist(ctx, playlistID, compatForward, stepBy(1))
 }
 
 // Previous goes back to the previous image in the playlist.
 func (m *Manager) Previous(ctx context.Context, playlistID int) error {
-	return m.advancePlaylist(ctx, playlistID, -1)
+	return m.movePlaylist(ctx, playlistID, compatBackward, stepBy(-1))
+}
+
+func (m *Manager) JumpTo(ctx context.Context, playlistID, imageID int) error {
+	return m.movePlaylist(ctx, playlistID, compatForward,
+		func(_ *store.ActivePlaylistInstance, pl *store.Playlist) (int, error) {
+			idx := slices.IndexFunc(pl.Images, func(img store.PlaylistImage) bool { return img.ImageID == imageID })
+			if idx < 0 {
+				return 0, fmt.Errorf("playlist manager: image %d is not in playlist %d", imageID, playlistID)
+			}
+			return idx, nil
+		})
 }
 
 // StopAll stops all running playlists and returns the count of stopped instances.
@@ -461,8 +473,15 @@ func (m *Manager) PreviousAll(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// advancePlaylist moves the playlist index by delta (+1 or -1).
-func (m *Manager) advancePlaylist(ctx context.Context, playlistID int, delta int) error {
+type rowPicker func(inst *store.ActivePlaylistInstance, pl *store.Playlist) (int, error)
+
+func stepBy(delta int) rowPicker {
+	return func(inst *store.ActivePlaylistInstance, pl *store.Playlist) (int, error) {
+		return advancePlaylistRow(inst, pl, delta), nil
+	}
+}
+
+func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatWalk, pick rowPicker) error {
 	inst := m.stateStore.GetActivePlaylistByID(playlistID)
 	if inst == nil {
 		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
@@ -480,11 +499,13 @@ func (m *Manager) advancePlaylist(ctx context.Context, playlistID int, delta int
 		return ErrManualAdvanceNotAllowed
 	}
 
-	newIdx := advancePlaylistRow(inst, pl, delta)
+	newIdx, err := pick(inst, pl)
+	if err != nil {
+		return err
+	}
 	playbackRow := resolvePlaylistRowForPlayback(inst, pl)
 	slog.Debug("playlist manual advance",
 		"playlist_id", playlistID,
-		"delta", delta,
 		"stored_index", inst.CurrentIndex,
 		"playback_row", playbackRow,
 		"next_index", newIdx,
@@ -504,10 +525,6 @@ func (m *Manager) advancePlaylist(ctx context.Context, playlistID int, delta int
 		}
 	}
 
-	walk := compatForward
-	if delta < 0 {
-		walk = compatBackward
-	}
 	result, applyErr := m.applyImage(ctx, pl, newIdx, targetMonitors, applyModeFor(inst.Extend), walk)
 	if applyErr != nil {
 		return applyErr

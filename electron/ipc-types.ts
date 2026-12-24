@@ -53,6 +53,7 @@ type DaemonOps = {
   pause_playlist: { req: { id: number }; res: void };
   resume_playlist: { req: { id: number }; res: void };
   next_playlist_image: { req: { id: number }; res: void };
+  jump_to_playlist_image: { req: { id: number; image_id: number }; res: void };
   previous_playlist_image: { req: { id: number }; res: void };
   get_active_playlists: { req: {}; res: ActivePlaylistInstance[] };
 

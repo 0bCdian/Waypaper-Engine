@@ -51,6 +51,10 @@ export class PlaylistsClient {
     await this.t.request("POST", `/playlists/${id}/next`);
   }
 
+  async jumpToPlaylistImage(id: number, imageId: number): Promise<void> {
+    await this.t.request("POST", `/playlists/${id}/jump`, { image_id: imageId });
+  }
+
   async previousPlaylistImage(id: number): Promise<void> {
     await this.t.request("POST", `/playlists/${id}/previous`);
   }

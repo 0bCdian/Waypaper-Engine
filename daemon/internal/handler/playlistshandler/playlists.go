@@ -251,7 +251,23 @@ func (h *PlaylistHandler) Previous(w http.ResponseWriter, r *http.Request) {
 	h.playlistAdvanceAction(w, r, h.manager.Previous, "rewound")
 }
 
-// playlistAdvanceAction handles next/previous with 400 for disallowed playlist types.
+type JumpRequest struct {
+	ImageID *int `json:"image_id"`
+}
+
+// Jump handles POST /playlists/{id}/jump.
+func (h *PlaylistHandler) Jump(w http.ResponseWriter, r *http.Request) {
+	var req JumpRequest
+	if err := httpjson.ParseBody(r, &req); err != nil || req.ImageID == nil {
+		httpjson.WriteError(w, http.StatusBadRequest, "image_id is required")
+		return
+	}
+	h.playlistAdvanceAction(w, r, func(ctx context.Context, id int) error {
+		return h.manager.JumpTo(ctx, id, *req.ImageID)
+	}, "jumped")
+}
+
+// playlistAdvanceAction handles next, previous and jump with 400 for disallowed playlist types.
 func (h *PlaylistHandler) playlistAdvanceAction(w http.ResponseWriter, r *http.Request,
 	action func(ctx context.Context, id int) error, statusWord string) {
 	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))

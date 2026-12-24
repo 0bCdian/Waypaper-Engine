@@ -478,6 +478,8 @@ export class IPCManager {
           return await goDaemonClient.playlists.resumePlaylist(req.id);
         case "next_playlist_image":
           return await goDaemonClient.playlists.nextPlaylistImage(req.id);
+        case "jump_to_playlist_image":
+          return await goDaemonClient.playlists.jumpToPlaylistImage(req.id, req.image_id);
         case "previous_playlist_image":
           return await goDaemonClient.playlists.previousPlaylistImage(req.id);
         case "get_active_playlists":

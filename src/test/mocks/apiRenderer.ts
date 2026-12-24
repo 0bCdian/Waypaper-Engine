@@ -101,6 +101,7 @@ export function createMockAPI(): Window["API_RENDERER"] {
       pausePlaylist: vi.fn().mockResolvedValue(undefined),
       resumePlaylist: vi.fn().mockResolvedValue(undefined),
       nextPlaylistImage: vi.fn().mockResolvedValue(undefined),
+      jumpToPlaylistImage: vi.fn().mockResolvedValue(undefined),
       previousPlaylistImage: vi.fn().mockResolvedValue(undefined),
       getActivePlaylists: vi.fn().mockResolvedValue([]),
 
