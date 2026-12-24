@@ -140,15 +140,12 @@ export function serializeMultipass(prepared: PreparedMultipass): MultipassPayloa
   };
 }
 
-export function buildShaderMultipassWebWallpaperFiles(
-  opts:
-    | { prepared: PreparedMultipass; title: string }
-    | { payload: MultipassPayload; title: string },
-): ShaderWebWallpaperFiles {
+export function buildShaderMultipassWebWallpaperFiles(opts: {
+  payload: MultipassPayload;
+  title: string;
+}): ShaderWebWallpaperFiles {
   const title = opts.title.trim() || DEFAULT_TITLE;
-  const payload: MultipassPayload =
-    "payload" in opts ? { ...opts.payload } : serializeMultipass(opts.prepared);
-  payload.title = title;
+  const payload: MultipassPayload = { ...opts.payload, title };
 
   return packageFiles(
     {

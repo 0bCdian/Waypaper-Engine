@@ -7,8 +7,6 @@
  * used by the Shadertoy `store`/`load` macro for multipass state (camera quaternion, etc.).
  */
 
-export type GlVersion = "webgl2" | "webgl1";
-
 const VS_GL2 = `#version 300 es
 layout(location = 0) in vec2 _pos;
 void main(){gl_Position=vec4(_pos,0.,1.);}`;

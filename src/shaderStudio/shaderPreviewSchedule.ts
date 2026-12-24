@@ -1,12 +1,7 @@
-/** Seconds at the start of each preview frame (frame 0 → 0). */
-export function deterministicPreviewTimes(frameCount: number, dt: number): number[] {
-  if (frameCount < 1) return [];
-  return Array.from({ length: frameCount }, (_, i) => i * dt);
-}
-
 export const DEFAULT_PREVIEW_WIDTH = 640;
 export const DEFAULT_PREVIEW_HEIGHT = 360;
-export const DEFAULT_PREVIEW_FRAME_COUNT = 90;
+/** Also the cap on frames accepted over IPC and staged for ffmpeg. */
+export const MAX_PREVIEW_FRAMES = 90;
 /** Fixed simulation timestep (seconds) for every preview frame, including frame 0. */
 export const DEFAULT_PREVIEW_DT = 1 / 60;
 

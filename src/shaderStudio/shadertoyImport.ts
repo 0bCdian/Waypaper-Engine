@@ -106,10 +106,7 @@ export type PreparedMultipass = {
 /**
  * Validate and prepare data for {@link ShadertoyMultipassEngine}. Applies import sanitizers to all pass bodies + common.
  */
-export function prepareMultipassFromJson(
-  data: ShadertoyJson,
-  opts?: { sanitizeFloatF?: boolean },
-): PreparedMultipass {
+export function prepareMultipassFromJson(data: ShadertoyJson): PreparedMultipass {
   const rp = data.renderpass;
   if (!Array.isArray(rp) || rp.length === 0) {
     throw new Error("Shadertoy JSON has no renderpass array");
@@ -123,10 +120,7 @@ export function prepareMultipassFromJson(
   const sanitize = (src: string) => {
     let s = sanitizeUserGlsl(src);
     s = normalizePreprocessorSpacing(s);
-    if (opts?.sanitizeFloatF !== false) {
-      s = stripInvalidFloatSuffix(s);
-    }
-    return s;
+    return stripInvalidFloatSuffix(s);
   };
   const commonSanitized = commonRaw.length > 0 ? sanitize(commonRaw) : "";
   const bodies: Record<string, string> = {};

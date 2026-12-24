@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { MAX_PREVIEW_FRAMES } from "../src/shaderStudio/captureShaderPreviewPngs";
+import { MAX_PREVIEW_FRAMES } from "../src/shaderStudio/shaderPreviewSchedule";
 import { addPreviewToWaypaperJsonString } from "../src/shaderStudio/waypaperManifestPreview";
 import { ffmpegPngSequenceToAnimatedWebp } from "./ffmpegWebp";
 import { findBinary } from "./findBinary";
