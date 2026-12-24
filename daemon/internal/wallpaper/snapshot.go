@@ -62,7 +62,6 @@ func BuildSnapshot(
 		imageID int
 		mode    string
 	}
-	order := make([]assignKey, 0, len(states))
 	seen := make(map[assignKey]int) // key → index into assignments
 	assignments := make([]assignment, 0)
 
@@ -76,7 +75,6 @@ func BuildSnapshot(
 				imageID: s.ImageID,
 				mode:    s.Mode,
 			})
-			order = append(order, k)
 		}
 		assignments[idx].rows = append(assignments[idx].rows, s)
 	}
@@ -87,9 +85,7 @@ func BuildSnapshot(
 	var skips []SkipReason
 
 	// --- Step 2: process each assignment ---
-	for _, k := range order {
-		asgn := assignments[seen[k]]
-
+	for _, asgn := range assignments {
 		// 2a. Filter to connected monitors.
 		var connectedRows []store.MonitorState
 		for _, row := range asgn.rows {
@@ -107,6 +103,16 @@ func BuildSnapshot(
 		if len(connectedRows) == 0 {
 			continue
 		}
+		skipAll := func(kind SkipKind, detail string) {
+			for _, row := range connectedRows {
+				skips = append(skips, SkipReason{
+					MonitorName: row.MonitorName,
+					ImageID:     asgn.imageID,
+					Kind:        kind,
+					Detail:      detail,
+				})
+			}
+		}
 
 		// 2b. Look up image in DB.
 		img, err := images.GetByID(ctx, asgn.imageID)
@@ -114,65 +120,34 @@ func BuildSnapshot(
 			if !errors.Is(err, store.ErrNotFound) {
 				return backend.Snapshot{}, nil, err
 			}
-			for _, row := range connectedRows {
-				skips = append(skips, SkipReason{
-					MonitorName: row.MonitorName,
-					ImageID:     asgn.imageID,
-					Kind:        SkipImageMissing,
-					Detail:      "image not found in store",
-				})
-			}
+			skipAll(SkipImageMissing, "image not found in store")
 			continue
 		}
 
 		// 2c. Stat the image file.
 		if _, statErr := os.Stat(img.Path); statErr != nil {
-			for _, row := range connectedRows {
-				skips = append(skips, SkipReason{
-					MonitorName: row.MonitorName,
-					ImageID:     asgn.imageID,
-					Kind:        SkipImageMissing,
-					Detail:      "image file missing on disk",
-				})
-			}
+			skipAll(SkipImageMissing, "image file missing on disk")
 			continue
 		}
 
-		// 2d. Determine ContentKind.
-		kind := backend.KindForMedia(img.MediaType)
-
-		// 2e. Check backend capability.
+		// 2d. Check backend capability.
 		if !backend.SupportsMedia(caps, img.MediaType) {
-			for _, row := range connectedRows {
-				skips = append(skips, SkipReason{
-					MonitorName: row.MonitorName,
-					ImageID:     asgn.imageID,
-					Kind:        SkipKindUnsupported,
-					Detail:      "backend does not support content kind " + string(kind),
-				})
-			}
+			skipAll(SkipKindUnsupported, "backend does not support content kind "+string(backend.KindForMedia(img.MediaType)))
 			continue
 		}
 
-		// 2f–g. Handle ModeExtend.
+		// 2e. Handle ModeExtend.
 		mons := make([]monitor.Monitor, 0, len(connectedRows))
 		for _, row := range connectedRows {
 			mons = append(mons, connected[row.MonitorName])
 		}
 		splitPaths, splitErr := splitForMode(img, monitor.MonitorMode(asgn.mode), mons, splitter)
 		if splitErr != nil {
-			for _, row := range connectedRows {
-				skips = append(skips, SkipReason{
-					MonitorName: row.MonitorName,
-					ImageID:     asgn.imageID,
-					Kind:        SkipSplitFailed,
-					Detail:      splitErr.Error(),
-				})
-			}
+			skipAll(SkipSplitFailed, splitErr.Error())
 			continue
 		}
 
-		// 2h. Build Content for each surviving row.
+		// 2f. Build Content for each surviving row.
 		for _, mon := range mons {
 			content, contentErr := buildContent(img, mon, splitPaths, videoAudioDefault)
 			if contentErr != nil {
@@ -185,7 +160,7 @@ func BuildSnapshot(
 				continue
 			}
 
-			// 2i. Append Output.
+			// 2g. Append Output.
 			snap.Outputs = append(snap.Outputs, backend.Output{
 				Monitor: mon,
 				Content: content,
