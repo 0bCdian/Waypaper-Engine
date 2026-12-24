@@ -1,12 +1,11 @@
 import pino from "pino";
-import { configReader } from "../globals/configReader";
+import { logSettings } from "./config";
 
-const electronConfig = configReader.getElectronConfig();
-const logFilePath = configReader.getElectronLogFile();
+const settings = logSettings();
 
-const level = process.env.WAYPAPER_LOG_LEVEL || electronConfig.log_level || "info";
+const level = process.env.WAYPAPER_LOG_LEVEL || settings.level;
 
-const maxSize = (electronConfig.log_max_size_mb || 10) * 1024 * 1024;
+const maxSize = settings.maxSizeMb * 1024 * 1024;
 
 export const logger = pino({
   level,
@@ -15,7 +14,7 @@ export const logger = pino({
       {
         target: "pino-roll",
         options: {
-          file: logFilePath,
+          file: settings.file,
           size: maxSize,
           mkdir: true,
         },

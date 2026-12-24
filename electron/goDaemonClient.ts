@@ -1,7 +1,7 @@
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { EventEmitter } from "node:events";
 import { logger } from "./logger";
-import { configReader } from "../globals/configReader";
+import { socketPath as configuredSocketPath } from "./config";
 import type { EventType } from "./daemon-go-types";
 import { ControlPlaneClient } from "./daemonClient/controlPlaneClient";
 import { FoldersClient } from "./daemonClient/foldersClient";
@@ -32,7 +32,7 @@ class GoDaemonClient extends EventEmitter {
 
   constructor(socketPath?: string) {
     super();
-    const path = socketPath || configReader.getSocketPath();
+    const path = socketPath || configuredSocketPath();
     this.http = new HttpTransport(path);
     this.control = new ControlPlaneClient(this.http);
     this.health = new HealthClient(this.http);

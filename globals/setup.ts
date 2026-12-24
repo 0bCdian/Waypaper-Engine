@@ -1,9 +1,9 @@
 import { parseArgs } from "node:util";
-import { configReader } from "./configReader";
+import { daemonPath as resolveDaemonPath } from "../electron/config";
 
 export { logger } from "../electron/logger";
 
-export const daemonPath = configReader.getDaemonPath();
+export const daemonPath = resolveDaemonPath();
 
 const { values } = parseArgs({
   args: process.argv,

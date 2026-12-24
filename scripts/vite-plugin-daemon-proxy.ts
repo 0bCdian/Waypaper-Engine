@@ -1,7 +1,7 @@
 import { request as httpRequest } from "node:http";
 import type { Plugin } from "vite";
 
-import { configReader } from "../globals/configReader";
+import { socketPath } from "../electron/config";
 
 /** Stripped from forwarded requests (hop-by-hop). */
 const HOP_BY_HOP = new Set([
@@ -42,10 +42,9 @@ export function daemonUnixSocketProxyPlugin(): Plugin {
           return;
         }
 
-        const socketPath = configReader.getSocketPath();
         const proxyReq = httpRequest(
           {
-            socketPath,
+            socketPath: socketPath(),
             path: url,
             method: req.method,
             headers: forwardRequestHeaders(req.headers),
