@@ -16,7 +16,7 @@ import (
 func TestUpdateBackendConfigValidatesBeforePersisting(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	reg := newFakeRegistry(newFakeBackend("awww", withValidateErr(errors.New("bad config"))))
-	c := NewController(cfg, reg, newFakeBus(), &fakeRestorer{})
+	c := NewController(cfg, reg, newFakeBus(), (&fakeRestorer{}).Restore)
 
 	err := c.UpdateBackendConfig(context.Background(), "awww", json.RawMessage(`{"x":true}`))
 
@@ -34,7 +34,7 @@ func TestUpdateBackendConfigDoesNotRestoreForInactiveBackend(t *testing.T) {
 	inactive := newFakeBackend("wal-qt")
 	reg := newFakeRegistry(active, inactive)
 	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer)
+	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
 	err := c.UpdateBackendConfig(context.Background(), "wal-qt", json.RawMessage(`{"x":true}`))
 
@@ -52,7 +52,7 @@ func TestUpdateBackendConfigRestoresActiveBackend(t *testing.T) {
 	active := newFakeBackend("awww")
 	reg := newFakeRegistry(active)
 	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer)
+	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
 	err := c.UpdateBackendConfig(context.Background(), "awww", json.RawMessage(`{"x":true}`))
 
@@ -72,18 +72,12 @@ func TestActivateBackendSwitchesRestoresAndPublishes(t *testing.T) {
 	reg := newFakeRegistry(oldActive, newActive)
 	bus := newFakeBus()
 	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, bus, restorer)
+	c := NewController(cfg, reg, bus, restorer.Restore)
 
-	result, err := c.ActivateBackend(context.Background(), "wal-qt")
+	err := c.ActivateBackend(context.Background(), "wal-qt")
 
 	if err != nil {
 		t.Fatalf("ActivateBackend returned error: %v", err)
-	}
-	if result.Backend != "wal-qt" {
-		t.Fatalf("result backend = %q, want %q", result.Backend, "wal-qt")
-	}
-	if result.AlreadyActive {
-		t.Fatal("AlreadyActive = true, want false")
 	}
 	if got := reg.Active().Name(); got != "wal-qt" {
 		t.Fatalf("registry active backend = %q, want %q", got, "wal-qt")
@@ -121,7 +115,7 @@ func TestResetBackendConfigToDefaults_SyncsWhenActive(t *testing.T) {
 	active := newFakeBackend("awww")
 	reg := newFakeRegistry(active)
 	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer)
+	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
 	if err := c.ResetBackendConfigToDefaults(context.Background(), "awww"); err != nil {
 		t.Fatal(err)
@@ -137,7 +131,7 @@ func TestResetBackendConfigToDefaults_SkipsSyncWhenInactive(t *testing.T) {
 	inactive := newFakeBackend("feh")
 	reg := newFakeRegistry(active, inactive)
 	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer)
+	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
 	if err := c.ResetBackendConfigToDefaults(context.Background(), "feh"); err != nil {
 		t.Fatal(err)
@@ -201,36 +195,7 @@ func (f *fakeConfig) GetAutoPriorities() config.AutoPriorities {
 
 func (f *fakeConfig) OnConfigChange(callback func(section string)) {}
 
-func (f *fakeConfig) GetSocketPath() string {
-	return ""
-}
-
-func (f *fakeConfig) GetImagesDir() string {
-	return ""
-}
-
-func (f *fakeConfig) GetThumbnailsDir() string {
-	return ""
-}
-
-func (f *fakeConfig) GetDatabaseDir() string {
-	return ""
-}
-
-func (f *fakeConfig) GetLogFile() string {
-	return ""
-}
-
-func (f *fakeConfig) ResetToFactoryDefaults(func(*viper.Viper)) error {
-	return nil
-}
-
-func (f *fakeConfig) ReplaceBackendNamedConfig(name string, values map[string]any) error {
-	raw, err := json.Marshal(values)
-	if err != nil {
-		return err
-	}
-	f.backendConfig[name] = append(json.RawMessage(nil), raw...)
+func (f *fakeConfig) ResetToFactoryDefaults() error {
 	return nil
 }
 

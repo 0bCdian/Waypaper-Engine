@@ -568,26 +568,23 @@ func (w *WalQt) ValidateConfig(raw json.RawMessage) error {
 }
 
 func (w *WalQt) loadConfigFromViper() *Config {
-	if w.v == nil {
-		return defaultConfig()
-	}
+	return loadConfig(w.v)
+}
+
+func loadConfig(r backend.ConfigReader) *Config {
 	cfg := defaultConfig()
+	if r == nil {
+		return cfg
+	}
 
 	getString := func(k string) string {
-		if val := w.v.GetString(viperBackendKey + "." + k); val != "" {
-			return val
-		}
-		return ""
+		return r.GetString(viperBackendKey + "." + k)
 	}
 	getInt := func(k string) int {
-		return w.v.GetInt(viperBackendKey + "." + k)
+		return r.GetInt(viperBackendKey + "." + k)
 	}
 	getBool := func(k string) bool {
-		key := viperBackendKey + "." + k
-		if w.v.IsSet(key) {
-			return w.v.GetBool(key)
-		}
-		return w.v.GetBool(key)
+		return r.GetBool(viperBackendKey + "." + k)
 	}
 
 	if val := getString("socket_path"); val != "" {
@@ -611,20 +608,16 @@ func (w *WalQt) loadConfigFromViper() *Config {
 	if val := getString("transition"); val != "" {
 		cfg.Transition = val
 	}
-	if w.v != nil {
-		if canon := w.v.GetFloat64("backend.transition_duration_seconds"); canon > 0 {
-			ms := int(math.Round(canon * 1000))
-			if ms < 1 {
-				ms = 1
-			}
-			const maxDurMS = 120_000
-			if ms > maxDurMS {
-				ms = maxDurMS
-			}
-			cfg.DurationMS = ms
-		} else if val := getInt("duration_ms"); val > 0 {
-			cfg.DurationMS = val
+	if canon := r.GetFloat64("backend.transition_duration_seconds"); canon > 0 {
+		ms := int(math.Round(canon * 1000))
+		if ms < 1 {
+			ms = 1
 		}
+		const maxDurMS = 120_000
+		if ms > maxDurMS {
+			ms = maxDurMS
+		}
+		cfg.DurationMS = ms
 	} else if val := getInt("duration_ms"); val > 0 {
 		cfg.DurationMS = val
 	}
@@ -667,20 +660,18 @@ func (w *WalQt) loadConfigFromViper() *Config {
 	}
 	cfg.VideoAudioDefault = getBool("video_audio_default")
 	cfg.AllowNetworkWallpapers = getBool("allow_network_wallpapers")
-	cfg.Env = w.v.GetStringSlice(viperBackendKey + ".env")
+	cfg.Env = r.GetStringSlice(viperBackendKey + ".env")
 
-	if w.v != nil {
-		cfg.TransitionAngleDeg = normalizeAngleDeg(intFromViperPrefixes(w.v, "transition_angle_deg", cfg.TransitionAngleDeg))
-		cfg.TransitionOriginXPct = clampInt(intFromViperPrefixes(w.v, "transition_origin_x_percent", cfg.TransitionOriginXPct), transitionOriginPctMin, transitionOriginPctMax)
-		cfg.TransitionOriginYPct = clampInt(intFromViperPrefixes(w.v, "transition_origin_y_percent", cfg.TransitionOriginYPct), transitionOriginPctMin, transitionOriginPctMax)
-		cfg.TransitionWaveAmplitudePercent = float32FromViperPrefixes(w.v, "transition_wave_amplitude_percent", cfg.TransitionWaveAmplitudePercent)
-		if cfg.TransitionWaveAmplitudePercent < 0 {
-			cfg.TransitionWaveAmplitudePercent = 0
-		}
-		cfg.TransitionWaveFrequency = float32FromViperPrefixes(w.v, "transition_wave_frequency", cfg.TransitionWaveFrequency)
-		if cfg.TransitionWaveFrequency < 0 {
-			cfg.TransitionWaveFrequency = 0
-		}
+	cfg.TransitionAngleDeg = normalizeAngleDeg(intFromViperPrefixes(r, "transition_angle_deg", cfg.TransitionAngleDeg))
+	cfg.TransitionOriginXPct = clampInt(intFromViperPrefixes(r, "transition_origin_x_percent", cfg.TransitionOriginXPct), transitionOriginPctMin, transitionOriginPctMax)
+	cfg.TransitionOriginYPct = clampInt(intFromViperPrefixes(r, "transition_origin_y_percent", cfg.TransitionOriginYPct), transitionOriginPctMin, transitionOriginPctMax)
+	cfg.TransitionWaveAmplitudePercent = float32FromViperPrefixes(r, "transition_wave_amplitude_percent", cfg.TransitionWaveAmplitudePercent)
+	if cfg.TransitionWaveAmplitudePercent < 0 {
+		cfg.TransitionWaveAmplitudePercent = 0
+	}
+	cfg.TransitionWaveFrequency = float32FromViperPrefixes(r, "transition_wave_frequency", cfg.TransitionWaveFrequency)
+	if cfg.TransitionWaveFrequency < 0 {
+		cfg.TransitionWaveFrequency = 0
 	}
 
 	return cfg

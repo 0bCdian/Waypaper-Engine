@@ -8,9 +8,10 @@ import (
 	"log/slog"
 	"math"
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/backenddefaults"
 	"waypaper-engine/daemon/internal/config"
 	"waypaper-engine/daemon/internal/events"
+
+	"github.com/spf13/viper"
 )
 
 var ErrUnknownBackend = errors.New("unknown backend")
@@ -27,35 +28,20 @@ func (e *InvalidBackendConfigError) Unwrap() error {
 	return e.Cause
 }
 
-type Restorer interface {
-	Restore(ctx context.Context)
-}
-
-type RestoreFunc func(ctx context.Context)
-
-func (f RestoreFunc) Restore(ctx context.Context) {
-	f(ctx)
-}
-
 type Controller struct {
 	cfg      config.ConfigManager
 	registry backend.Registry
 	bus      events.Bus
-	restore  Restorer
+	restore  func(ctx context.Context)
 }
 
-func NewController(cfg config.ConfigManager, registry backend.Registry, bus events.Bus, restorer Restorer) *Controller {
+func NewController(cfg config.ConfigManager, registry backend.Registry, bus events.Bus, restore func(ctx context.Context)) *Controller {
 	return &Controller{
 		cfg:      cfg,
 		registry: registry,
 		bus:      bus,
-		restore:  restorer,
+		restore:  restore,
 	}
-}
-
-type ActivationResult struct {
-	Backend       string
-	AlreadyActive bool
 }
 
 func (c *Controller) MergedConfigJSON() (map[string]any, error) {
@@ -154,56 +140,48 @@ func (c *Controller) UpdateBackendConfig(ctx context.Context, name string, raw j
 	if err := c.cfg.SetBackendConfig(name, raw); err != nil {
 		return err
 	}
-	active := c.cfg.GetActiveBackendType()
-	if name == active {
-		if c.restore != nil {
-			c.restore.Restore(ctx)
-		}
-	}
-	c.bus.Publish(events.Event{
-		Type: events.ConfigChanged,
-		Data: map[string]any{"sections": []string{"backend." + name}},
-	})
+	c.backendConfigChanged(ctx, name, "")
 	return nil
 }
 
-func (c *Controller) ActivateBackend(ctx context.Context, name string) (ActivationResult, error) {
+func (c *Controller) ActivateBackend(ctx context.Context, name string) error {
 	if cur := c.registry.Active(); cur != nil && cur.Name() == name {
-		return ActivationResult{Backend: name, AlreadyActive: true}, nil
+		return nil
 	}
-	if _, err := backend.SwitchActiveBackend(ctx, c.registry, name, c.cfg, backend.SwitchOpts{
-		PersistConfig: true,
-	}); err != nil {
-		return ActivationResult{}, err
+	if _, err := backend.SwitchActiveBackend(ctx, c.registry, name); err != nil {
+		return err
+	}
+	if err := c.cfg.SetActiveBackendType(name); err != nil {
+		slog.Warn("switch backend: persist config failed", "backend", name, "error", err)
 	}
 	if c.restore != nil {
-		c.restore.Restore(ctx)
+		c.restore(ctx)
 	}
 	c.bus.Publish(events.Event{
 		Type: events.ConfigChanged,
 		Data: map[string]any{"sections": []string{"backend"}},
 	})
-	return ActivationResult{Backend: name}, nil
+	return nil
 }
 
 func (c *Controller) ResetAllConfigToDefaults(ctx context.Context) error {
-	if err := c.cfg.ResetToFactoryDefaults(backenddefaults.RegisterInto); err != nil {
+	if err := c.cfg.ResetToFactoryDefaults(); err != nil {
 		return err
 	}
 
 	want := c.cfg.GetActiveBackendType()
-	if _, err := backend.SwitchActiveBackend(ctx, c.registry, want, c.cfg, backend.SwitchOpts{PersistConfig: false}); err != nil {
+	if _, err := backend.SwitchActiveBackend(ctx, c.registry, want); err != nil {
 		slog.Warn("factory reset: could not activate configured backend", "backend", want, "error", err)
 	}
 
 	if c.restore != nil {
-		c.restore.Restore(ctx)
+		c.restore(ctx)
 	}
 
 	c.bus.Publish(events.Event{
 		Type: events.ConfigChanged,
 		Data: map[string]any{
-			"sections": []string{"app", "daemon", "backend", "monitors", "wallhaven"},
+			"sections": config.Sections,
 			"source":   "api_reset_all",
 		},
 	})
@@ -216,10 +194,9 @@ func (c *Controller) ResetBackendConfigToDefaults(ctx context.Context, name stri
 		return fmt.Errorf("%w: %s", ErrUnknownBackend, name)
 	}
 
-	defaults, err := backenddefaults.Subtree(name)
-	if err != nil {
-		return err
-	}
+	v := viper.New()
+	b.RegisterDefaults(v)
+	defaults := v.GetStringMap("backend." + name)
 
 	raw, err := json.Marshal(defaults)
 	if err != nil {
@@ -230,23 +207,22 @@ func (c *Controller) ResetBackendConfigToDefaults(ctx context.Context, name stri
 		return &InvalidBackendConfigError{Cause: err}
 	}
 
-	if err := c.cfg.ReplaceBackendNamedConfig(name, defaults); err != nil {
+	if err := c.cfg.SetBackendConfig(name, raw); err != nil {
 		return err
 	}
 
-	active := c.cfg.GetActiveBackendType()
-	if name == active {
-		if c.restore != nil {
-			c.restore.Restore(ctx)
-		}
-	}
-
-	c.bus.Publish(events.Event{
-		Type: events.ConfigChanged,
-		Data: map[string]any{
-			"sections": []string{"backend." + name},
-			"source":   "api_reset_backend",
-		},
-	})
+	c.backendConfigChanged(ctx, name, "api_reset_backend")
 	return nil
+}
+
+// backendConfigChanged reapplies the wallpapers when name is in use and announces the change.
+func (c *Controller) backendConfigChanged(ctx context.Context, name, source string) {
+	if name == c.cfg.GetActiveBackendType() && c.restore != nil {
+		c.restore(ctx)
+	}
+	data := map[string]any{"sections": []string{"backend." + name}}
+	if source != "" {
+		data["source"] = source
+	}
+	c.bus.Publish(events.Event{Type: events.ConfigChanged, Data: data})
 }

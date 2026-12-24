@@ -14,7 +14,6 @@ import (
 	"waypaper-engine/daemon/internal/backend/mpvpaper"
 	"waypaper-engine/daemon/internal/backend/swaybg"
 	"waypaper-engine/daemon/internal/backend/walqt"
-	"waypaper-engine/daemon/internal/backenddefaults"
 	"waypaper-engine/daemon/internal/config"
 	"waypaper-engine/daemon/internal/daemon"
 	"waypaper-engine/daemon/internal/monitor"
@@ -22,6 +21,7 @@ import (
 	"waypaper-engine/daemon/internal/system"
 
 	slogmulti "github.com/samber/slog-multi"
+	"github.com/spf13/viper"
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
@@ -86,13 +86,17 @@ func startDaemon(logLevel string) error {
 		if err := reg.Register(b); err != nil {
 			slog.Warn("failed to register backend", "name", b.Name(), "error", err)
 		}
-		b.RegisterDefaults(cfg.Viper())
 		if rc, ok := b.(backend.ConfigReaderReceiver); ok {
 			rc.SetConfigReader(cfg)
 		}
 	}
 
-	if err := cfg.EnsureDefaultsPersisted(backenddefaults.RegisterInto); err != nil {
+	registerBackendDefaults := func(v *viper.Viper) {
+		for _, b := range backends {
+			b.RegisterDefaults(v)
+		}
+	}
+	if err := cfg.EnsureDefaultsPersisted(registerBackendDefaults); err != nil {
 		slog.Warn("could not persist complete config defaults", "error", err)
 	}
 

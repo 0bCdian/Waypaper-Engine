@@ -87,15 +87,7 @@ func (m *mockCfg) SetActiveBackendType(_ string) error                { return n
 func (m *mockCfg) GetSelectionMode() string                           { return "fixed" }
 func (m *mockCfg) GetAutoPriorities() config.AutoPriorities           { return config.AutoPriorities{} }
 func (m *mockCfg) OnConfigChange(_ func(string))                      {}
-func (m *mockCfg) GetSocketPath() string                              { return m.socketPath }
-func (m *mockCfg) GetImagesDir() string                               { return m.imagesDir }
-func (m *mockCfg) GetThumbnailsDir() string                           { return m.thumbnailsDir }
-func (m *mockCfg) GetDatabaseDir() string                             { return m.dbDir }
-func (m *mockCfg) GetLogFile() string                                 { return "" }
-func (m *mockCfg) ResetToFactoryDefaults(func(*viper.Viper)) error    { return nil }
-func (m *mockCfg) ReplaceBackendNamedConfig(string, map[string]any) error {
-	return nil
-}
+func (m *mockCfg) ResetToFactoryDefaults() error                      { return nil }
 
 func startTestDaemon(t *testing.T) (*http.Client, string, context.CancelFunc) {
 	t.Helper()

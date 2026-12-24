@@ -63,41 +63,29 @@ func RuntimeDir() string {
 // DataHome returns $XDG_DATA_HOME/<appName>.
 // Falls back to ~/.local/share/<appName> if the env var is unset.
 func DataHome() string {
-	base := os.Getenv("XDG_DATA_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			home = "."
-		}
-		base = filepath.Join(home, ".local", "share")
-	}
-	return filepath.Join(base, appName)
+	return xdgDir("XDG_DATA_HOME", ".local", "share")
 }
 
 // CacheHome returns $XDG_CACHE_HOME/<appName>.
 // Falls back to ~/.cache/<appName> if the env var is unset.
 func CacheHome() string {
-	base := os.Getenv("XDG_CACHE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			home = "."
-		}
-		base = filepath.Join(home, ".cache")
-	}
-	return filepath.Join(base, appName)
+	return xdgDir("XDG_CACHE_HOME", ".cache")
 }
 
 // ConfigHome returns $XDG_CONFIG_HOME/<appName>.
 // Falls back to ~/.config/<appName> if the env var is unset.
 func ConfigHome() string {
-	base := os.Getenv("XDG_CONFIG_HOME")
+	return xdgDir("XDG_CONFIG_HOME", ".config")
+}
+
+func xdgDir(env string, fallback ...string) string {
+	base := os.Getenv(env)
 	if base == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			home = "."
 		}
-		base = filepath.Join(home, ".config")
+		base = filepath.Join(append([]string{home}, fallback...)...)
 	}
 	return filepath.Join(base, appName)
 }

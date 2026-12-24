@@ -262,15 +262,7 @@ func (c *noopConfig) SetBackendConfig(_ string, _ json.RawMessage) error { retur
 func (c *noopConfig) GetActiveBackendType() string                       { return "recording" }
 func (c *noopConfig) SetActiveBackendType(_ string) error                { return nil }
 func (c *noopConfig) OnConfigChange(_ func(string))                      {}
-func (c *noopConfig) GetSocketPath() string                              { return "" }
-func (c *noopConfig) GetImagesDir() string                               { return "" }
-func (c *noopConfig) GetThumbnailsDir() string                           { return "" }
-func (c *noopConfig) GetDatabaseDir() string                             { return "" }
-func (c *noopConfig) GetLogFile() string                                 { return "" }
-func (c *noopConfig) ResetToFactoryDefaults(func(*viper.Viper)) error    { return nil }
-func (c *noopConfig) ReplaceBackendNamedConfig(_ string, _ map[string]any) error {
-	return nil
-}
+func (c *noopConfig) ResetToFactoryDefaults() error                      { return nil }
 
 // ---------------------------------------------------------------------------
 // Test

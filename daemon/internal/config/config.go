@@ -1,10 +1,6 @@
 package config
 
-import (
-	"encoding/json"
-
-	"github.com/spf13/viper"
-)
+import "encoding/json"
 
 type ConfigManager interface {
 	GetConfig() (*Config, error)
@@ -17,11 +13,5 @@ type ConfigManager interface {
 	GetSelectionMode() string
 	GetAutoPriorities() AutoPriorities
 	OnConfigChange(callback func(section string))
-	GetSocketPath() string
-	GetImagesDir() string
-	GetThumbnailsDir() string
-	GetDatabaseDir() string
-	GetLogFile() string
-	ResetToFactoryDefaults(registerBackendDefaults func(*viper.Viper)) error
-	ReplaceBackendNamedConfig(backendName string, values map[string]any) error
+	ResetToFactoryDefaults() error
 }

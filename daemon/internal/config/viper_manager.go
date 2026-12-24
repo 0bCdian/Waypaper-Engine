@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"waypaper-engine/daemon/internal/system"
 
@@ -16,13 +18,8 @@ import (
 	"github.com/spf13/viper"
 )
 
-var validSections = map[string]bool{
-	"app":       true,
-	"daemon":    true,
-	"backend":   true,
-	"monitors":  true,
-	"wallhaven": true,
-}
+// Sections lists the top-level config.toml tables.
+var Sections = []string{"app", "daemon", "backend", "monitors", "wallhaven"}
 
 type ViperManager struct {
 	v  *viper.Viper
@@ -204,10 +201,6 @@ func (m *ViperManager) Close() error {
 	return err
 }
 
-func (m *ViperManager) Viper() *viper.Viper {
-	return m.v
-}
-
 func (m *ViperManager) GetConfig() (*Config, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -220,8 +213,8 @@ func (m *ViperManager) GetConfig() (*Config, error) {
 }
 
 func (m *ViperManager) UpdateConfig(section string, values map[string]any) error {
-	if !validSections[section] {
-		return fmt.Errorf("config: unknown section %q (valid: app, daemon, backend, monitors, wallhaven)", section)
+	if !slices.Contains(Sections, section) {
+		return fmt.Errorf("config: unknown section %q (valid: %s)", section, strings.Join(Sections, ", "))
 	}
 
 	m.mu.Lock()
@@ -385,24 +378,16 @@ func (m *ViperManager) GetLogFile() string {
 	return system.ExpandPath(m.v.GetString("daemon.log_file"))
 }
 
-func (m *ViperManager) ResetToFactoryDefaults(registerBackendDefaults func(*viper.Viper)) error {
+func (m *ViperManager) ResetToFactoryDefaults() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	cfgPath := m.v.ConfigFileUsed()
-	fresh := viper.New()
-	fresh.SetConfigFile(cfgPath)
-	fresh.SetConfigType("toml")
-	setDefaults(fresh)
-	if registerBackendDefaults != nil {
-		registerBackendDefaults(fresh)
-	}
-
 	if err := system.EnsureParentDir(cfgPath); err != nil {
 		return fmt.Errorf("config: reset ensure parent dir: %w", err)
 	}
 
-	if err := m.writeAtomic(fresh, cfgPath); err != nil {
+	if err := m.writeAtomic(m.newConfigWriter(cfgPath), cfgPath); err != nil {
 		return fmt.Errorf("config: write factory defaults: %w", err)
 	}
 
@@ -417,6 +402,7 @@ func (m *ViperManager) EnsureDefaultsPersisted(registerBackendDefaults func(*vip
 	defer m.mu.Unlock()
 
 	m.backendDefaults = registerBackendDefaults
+	registerBackendDefaults(m.v)
 
 	cfgPath := m.v.ConfigFileUsed()
 	if cfgPath == "" {
@@ -454,19 +440,6 @@ func (m *ViperManager) EnsureDefaultsPersisted(registerBackendDefaults func(*vip
 		return fmt.Errorf("config: persist complete defaults: %w", err)
 	}
 	return nil
-}
-
-func (m *ViperManager) ReplaceBackendNamedConfig(backendName string, values map[string]any) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	key := "backend." + backendName
-	copyVals := make(map[string]any, len(values))
-	for k, val := range values {
-		copyVals[k] = val
-	}
-
-	return m.persistKeyReplace(key, copyVals)
 }
 
 // ---------- Defaults ----------
@@ -551,27 +524,6 @@ func (m *ViperManager) mergeAndSet(key string, values map[string]any) error {
 
 	if err := m.v.ReadInConfig(); err != nil && !isFileNotFound(err) {
 		return fmt.Errorf("config: reload after update (%s): %w", key, err)
-	}
-	return nil
-}
-
-func (m *ViperManager) persistKeyReplace(key string, vals map[string]any) error {
-	cfgPath := m.v.ConfigFileUsed()
-	writer := m.newConfigWriter(cfgPath)
-	if err := writer.ReadInConfig(); err != nil && !isFileNotFound(err) {
-		return fmt.Errorf("config: read before replace (%s): %w", key, err)
-	}
-
-	if err := writer.MergeConfigMap(map[string]any{key: vals}); err != nil {
-		return fmt.Errorf("config: merge replace (%s): %w", key, err)
-	}
-
-	if err := m.writeAtomic(writer, cfgPath); err != nil {
-		return fmt.Errorf("config: write replace (%s): %w", key, err)
-	}
-
-	if err := m.v.ReadInConfig(); err != nil && !isFileNotFound(err) {
-		return fmt.Errorf("config: reload replace (%s): %w", key, err)
 	}
 	return nil
 }

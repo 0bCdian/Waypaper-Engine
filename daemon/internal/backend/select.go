@@ -19,9 +19,7 @@ func EnsureBackendForMedia(ctx context.Context, reg Registry, cfg config.ConfigM
 		return nil
 	}
 
-	_, err = SwitchActiveBackend(ctx, reg, targetName, cfg, SwitchOpts{
-		PersistConfig: false,
-	})
+	_, err = SwitchActiveBackend(ctx, reg, targetName)
 	return err
 }
 

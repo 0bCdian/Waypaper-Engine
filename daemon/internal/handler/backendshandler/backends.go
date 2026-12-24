@@ -27,13 +27,12 @@ func (h *BackendHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *BackendHandler) Activate(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
-	result, err := h.control.ActivateBackend(r.Context(), name)
-	if err != nil {
+	if err := h.control.ActivateBackend(r.Context(), name); err != nil {
 		httpjson.WriteErrorf(w, http.StatusInternalServerError, "activate backend %s: %s", name, err.Error())
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, ActivateBackendResponse{
 		Status:  "activated",
-		Backend: result.Backend,
+		Backend: name,
 	})
 }

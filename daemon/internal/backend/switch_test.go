@@ -39,10 +39,6 @@ func (b *trackingBackend) RegisterDefaults(_ *viper.Viper)           {}
 func (b *trackingBackend) ValidateConfig(_ json.RawMessage) error    { return nil }
 func (b *trackingBackend) Apply(_ context.Context, _ Snapshot) error { return nil }
 
-type noopPersister struct{}
-
-func (noopPersister) SetActiveBackendType(string) error { return nil }
-
 func TestSwitchActiveBackend_ConcurrentSwitchesStayConsistent(t *testing.T) {
 	reg := NewRegistry()
 	a := &trackingBackend{name: "alpha"}
@@ -60,7 +56,7 @@ func TestSwitchActiveBackend_ConcurrentSwitchesStayConsistent(t *testing.T) {
 			if n%2 == 0 {
 				target = "beta"
 			}
-			got, err := SwitchActiveBackend(context.Background(), reg, target, noopPersister{}, SwitchOpts{})
+			got, err := SwitchActiveBackend(context.Background(), reg, target)
 			if err == nil {
 				require.NotNil(t, got)
 				assert.Equal(t, target, got.Name(),

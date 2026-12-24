@@ -89,7 +89,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	opts.Cfg.OnConfigChange(func(section string) {
 		sections := []string{section}
 		if section == "" {
-			sections = []string{"app", "daemon", "backend", "monitors"}
+			sections = config.Sections
 		}
 		slog.Info("config file changed externally", "sections", sections)
 		bus.Publish(events.Event{
@@ -139,7 +139,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 		wallpaper.Restore(rctx, opts.DB.MonitorStateStore(), opts.Registry, opts.Cfg, monManager, opts.DB.ImageStore(), splitter, bus)
 	}
 
-	ctrl := control.NewController(opts.Cfg, opts.Registry, bus, control.RestoreFunc(restoreFn))
+	ctrl := control.NewController(opts.Cfg, opts.Registry, bus, restoreFn)
 
 	// A suspend can leave the cached monitor snapshot stale (a monitor that
 	// dropped out mid-sleep never gets retried otherwise) — logind's resume
