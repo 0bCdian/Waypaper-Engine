@@ -19,6 +19,11 @@ repos:
         entry: pnpm run lint:check
         language: system
         pass_filenames: false
+      - id: css-lint-check
+        name: CSS lint check
+        entry: pnpm run lint:css
+        language: system
+        pass_filenames: false
       - id: gofmt-check
         name: gofmt check (daemon)
         entry: pnpm run gofmt:check
