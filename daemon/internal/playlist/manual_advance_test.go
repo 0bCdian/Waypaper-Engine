@@ -227,3 +227,27 @@ func TestJumpTo(t *testing.T) {
 	require.Error(t, mgr.JumpTo(ctx, pl.ID, 99))
 	assert.Equal(t, 4, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
 }
+
+func TestPauseAllAndResumeAll_SkipPlaylistsAlreadyThere(t *testing.T) {
+	ctx := context.Background()
+	mgr, playlistStore, stateStore := newTargetTestManager(t, "DP-1", "DP-2")
+	second := *playlistStore.playlists[1]
+	second.ID = 2
+	playlistStore.playlists[2] = &second
+	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
+	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-2"}}))
+	defer mgr.StopAll()
+
+	require.NoError(t, mgr.Pause(ctx, 1))
+	assert.Equal(t, 1, mgr.PauseAll(ctx))
+	for id := range 2 {
+		inst := stateStore.GetActivePlaylistByID(id + 1)
+		assert.True(t, inst.Paused)
+		assert.Nil(t, inst.NextChangeAt)
+		assert.True(t, playlistStore.playbacks[id+1].Paused)
+	}
+
+	assert.Equal(t, 2, mgr.ResumeAll(ctx))
+	assert.Equal(t, 0, mgr.ResumeAll(ctx))
+	assert.NotNil(t, stateStore.GetActivePlaylistByID(1).NextChangeAt)
+}
