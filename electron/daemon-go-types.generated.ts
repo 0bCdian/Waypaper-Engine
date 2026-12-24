@@ -10,8 +10,6 @@ export interface DaemonError {
 
 export interface HealthResponse {
   status: string;
-  monitor_stack_version: number;
-  monitor_provider_order: Array<string>;
   backend_ready: boolean;
 }
 

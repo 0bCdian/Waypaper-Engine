@@ -28,17 +28,11 @@ func NewHealthHandler(version string, shutdownFn func(), backendReady <-chan str
 	}
 }
 
-// MonitorStackVersion increments when the daemon's monitor-discovery ABI changes materially.
-// Clients in development use this to recycle a still-healthy but outdated long-lived process.
-const MonitorStackVersion = 2
-
 // Healthz handles GET /healthz.
 func (h *HealthHandler) Healthz(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, HealthzResponse{
-		Status:               "ok",
-		MonitorStackVersion:  MonitorStackVersion,
-		MonitorProviderOrder: []string{"wal-qt", "wlr-randr", "xrandr"},
-		BackendReady:         h.isBackendReady(),
+		Status:       "ok",
+		BackendReady: h.isBackendReady(),
 	})
 }
 
