@@ -136,6 +136,21 @@ describe("useSettingsStore", () => {
     });
   });
 
+  it("saveBackendPatch restores the old value when the save fails", async () => {
+    mockAPI.goDaemon.updateBackendConfig = vi.fn().mockRejectedValue(new Error("nope"));
+    const useSettingsStore = await getStore();
+    await act(async () => {
+      await useSettingsStore.getState().loadConfig();
+    });
+    const before = structuredClone(useSettingsStore.getState().config!.backend);
+
+    await act(async () => {
+      await useSettingsStore.getState().saveBackendPatch("awww", { resize: "fit" });
+    });
+
+    expect(useSettingsStore.getState().config!.backend).toEqual(before);
+  });
+
   it("resetAllSettingsToDaemonDefaults calls resetAllConfig then reloads from daemon", async () => {
     const useSettingsStore = await getStore();
 
