@@ -401,3 +401,16 @@ func TestDaemon_SetWallpaperDuringStartupWinsOverRestore(t *testing.T) {
 		t.Errorf("first applied = %s, want restored %s", applied[0], imgs[0].Path)
 	}
 }
+
+func TestDaemon_StopsWhileAnEventStreamIsOpen(t *testing.T) {
+	client, _, stop := startTestDaemon(t)
+
+	stream := get(t, client, "http://unix/events")
+	defer stream.Body.Close()
+
+	began := time.Now()
+	stop()
+	if elapsed := time.Since(began); elapsed >= 5*time.Second {
+		t.Fatalf("daemon still running %v after shutdown", elapsed)
+	}
+}

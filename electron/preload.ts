@@ -117,13 +117,10 @@ const electronAPI = {
 
   exitApp: () => invokeWrapped<void>("exit-app"),
 
-  getDaemonStatus: () =>
-    invokeWrapped<{ isRunning: boolean; lastChecked: number; lastError?: string }>(
-      "get-daemon-status",
-    ),
-  restartDaemon: () => invokeWrapped<{ success: true }>("restart-daemon"),
-  startDaemon: () => invokeWrapped<{ success: true }>("start-daemon"),
-  stopDaemon: () => invokeWrapped<{ success: true }>("stop-daemon"),
+  getDaemonStatus: () => invokeWrapped<{ isRunning: boolean }>("get-daemon-status"),
+  restartDaemon: () => invokeWrapped<void>("restart-daemon"),
+  startDaemon: () => invokeWrapped<void>("start-daemon"),
+  stopDaemon: () => invokeWrapped<void>("stop-daemon"),
 
   wallhaven: {
     search: (params: Record<string, string>): Promise<unknown> =>

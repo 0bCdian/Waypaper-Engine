@@ -1,278 +1,169 @@
-/**
- * Daemon Status Component
- *
- * Displays real-time daemon status with health checks and restart functionality.
- */
-
 import type React from "react";
-import { useReducer, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/utils/cn";
 
-interface DaemonStatus {
-  isRunning: boolean;
-  lastChecked: number;
-  lastError?: string;
-}
+const STATUS_POLL_MS = 5000;
 
-interface DaemonStatusComponentProps {
-  className?: string;
-}
+type DaemonAction = "start" | "stop" | "restart";
 
-type State = {
-  status: DaemonStatus | null;
-  isLoading: boolean;
-  error: string | null;
+const PENDING_LABELS: Record<DaemonAction, string> = {
+  start: "Starting…",
+  stop: "Stopping…",
+  restart: "Restarting…",
 };
 
-type Action =
-  | { type: "status-loaded"; status: DaemonStatus }
-  | { type: "action-start" }
-  | { type: "action-end"; error: string | null }
-  | { type: "error"; error: string };
+const ACTION_ICONS: Record<DaemonAction, React.ReactNode> = {
+  start: <path d="M6 4l14 8-14 8z" />,
+  stop: <rect x="5" y="5" width="14" height="14" rx="1" />,
+  restart: (
+    <>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+      <path d="M21 3v5h-5" />
+    </>
+  ),
+};
 
-function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case "status-loaded":
-      return { ...state, status: action.status, error: null };
-    case "action-start":
-      return { ...state, isLoading: true, error: null };
-    case "action-end":
-      return { ...state, isLoading: false, error: action.error };
-    case "error":
-      return { ...state, error: action.error };
+function runDaemonAction(action: DaemonAction): Promise<void> {
+  const api = window.API_RENDERER;
+  switch (action) {
+    case "start":
+      return api.startDaemon();
+    case "stop":
+      return api.stopDaemon();
+    case "restart":
+      return api.restartDaemon();
   }
 }
 
-const INITIAL_STATE: State = { status: null, isLoading: false, error: null };
-
-async function executeDaemonAction(
-  action: (() => Promise<unknown>) | undefined,
-  fallbackError: string,
-): Promise<string | null> {
-  if (!action) return null;
-  try {
-    await action();
-    return null;
-  } catch (err) {
-    if (err instanceof Error) return err.message;
-    return fallbackError;
-  }
+function statusLabel(isRunning: boolean | null, pendingAction: DaemonAction | null): string {
+  if (pendingAction) return PENDING_LABELS[pendingAction];
+  if (isRunning === null) return "Checking…";
+  return isRunning ? "Running" : "Stopped";
 }
 
-function formatLastChecked(timestamp: number | string): string {
-  const now = Date.now();
-  const timestampNum = typeof timestamp === "string" ? parseInt(timestamp, 10) : timestamp;
-  if (Number.isNaN(timestampNum)) return "Unknown";
-  const diff = now - timestampNum;
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 5) return "Just now";
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
+function statusColor(isRunning: boolean | null, pendingAction: DaemonAction | null): string {
+  if (pendingAction || isRunning === null) return "bg-warning";
+  return isRunning ? "bg-success" : "bg-error";
 }
 
-async function fetchDaemonStatus(): Promise<DaemonStatus | null> {
-  try {
-    if (window.API_RENDERER?.getDaemonStatus) {
-      return (await window.API_RENDERER.getDaemonStatus()) as DaemonStatus;
+interface ActionButtonProps {
+  action: DaemonAction;
+  label: string;
+  className?: string;
+  pendingAction: DaemonAction | null;
+  onRun: (action: DaemonAction) => void;
+}
+
+function ActionButton({ action, label, className, pendingAction, onRun }: ActionButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onRun(action)}
+      disabled={pendingAction !== null}
+      className={cn("btn btn-sm", className)}
+    >
+      {pendingAction === action ? (
+        <span className="loading loading-spinner size-4" />
+      ) : (
+        <svg
+          className="size-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          {ACTION_ICONS[action]}
+        </svg>
+      )}
+      {label}
+    </button>
+  );
+}
+
+export const DaemonStatusComponent: React.FC = () => {
+  const [isRunning, setIsRunning] = useState<boolean | null>(null);
+  const [pendingAction, setPendingAction] = useState<DaemonAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pendingAction) return;
+
+    let isCurrent = true;
+    const refresh = async () => {
+      const status = await window.API_RENDERER.getDaemonStatus();
+      if (isCurrent) setIsRunning(status.isRunning);
+    };
+    void refresh();
+    const interval = setInterval(() => void refresh(), STATUS_POLL_MS);
+
+    return () => {
+      isCurrent = false;
+      clearInterval(interval);
+    };
+  }, [pendingAction]);
+
+  const run = async (action: DaemonAction) => {
+    setPendingAction(action);
+    setError(null);
+    try {
+      await runDaemonAction(action);
+      setIsRunning(action !== "stop");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to ${action} the daemon`);
     }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export const DaemonStatusComponent: React.FC<DaemonStatusComponentProps> = ({ className }) => {
-  const [{ status, isLoading, error }, dispatch] = useReducer(reducer, INITIAL_STATE);
-
-  const loadStatus = () => {
-    fetchDaemonStatus()
-      .then((result) => {
-        if (result) {
-          dispatch({ type: "status-loaded", status: result });
-        }
-      })
-      .catch((err) => {
-        dispatch({
-          type: "error",
-          error: err instanceof Error ? err.message : "Failed to load daemon status",
-        });
-      });
+    setPendingAction(null);
   };
-
-  // Load initial status
-  useEffect(() => {
-    loadStatus();
-  }, []);
-
-  // Auto-refresh every 5 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadStatus();
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const runDaemonAction = async (fn: (() => Promise<unknown>) | undefined, label: string) => {
-    dispatch({ type: "action-start" });
-    const errorMsg = await executeDaemonAction(fn, label);
-    dispatch({ type: "action-end", error: errorMsg });
-  };
-
-  const handleRestart = () => {
-    const api = window.API_RENDERER;
-    void runDaemonAction(
-      api?.restartDaemon ? () => api.restartDaemon() : undefined,
-      "Failed to restart daemon",
-    );
-  };
-
-  const handleStart = () => {
-    const api = window.API_RENDERER;
-    void runDaemonAction(
-      api?.startDaemon ? () => api.startDaemon() : undefined,
-      "Failed to start daemon",
-    );
-  };
-
-  const handleStop = () => {
-    const api = window.API_RENDERER;
-    void runDaemonAction(
-      api?.stopDaemon ? () => api.stopDaemon() : undefined,
-      "Failed to stop daemon",
-    );
-  };
-
-  if (!status) {
-    return (
-      <div className={cn("card bg-base-200 shadow-sm", className)}>
-        <div className="card-body">
-          <div className="flex items-center justify-center">
-            <div className="loading loading-spinner loading-sm"></div>
-            <span className="ml-2 text-sm text-muted">Loading daemon status…</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className={cn("card bg-base-200 shadow-sm", className)}>
-      <div className="card-body">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="card-title text-lg">
-            <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-            Daemon Status
-          </h3>
-
-          {/* Status indicator */}
-          <div className="flex items-center gap-2">
-            <div
-              className={cn("size-3 rounded-full", status.isRunning ? "bg-success" : "bg-error")}
-            ></div>
+    <div className="card bg-base-200 shadow-sm">
+      <div className="card-body gap-3 p-4">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+          <div role="status" className="flex items-center gap-2 text-sm font-medium">
             <span
-              className={cn(
-                "text-sm font-medium",
-                status.isRunning ? "text-success" : "text-error",
-              )}
-            >
-              {status.isRunning ? "Running" : "Stopped"}
-            </span>
-          </div>
-        </div>
-
-        {/* Status details */}
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted">Last checked:</span>
-            <span className="text-base-content">{formatLastChecked(status.lastChecked)}</span>
+              className={cn("size-3 rounded-full", statusColor(isRunning, pendingAction))}
+              aria-hidden
+            />
+            {statusLabel(isRunning, pendingAction)}
           </div>
 
-          {status.lastError && (
-            <div className="mt-3 p-2 bg-error/10 border border-error/20 rounded">
-              <div className="text-error text-sm">
-                <strong>Error:</strong> {status.lastError}
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="mt-3 p-2 bg-error/10 border border-error/20 rounded">
-              <div className="text-error text-sm">
-                <strong>Operation failed:</strong> {error}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Action buttons */}
-        <div className="card-actions justify-end mt-4">
-          {status.isRunning ? (
-            <button onClick={handleStop} className="btn btn-sm btn-error" disabled={isLoading}>
-              {isLoading ? (
-                <div className="loading loading-spinner loading-xs"></div>
-              ) : (
-                <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"
-                  />
-                </svg>
-              )}
-              Stop
-            </button>
-          ) : (
-            <button onClick={handleStart} className="btn btn-sm btn-success" disabled={isLoading}>
-              {isLoading ? (
-                <div className="loading loading-spinner loading-xs"></div>
-              ) : (
-                <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M14.828 14.828a4 4 0 01-5.656 0M9 10h1m4 0h1m-6 4h1m4 0h1m-6-8h8a2 2 0 012 2v8a2 2 0 01-2 2H8a2 2 0 01-2-2V8a2 2 0 012-2z"
-                  />
-                </svg>
-              )}
-              Start
-            </button>
-          )}
-
-          <button onClick={handleRestart} className="btn btn-sm btn-warning" disabled={isLoading}>
-            {isLoading ? (
-              <div className="loading loading-spinner loading-xs"></div>
-            ) : (
-              <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+          <div className="flex gap-3">
+            {isRunning === true && (
+              <>
+                <ActionButton
+                  action="stop"
+                  label="Stop"
+                  className="btn-outline btn-error not-hover:border-[var(--wp-border-color)]"
+                  pendingAction={pendingAction}
+                  onRun={run}
                 />
-              </svg>
+                <ActionButton
+                  action="restart"
+                  label="Restart"
+                  pendingAction={pendingAction}
+                  onRun={run}
+                />
+              </>
             )}
-            Restart
-          </button>
+            {isRunning === false && (
+              <ActionButton
+                action="start"
+                label="Start"
+                className="btn-primary"
+                pendingAction={pendingAction}
+                onRun={run}
+              />
+            )}
+          </div>
         </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-error">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );
