@@ -13,6 +13,8 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"waypaper-engine/daemon/internal/system"
 )
 
 func fakeBackendDefaults(v *viper.Viper) {
@@ -304,4 +306,20 @@ func TestResetToFactoryDefaults_KeepsWatcherAlive(t *testing.T) {
 	settle()
 
 	assert.Equal(t, 1, fired(), "external edits must still be seen after a reset")
+}
+
+func TestSocketPath(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing.toml")
+
+	got, err := SocketPath(missing)
+	require.NoError(t, err)
+	assert.Equal(t, system.DefaultSocketPath(), got)
+	assert.NoFileExists(t, missing)
+
+	custom := filepath.Join(dir, "config.toml")
+	require.NoError(t, os.WriteFile(custom, []byte("[daemon]\nsocket_path = \"/run/custom.sock\"\n"), 0o600))
+	got, err = SocketPath(custom)
+	require.NoError(t, err)
+	assert.Equal(t, "/run/custom.sock", got)
 }

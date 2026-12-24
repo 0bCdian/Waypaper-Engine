@@ -18,10 +18,6 @@ Where Waypaper Engine keeps things. Defaults follow the XDG spec (typically `~/.
 
 Environment: `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` fall back to `~/.config`, `~/.local/share` and `~/.cache`. If `XDG_RUNTIME_DIR` is unset, the daemon's socket and PID file go in `/tmp/waypaper-engine-<uid>`. `WAYPAPER_LOG_LEVEL` sets the log level when `--log-level` isn't given. Keys: [config.toml](/reference/config).
 
-::: warning
-The `waypaper-daemon` CLI ignores `daemon.socket_path` and always uses the default socket. If you moved it, use `curl --unix-socket`.
-:::
-
 If the daemon died badly and won't restart, check nothing is running, then remove the stale socket (more in [Troubleshooting](/manual/troubleshooting)):
 
 ```bash

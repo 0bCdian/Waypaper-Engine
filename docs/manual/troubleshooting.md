@@ -28,7 +28,7 @@ You can also restart the daemon from **Settings, Daemon**.
 
 - The daemon isn't running. Start it with `waypaper-daemon start`, the app, or `systemctl --user start waypaper-daemon.service`.
 - `$XDG_RUNTIME_DIR` isn't set in your shell. A normal login session sets it; a bare `su` or some containers don't.
-- You changed `socket_path` in `config.toml`. The CLI always uses the default socket, so set it back.
+- You changed `socket_path` while the daemon was running. It keeps the old socket until it restarts: set the old path back, run `waypaper-daemon stop`, then change it again.
 
 ## The systemd unit fails with "No such file or directory"
 

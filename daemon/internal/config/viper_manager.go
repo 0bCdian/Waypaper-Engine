@@ -76,6 +76,22 @@ func NewViperManager(configPath string) (*ViperManager, error) {
 	return m, nil
 }
 
+// SocketPath reads daemon.socket_path without creating or watching the config file.
+func SocketPath(configPath string) (string, error) {
+	v := viper.New()
+	v.SetConfigType("toml")
+	setDefaults(v)
+
+	raw, err := os.ReadFile(configPath)
+	if err != nil && !isFileNotFound(err) {
+		return "", fmt.Errorf("config: read %s: %w", configPath, err)
+	}
+	if err := v.ReadConfig(bytes.NewReader(raw)); err != nil {
+		return "", fmt.Errorf("config: read %s: %w", configPath, err)
+	}
+	return system.ExpandPath(v.GetString("daemon.socket_path")), nil
+}
+
 func (m *ViperManager) startWatch(configPath string) error {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
