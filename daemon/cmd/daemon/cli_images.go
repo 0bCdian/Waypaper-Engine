@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -42,32 +43,27 @@ func buildImagesListCmd() *cobra.Command {
 		Short:   "List images in the gallery",
 		Aliases: []string{"ls"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			params := []string{}
+			query := url.Values{}
 			if page > 0 {
-				params = append(params, fmt.Sprintf("page=%d", page))
+				query.Set("page", strconv.Itoa(page))
 			}
 			if perPage > 0 {
-				params = append(params, fmt.Sprintf("per_page=%d", perPage))
+				query.Set("per_page", strconv.Itoa(perPage))
 			}
 			if search != "" {
-				params = append(params, "search="+search)
+				query.Set("search", search)
 			}
 			if sortBy != "" {
-				params = append(params, "sort_by="+sortBy)
+				query.Set("sort_by", sortBy)
 			}
 			if sortOrder != "" {
-				params = append(params, "sort_order="+sortOrder)
+				query.Set("sort_order", sortOrder)
 			}
 			if mediaType != "" {
-				params = append(params, "media_type="+mediaType)
+				query.Set("media_type", mediaType)
 			}
 
-			path := "/images"
-			if len(params) > 0 {
-				path += "?" + strings.Join(params, "&")
-			}
-
-			return doSimpleRequest("GET", path)
+			return doSimpleRequest("GET", "/images?"+query.Encode())
 		},
 	}
 
@@ -196,20 +192,15 @@ func buildImagesHistoryListCmd() *cobra.Command {
 		Short:   "Show wallpaper change history",
 		Aliases: []string{"ls"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			params := []string{}
+			query := url.Values{}
 			if limit > 0 {
-				params = append(params, fmt.Sprintf("limit=%d", limit))
+				query.Set("limit", strconv.Itoa(limit))
 			}
 			if monitorName != "" {
-				params = append(params, "monitor="+monitorName)
+				query.Set("monitor", monitorName)
 			}
 
-			path := "/images/history"
-			if len(params) > 0 {
-				path += "?" + strings.Join(params, "&")
-			}
-
-			return doSimpleRequest("GET", path)
+			return doSimpleRequest("GET", "/images/history?"+query.Encode())
 		},
 	}
 
