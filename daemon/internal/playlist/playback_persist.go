@@ -43,34 +43,6 @@ func resolvePlaylistRowForPlayback(inst *store.ActivePlaylistInstance, pl *store
 	return clampPlaylistIndex(inst.CurrentIndex, n)
 }
 
-// playOrder lists the playlist rows in the order the running scheduler plays them.
-func (m *Manager) playOrder(pl *store.Playlist) []int {
-	m.mu.RLock()
-	run := m.runs[pl.ID]
-	m.mu.RUnlock()
-	if run != nil {
-		if order, _, ok := TimerTraversalSnapshot(run.sched); ok && len(order) == len(pl.Images) {
-			return order
-		}
-	}
-	order := make([]int, len(pl.Images))
-	for i := range order {
-		order[i] = i
-	}
-	return order
-}
-
-// advancePlaylistRow is Next/Previous stepping along the play order; uses the same row resolution as
-// PATCH reload so CurrentIndex and CurrentImageID stay aligned after reorder.
-func advancePlaylistRow(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int, delta int) int {
-	n := len(order)
-	if n == 0 {
-		return 0
-	}
-	position := slices.Index(order, resolvePlaylistRowForPlayback(inst, pl))
-	return order[(position+delta+n)%n]
-}
-
 func (m *Manager) playlistStartIndices(pl *store.Playlist, opts startOpts) (timeSlots []TimeSlot, startIdx int, timerIdx []int, timerCur int) {
 	pb := pl.Playback
 	n := len(pl.Images)
@@ -212,47 +184,4 @@ func (m *Manager) anyMonitorInUse(names []string) bool {
 		}
 	}
 	return false
-}
-
-// MonitorsConnected starts the persisted runs that were waiting for a monitor, and
-// brings the connected monitors up to date with playlists that moved on without them.
-func (m *Manager) MonitorsConnected(ctx context.Context, names []string) {
-	alreadyActive := m.stateStore.GetActivePlaylists()
-	if err := m.RestorePersistedRuns(ctx); err != nil {
-		slog.Warn("playlist: resume after monitor connected", "error", err)
-	}
-
-	connected := monitorNameSet2(names)
-	for playlistID, inst := range m.stateStore.GetActivePlaylists() {
-		missedBy := func(name string) bool {
-			_, isConnected := connected[name]
-			return isConnected && !slices.Contains(inst.AppliedTo, name)
-		}
-		_, wasActive := alreadyActive[playlistID]
-		// The other types either tick as soon as they start or resume on the image already restored.
-		resumedByClock := !wasActive && inst.PlaylistType == "time_of_day"
-		if resumedByClock || slices.ContainsFunc(inst.Monitors, missedBy) {
-			m.reapplyCurrentImage(ctx, playlistID, &inst)
-		}
-	}
-}
-
-func (m *Manager) reapplyCurrentImage(ctx context.Context, playlistID int, inst *store.ActivePlaylistInstance) {
-	pl, err := m.playlistStore.GetByID(ctx, playlistID)
-	if err != nil {
-		slog.Warn("playlist: reapply current image", "playlist_id", playlistID, "error", err)
-		return
-	}
-	target := monitor.Target{Monitors: inst.Monitors, Extend: inst.Extend}
-	result, err := m.applyImage(ctx, pl, resolvePlaylistRowForPlayback(inst, pl), target, compatForward)
-	if err != nil {
-		slog.Warn("playlist: reapply current image", "playlist_id", playlistID, "error", err)
-		return
-	}
-	if result.AppliedIndex < 0 {
-		return
-	}
-	m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
-		upd.AppliedTo = result.Monitors
-	})
 }
