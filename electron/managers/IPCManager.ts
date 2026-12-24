@@ -11,7 +11,7 @@ import {
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { goDaemonClient } from "../goDaemonClient";
@@ -29,15 +29,12 @@ import {
 } from "../../src/shaderStudio/buildWallpaperPackage";
 import { writeAnimatedWebpPreviewFromPngs } from "../shaderWallpaperPreviewWriter";
 import { MAX_PREVIEW_FRAMES } from "../../src/shaderStudio/shaderPreviewSchedule";
+import { atomPathToFs, toAtomUrl } from "../atomProtocol";
+import { getWallhavenWallpaper, searchWallhaven, testWallhavenKey } from "../wallhaven";
 import {
-  atomPathToFs,
   exportWallpapersToDirectory,
   type ExportWallpaperPayload,
 } from "../exportWallpapersToFolder";
-
-function toAtomUrl(path: string): string {
-  return path.startsWith("atom:") ? path : `atom://${resolve(path).substring(1)}`;
-}
 
 function withAtomPaths(image: Image): Image {
   const thumbnails = Object.fromEntries(
@@ -76,7 +73,6 @@ export class IPCManager {
     this.setupGoDaemonHandlers();
     this.setupWallhavenHandlers();
     this.setupDownloadHandlers();
-    this.setupErrorHandling();
     this.setupRendererLogging();
 
     this.isInitialized = true;
@@ -136,9 +132,7 @@ export class IPCManager {
   private setupDefaultHandlers(): void {
     this.registerHandler({
       channel: "exit-app",
-      handler: async () => {
-        return await this.handleExitApp();
-      },
+      handler: () => app.quit(),
     });
 
     this.registerHandler({
@@ -585,53 +579,17 @@ export class IPCManager {
   private setupWallhavenHandlers(): void {
     this.registerHandler({
       channel: "wallhaven-search",
-      handler: async (_event, ...args) => {
-        const params = args[0] as Record<string, string>;
-        const url = new URL("https://wallhaven.cc/api/v1/search");
-        for (const [k, v] of Object.entries(params)) {
-          if (v !== undefined && v !== "" && k !== "apikey") url.searchParams.set(k, v);
-        }
-        try {
-          const config = await goDaemonClient.control.getConfig();
-          const apiKey = config?.wallhaven?.api_key;
-          if (apiKey) url.searchParams.set("apikey", apiKey);
-        } catch {
-          // Config unavailable, proceed without key
-        }
-        const res = await fetch(url.toString());
-        if (!res.ok) throw new Error(`Wallhaven API error: ${res.status}`);
-        return res.json();
-      },
+      handler: (_event, ...args) => searchWallhaven(args[0] as Record<string, string>),
     });
 
     this.registerHandler({
       channel: "wallhaven-wallpaper",
-      handler: async (_event, ...args) => {
-        const id = args[0] as string;
-        const url = new URL(`https://wallhaven.cc/api/v1/w/${id}`);
-        try {
-          const config = await goDaemonClient.control.getConfig();
-          const apiKey = config?.wallhaven?.api_key;
-          if (apiKey) url.searchParams.set("apikey", apiKey);
-        } catch {
-          // Config unavailable, proceed without key
-        }
-        const res = await fetch(url.toString());
-        if (!res.ok) throw new Error(`Wallhaven API error: ${res.status}`);
-        return res.json();
-      },
+      handler: (_event, ...args) => getWallhavenWallpaper(args[0] as string),
     });
 
     this.registerHandler({
       channel: "wallhaven-test-key",
-      handler: async (_event, ...args) => {
-        const apiKey = args[0] as string;
-        const res = await fetch(
-          `https://wallhaven.cc/api/v1/settings?apikey=${encodeURIComponent(apiKey)}`,
-        );
-        if (!res.ok) throw new Error(`Wallhaven API key test failed: ${res.status}`);
-        return res.json();
-      },
+      handler: (_event, ...args) => testWallhavenKey(args[0] as string),
     });
 
     this.registerHandler({
@@ -659,15 +617,6 @@ export class IPCManager {
         }
         return this.downloadToTemp(url, "import");
       },
-    });
-  }
-
-  private setupErrorHandling(): void {
-    process.on("uncaughtException", (error) => {
-      logger.error({ err: error }, "Uncaught Exception");
-    });
-    process.on("unhandledRejection", (reason) => {
-      logger.error({ err: reason }, "Unhandled Rejection");
     });
   }
 
@@ -709,30 +658,6 @@ export class IPCManager {
         window.webContents.send(channel, data);
       }
     });
-  }
-
-  private async handleExitApp(): Promise<boolean> {
-    try {
-      const config = await goDaemonClient.control.getConfig();
-      const shouldStopDaemon = config?.app?.kill_daemon_on_exit ?? false;
-
-      if (shouldStopDaemon) {
-        await goDaemonClient.health.shutdown();
-      }
-
-      this.windows.forEach((window) => {
-        if (!window.isDestroyed()) {
-          window.close();
-        }
-      });
-
-      app.quit();
-      return true;
-    } catch (error) {
-      logger.error({ err: error }, "Error during application exit");
-      app.quit();
-      return false;
-    }
   }
 
   cleanup(): void {

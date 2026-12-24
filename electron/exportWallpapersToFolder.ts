@@ -1,12 +1,6 @@
 import { copyFile, cp, mkdir, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
-
-/** Renderer `atom://` paths → absolute filesystem paths. */
-export function atomPathToFs(p: string): string {
-  if (!p?.trim()) return p;
-  if (p.startsWith("atom://")) return `/${p.slice("atom://".length)}`;
-  return p;
-}
+import { atomPathToFs } from "./atomProtocol";
 
 /** One segment for a file or directory under the export folder. */
 export function sanitizeExportBaseName(name: string): string {

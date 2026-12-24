@@ -5,6 +5,7 @@ import { WindowManager } from "./WindowManager";
 const { FakeWindow, localApp, daemonListeners, getConfig } = vi.hoisted(() => {
   class FakeWindow {
     handlers = new Map<string, (...args: unknown[]) => void>();
+    constructor(readonly options: { icon: string }) {}
     hide = vi.fn();
     show = vi.fn();
     on(event: string, cb: (...args: unknown[]) => void) {
@@ -38,6 +39,12 @@ vi.mock("../logger", () => ({ logger: { warn: vi.fn() } }));
 
 describe("WindowManager", () => {
   beforeEach(() => getConfig.mockReset());
+
+  it("takes the window icon from the built files, the only ones packaged", () => {
+    const win = new WindowManager().createWindow() as unknown as FakeWindow;
+
+    expect(win.options.icon).toMatch(/dist\/app\.png$/);
+  });
 
   it("honours start_minimized from the local config file without asking the daemon", () => {
     const win = new WindowManager().createWindow() as unknown as FakeWindow;

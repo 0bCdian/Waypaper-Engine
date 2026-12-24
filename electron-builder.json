@@ -9,11 +9,6 @@
   "files": ["dist-electron", "dist"],
   "extraFiles": [
     {
-      "from": "build/icons/",
-      "to": "resources/icons/",
-      "filter": ["**/*"]
-    },
-    {
       "from": "daemon/build/waypaper-daemon",
       "to": "resources/waypaper-daemon"
     }
