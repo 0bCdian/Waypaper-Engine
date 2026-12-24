@@ -143,6 +143,8 @@ func TestResetBackendConfigToDefaults_SkipsSyncWhenInactive(t *testing.T) {
 }
 
 type fakeConfig struct {
+	testutil.MockConfigManager
+
 	activeBackend string
 	backendConfig map[string]json.RawMessage
 }
@@ -160,14 +162,6 @@ func (f *fakeConfig) GetConfig() (*config.Config, error) {
 	return &config.Config{Backend: config.BackendSection{Type: f.activeBackend}}, nil
 }
 
-func (f *fakeConfig) UpdateConfig(section string, values map[string]any) error {
-	return nil
-}
-
-func (f *fakeConfig) GetSection(section string) (map[string]any, error) {
-	return nil, nil
-}
-
 func (f *fakeConfig) GetBackendConfig(backendName string) (json.RawMessage, error) {
 	return f.backendConfig[backendName], nil
 }
@@ -183,20 +177,6 @@ func (f *fakeConfig) GetActiveBackendType() string {
 
 func (f *fakeConfig) SetActiveBackendType(name string) error {
 	f.activeBackend = name
-	return nil
-}
-
-func (f *fakeConfig) GetSelectionMode() string {
-	return "fixed"
-}
-
-func (f *fakeConfig) GetAutoPriorities() config.AutoPriorities {
-	return config.AutoPriorities{}
-}
-
-func (f *fakeConfig) OnConfigChange(callback func(section string)) {}
-
-func (f *fakeConfig) ResetToFactoryDefaults() error {
 	return nil
 }
 

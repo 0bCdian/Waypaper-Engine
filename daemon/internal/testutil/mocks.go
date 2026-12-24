@@ -158,12 +158,11 @@ func (m *MockFolderStore) Search(ctx context.Context, query string) ([]store.Fol
 // ---------------------------------------------------------------------------
 
 type MockPlaylistStore struct {
-	GetAllFn            func(ctx context.Context) ([]store.Playlist, error)
-	GetByIDFn           func(ctx context.Context, id int) (*store.Playlist, error)
-	CreateFn            func(ctx context.Context, playlist store.Playlist) (*store.Playlist, error)
-	UpdateFn            func(ctx context.Context, id int, updates map[string]any) (*store.Playlist, error)
-	SavePlaybackStateFn func(ctx context.Context, id int, playback *store.PlaylistPlayback) error
-	DeleteFn            func(ctx context.Context, id int) error
+	GetAllFn  func(ctx context.Context) ([]store.Playlist, error)
+	GetByIDFn func(ctx context.Context, id int) (*store.Playlist, error)
+	CreateFn  func(ctx context.Context, playlist store.Playlist) (*store.Playlist, error)
+	UpdateFn  func(ctx context.Context, id int, updates map[string]any) (*store.Playlist, error)
+	DeleteFn  func(ctx context.Context, id int) error
 }
 
 func (m *MockPlaylistStore) GetAll(ctx context.Context) ([]store.Playlist, error) {
@@ -195,9 +194,6 @@ func (m *MockPlaylistStore) Update(ctx context.Context, id int, updates map[stri
 }
 
 func (m *MockPlaylistStore) SavePlaybackState(ctx context.Context, id int, playback *store.PlaylistPlayback) error {
-	if m.SavePlaybackStateFn != nil {
-		return m.SavePlaybackStateFn(ctx, id, playback)
-	}
 	return nil
 }
 
@@ -213,17 +209,11 @@ func (m *MockPlaylistStore) Delete(ctx context.Context, id int) error {
 // ---------------------------------------------------------------------------
 
 type MockHistoryStore struct {
-	AppendFn          func(ctx context.Context, entry store.ImageHistoryEntry) (*store.ImageHistoryEntry, error)
-	GetRecentFn       func(ctx context.Context, opts store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error)
-	ClearFn           func(ctx context.Context) error
-	DeleteByImageIDFn func(ctx context.Context, imageID int) (int, error)
-	DeleteUpToFn      func(ctx context.Context, maxID int) error
+	AppendFn    func(ctx context.Context, entry store.ImageHistoryEntry) (*store.ImageHistoryEntry, error)
+	GetRecentFn func(ctx context.Context, opts store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error)
 }
 
 func (m *MockHistoryStore) DeleteUpTo(ctx context.Context, maxID int) error {
-	if m.DeleteUpToFn != nil {
-		return m.DeleteUpToFn(ctx, maxID)
-	}
 	return nil
 }
 
@@ -242,16 +232,10 @@ func (m *MockHistoryStore) GetRecent(ctx context.Context, opts store.HistoryQuer
 }
 
 func (m *MockHistoryStore) Clear(ctx context.Context) error {
-	if m.ClearFn != nil {
-		return m.ClearFn(ctx)
-	}
 	return nil
 }
 
 func (m *MockHistoryStore) DeleteByImageID(ctx context.Context, imageID int) (int, error) {
-	if m.DeleteByImageIDFn != nil {
-		return m.DeleteByImageIDFn(ctx, imageID)
-	}
 	return 0, nil
 }
 
@@ -260,16 +244,11 @@ func (m *MockHistoryStore) DeleteByImageID(ctx context.Context, imageID int) (in
 // ---------------------------------------------------------------------------
 
 type MockMonitorStateStore struct {
-	GetFn    func(ctx context.Context, monitorName string) (*store.MonitorState, error)
 	GetAllFn func(ctx context.Context) ([]store.MonitorState, error)
 	SetFn    func(ctx context.Context, state store.MonitorState) error
-	RemoveFn func(ctx context.Context, monitorName string) error
 }
 
 func (m *MockMonitorStateStore) Get(ctx context.Context, monitorName string) (*store.MonitorState, error) {
-	if m.GetFn != nil {
-		return m.GetFn(ctx, monitorName)
-	}
 	return nil, nil
 }
 
@@ -288,9 +267,6 @@ func (m *MockMonitorStateStore) Set(ctx context.Context, state store.MonitorStat
 }
 
 func (m *MockMonitorStateStore) Remove(ctx context.Context, monitorName string) error {
-	if m.RemoveFn != nil {
-		return m.RemoveFn(ctx, monitorName)
-	}
 	return nil
 }
 
@@ -299,11 +275,7 @@ func (m *MockMonitorStateStore) Remove(ctx context.Context, monitorName string) 
 // ---------------------------------------------------------------------------
 
 type MockStateStore struct {
-	GetActivePlaylistsFn    func() map[int]store.ActivePlaylistInstance
-	GetActivePlaylistByIDFn func(playlistID int) *store.ActivePlaylistInstance
-	SetActivePlaylistFn     func(instance store.ActivePlaylistInstance)
-	UpdateActivePlaylistFn  func(playlistID int, fn func(*store.ActivePlaylistInstance)) bool
-	RemoveActivePlaylistFn  func(playlistID int)
+	GetActivePlaylistsFn func() map[int]store.ActivePlaylistInstance
 }
 
 func (m *MockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstance {
@@ -314,40 +286,23 @@ func (m *MockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstan
 }
 
 func (m *MockStateStore) GetActivePlaylistByID(playlistID int) *store.ActivePlaylistInstance {
-	if m.GetActivePlaylistByIDFn != nil {
-		return m.GetActivePlaylistByIDFn(playlistID)
-	}
 	return nil
 }
 
-func (m *MockStateStore) SetActivePlaylist(instance store.ActivePlaylistInstance) {
-	if m.SetActivePlaylistFn != nil {
-		m.SetActivePlaylistFn(instance)
-	}
-}
+func (m *MockStateStore) SetActivePlaylist(instance store.ActivePlaylistInstance) {}
 
 func (m *MockStateStore) UpdateActivePlaylist(playlistID int, fn func(*store.ActivePlaylistInstance)) bool {
-	if m.UpdateActivePlaylistFn != nil {
-		return m.UpdateActivePlaylistFn(playlistID, fn)
-	}
 	return false
 }
 
-func (m *MockStateStore) RemoveActivePlaylist(playlistID int) {
-	if m.RemoveActivePlaylistFn != nil {
-		m.RemoveActivePlaylistFn(playlistID)
-	}
-}
+func (m *MockStateStore) RemoveActivePlaylist(playlistID int) {}
 
 // ---------------------------------------------------------------------------
 // 8. MockBus
 // ---------------------------------------------------------------------------
 
 type MockBus struct {
-	PublishFn     func(event events.Event)
-	SubscribeFn   func(types ...events.EventType) <-chan events.Event
-	UnsubscribeFn func(ch <-chan events.Event)
-	CloseFn       func()
+	PublishFn func(event events.Event)
 }
 
 func (m *MockBus) Publish(event events.Event) {
@@ -357,40 +312,25 @@ func (m *MockBus) Publish(event events.Event) {
 }
 
 func (m *MockBus) Subscribe(types ...events.EventType) <-chan events.Event {
-	if m.SubscribeFn != nil {
-		return m.SubscribeFn(types...)
-	}
 	return nil
 }
 
-func (m *MockBus) Unsubscribe(ch <-chan events.Event) {
-	if m.UnsubscribeFn != nil {
-		m.UnsubscribeFn(ch)
-	}
-}
+func (m *MockBus) Unsubscribe(ch <-chan events.Event) {}
 
-func (m *MockBus) Close() {
-	if m.CloseFn != nil {
-		m.CloseFn()
-	}
-}
+func (m *MockBus) Close() {}
 
 // ---------------------------------------------------------------------------
 // 9. MockConfigManager
 // ---------------------------------------------------------------------------
 
 type MockConfigManager struct {
+	SetBackendConfigFn       func(backendName string, raw json.RawMessage) error
 	GetConfigFn              func() (*config.Config, error)
 	UpdateConfigFn           func(section string, values map[string]any) error
 	GetSectionFn             func(section string) (map[string]any, error)
 	GetBackendConfigFn       func(backendName string) (json.RawMessage, error)
-	SetBackendConfigFn       func(backendName string, raw json.RawMessage) error
 	ResetToFactoryDefaultsFn func() error
 	GetActiveBackendTypeFn   func() string
-	SetActiveBackendTypeFn   func(name string) error
-	GetSelectionModeFn       func() string
-	GetAutoPrioritiesFn      func() config.AutoPriorities
-	OnConfigChangeFn         func(callback func(section string))
 }
 
 func (m *MockConfigManager) GetConfig() (*config.Config, error) {
@@ -442,45 +382,30 @@ func (m *MockConfigManager) GetActiveBackendType() string {
 }
 
 func (m *MockConfigManager) SetActiveBackendType(name string) error {
-	if m.SetActiveBackendTypeFn != nil {
-		return m.SetActiveBackendTypeFn(name)
-	}
 	return nil
 }
 
 func (m *MockConfigManager) GetSelectionMode() string {
-	if m.GetSelectionModeFn != nil {
-		return m.GetSelectionModeFn()
-	}
 	return "fixed"
 }
 
 func (m *MockConfigManager) GetAutoPriorities() config.AutoPriorities {
-	if m.GetAutoPrioritiesFn != nil {
-		return m.GetAutoPrioritiesFn()
-	}
 	return config.AutoPriorities{}
 }
 
-func (m *MockConfigManager) OnConfigChange(callback func(section string)) {
-	if m.OnConfigChangeFn != nil {
-		m.OnConfigChangeFn(callback)
-	}
-}
+func (m *MockConfigManager) OnConfigChange(callback func(section string)) {}
 
 // ---------------------------------------------------------------------------
 // 10. MockBackend
 // ---------------------------------------------------------------------------
 
 type MockBackend struct {
+	RegisterDefaultsFn func(v *viper.Viper)
 	NameFn             func() string
-	IsAvailableFn      func() bool
 	CapabilitiesFn     func() backend.Capabilities
 	InitializeFn       func(ctx context.Context) error
 	ShutdownFn         func(ctx context.Context) error
 	ApplyFn            func(ctx context.Context, snap backend.Snapshot) error
-	RegisterDefaultsFn func(v *viper.Viper)
-	ValidateConfigFn   func(raw json.RawMessage) error
 }
 
 func (m *MockBackend) Name() string {
@@ -491,9 +416,6 @@ func (m *MockBackend) Name() string {
 }
 
 func (m *MockBackend) IsAvailable() bool {
-	if m.IsAvailableFn != nil {
-		return m.IsAvailableFn()
-	}
 	return true
 }
 
@@ -532,9 +454,6 @@ func (m *MockBackend) RegisterDefaults(v *viper.Viper) {
 }
 
 func (m *MockBackend) ValidateConfig(raw json.RawMessage) error {
-	if m.ValidateConfigFn != nil {
-		return m.ValidateConfigFn(raw)
-	}
 	return nil
 }
 
@@ -546,7 +465,6 @@ type MockMonitorManager struct {
 	GetMonitorsFn      func(ctx context.Context) ([]monitor.Monitor, error)
 	GetMonitorByNameFn func(ctx context.Context, name string) (monitor.Monitor, error)
 	RefreshFn          func(ctx context.Context) error
-	CompositorFn       func() monitor.CompositorType
 }
 
 func (m *MockMonitorManager) GetMonitors(ctx context.Context) ([]monitor.Monitor, error) {
@@ -571,8 +489,5 @@ func (m *MockMonitorManager) Refresh(ctx context.Context) error {
 }
 
 func (m *MockMonitorManager) Compositor() monitor.CompositorType {
-	if m.CompositorFn != nil {
-		return m.CompositorFn()
-	}
 	return ""
 }

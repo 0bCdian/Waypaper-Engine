@@ -18,6 +18,7 @@ import (
 	"waypaper-engine/daemon/internal/daemon"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 
 	"github.com/spf13/viper"
 )
@@ -71,23 +72,11 @@ func (fakeMonitorProvider) Detect(context.Context) ([]monitor.Monitor, error) {
 }
 
 type mockCfg struct {
-	socketPath    string
-	imagesDir     string
-	thumbnailsDir string
-	dbDir         string
+	testutil.MockConfigManager
 }
 
-func (m *mockCfg) GetConfig() (*config.Config, error)                 { return &config.Config{}, nil }
-func (m *mockCfg) UpdateConfig(_ string, _ map[string]any) error      { return nil }
-func (m *mockCfg) GetSection(_ string) (map[string]any, error)        { return nil, nil }
-func (m *mockCfg) GetBackendConfig(_ string) (json.RawMessage, error) { return nil, nil }
-func (m *mockCfg) SetBackendConfig(_ string, _ json.RawMessage) error { return nil }
-func (m *mockCfg) GetActiveBackendType() string                       { return "mock" }
-func (m *mockCfg) SetActiveBackendType(_ string) error                { return nil }
-func (m *mockCfg) GetSelectionMode() string                           { return "fixed" }
-func (m *mockCfg) GetAutoPriorities() config.AutoPriorities           { return config.AutoPriorities{} }
-func (m *mockCfg) OnConfigChange(_ func(string))                      {}
-func (m *mockCfg) ResetToFactoryDefaults() error                      { return nil }
+func (m *mockCfg) GetConfig() (*config.Config, error) { return &config.Config{}, nil }
+func (m *mockCfg) GetActiveBackendType() string       { return "mock" }
 
 func startTestDaemon(t *testing.T) (*http.Client, string, context.CancelFunc) {
 	t.Helper()
@@ -134,12 +123,7 @@ func startTestDaemonWith(t *testing.T, setup testDaemonSetup) (*http.Client, str
 		t.Fatalf("set active backend: %v", err)
 	}
 
-	cfg := &mockCfg{
-		socketPath:    socketPath,
-		imagesDir:     imagesDir,
-		thumbnailsDir: thumbnailsDir,
-		dbDir:         dbDir,
-	}
+	cfg := &mockCfg{}
 
 	opts := daemon.Options{
 		SocketPath:       socketPath,
