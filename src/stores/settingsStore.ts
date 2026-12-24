@@ -428,19 +428,19 @@ export const useSettingsStore = create<SettingsStore>()(
           const currentConfig = get().config;
           if (!currentConfig) return;
 
-          const newConfig = { ...currentConfig };
-          const prev = (newConfig.backend as unknown as Record<string, unknown>)[backendName] as
-            | Record<string, unknown>
-            | undefined;
-          (newConfig.backend as unknown as Record<string, unknown>)[backendName] = {
-            ...prev,
-            ...patch,
-          };
+          const backend = currentConfig.backend as unknown as Record<string, unknown>;
+          const newConfig = {
+            ...currentConfig,
+            backend: {
+              ...backend,
+              [backendName]: { ...(backend[backendName] as object | undefined), ...patch },
+            },
+          } as unknown as UnifiedConfig;
           const patchKeys = Object.keys(patch);
           const errorKey =
             patchKeys.length === 1 ? `${backendName}:${patchKeys[0]}` : `${backendName}:save`;
 
-          set({ config: newConfig as UnifiedConfig, errors: [] });
+          set({ config: newConfig, errors: [] });
 
           try {
             await daemonClient.updateBackendConfig(backendName, patch);
