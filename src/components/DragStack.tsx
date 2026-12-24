@@ -149,7 +149,9 @@ function StackCard({
     const target = findTarget();
     const isReachable =
       target && (landing.isAbsorbed || target.dataset.playlistImageId || isInView(target));
-    const rect = isReachable ? target.getBoundingClientRect() : null;
+    const rect = isReachable
+      ? (target.querySelector(".neo-polaroid-image") ?? target).getBoundingClientRect()
+      : null;
     settle.set(from.settle * (1 - progress));
     if (rect) {
       x.jump(mix(from.x, rect.x + rect.width / 2, progress));

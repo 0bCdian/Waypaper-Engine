@@ -810,7 +810,6 @@
     oklch(from var(--color-base-content) l c h / 0.7);
   border-radius: var(--neo-radius);
   overflow: visible;
-  position: relative;
   transform: translate(0, 0);
   transition:
     transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
