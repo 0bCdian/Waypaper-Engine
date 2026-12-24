@@ -265,7 +265,6 @@ describe("useSettingsStore", () => {
         await useSettingsStore.getState().loadConfig();
       });
       vi.mocked(mockAPI.goDaemon.getConfig).mockClear();
-      vi.mocked(mockAPI.goDaemon.getBackends).mockClear();
       return useSettingsStore;
     }
 
@@ -278,33 +277,11 @@ describe("useSettingsStore", () => {
     it("one event triggers exactly one config fetch", async () => {
       const useSettingsStore = await loaded();
 
-      useSettingsStore.getState().handleConfigChange({ sections: ["app"], source: "api" } as never);
+      useSettingsStore.getState().handleConfigChange();
       await vi.waitFor(() => expect(mockAPI.goDaemon.getConfig).toHaveBeenCalledTimes(1));
       await new Promise((r) => setTimeout(r, 20));
 
       expect(mockAPI.goDaemon.getConfig).toHaveBeenCalledTimes(1);
-    });
-
-    it("an app-only event skips the backend subsection requests", async () => {
-      const useSettingsStore = await loaded();
-
-      useSettingsStore
-        .getState()
-        .handleConfigChange({ sections: ["app"], source: "file" } as never);
-      await vi.waitFor(() => expect(mockAPI.goDaemon.getConfig).toHaveBeenCalledTimes(1));
-      await new Promise((r) => setTimeout(r, 20));
-
-      expect(mockAPI.goDaemon.getBackends).not.toHaveBeenCalled();
-    });
-
-    it("a backend event refreshes backend subsections", async () => {
-      const useSettingsStore = await loaded();
-
-      useSettingsStore
-        .getState()
-        .handleConfigChange({ sections: ["backend"], source: "api" } as never);
-
-      await vi.waitFor(() => expect(mockAPI.goDaemon.getBackends).toHaveBeenCalledTimes(1));
     });
 
     it("events arriving during an in-flight reload coalesce into one more reload", async () => {
@@ -317,11 +294,11 @@ describe("useSettingsStore", () => {
       });
 
       const { handleConfigChange } = useSettingsStore.getState();
-      handleConfigChange({ sections: ["app"] } as never);
+      handleConfigChange();
       await vi.waitFor(() => expect(mockAPI.goDaemon.getConfig).toHaveBeenCalledTimes(1));
-      handleConfigChange({ sections: ["app"] } as never);
-      handleConfigChange({ sections: ["app"] } as never);
-      handleConfigChange({ sections: ["app"] } as never);
+      handleConfigChange();
+      handleConfigChange();
+      handleConfigChange();
       first.resolve(undefined);
 
       await vi.waitFor(() => expect(mockAPI.goDaemon.getConfig).toHaveBeenCalledTimes(2));
@@ -337,7 +314,7 @@ describe("useSettingsStore", () => {
       );
 
       const saving = useSettingsStore.getState().saveConfigSection("app", { images_per_page: 30 });
-      useSettingsStore.getState().handleConfigChange({ sections: ["app"], source: "api" } as never);
+      useSettingsStore.getState().handleConfigChange();
       await new Promise((r) => setTimeout(r, 20));
       expect(mockAPI.goDaemon.getConfig).not.toHaveBeenCalled();
 

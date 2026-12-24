@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("zustand/react/shallow", () => ({
   useShallow: (fn: (...args: unknown[]) => unknown) => fn,
 }));
 
-const mockSetMonitorsList = vi.fn();
+const mockRegister = vi.fn();
 const mockSetMonitorSelection = vi.fn();
 const mockReQueryMonitors = vi.fn().mockResolvedValue(undefined);
 
@@ -19,7 +19,6 @@ let mockMonitorsList: {
   scale: number;
   refresh_rate: number;
   transform: number;
-  isSelected: boolean;
 }[] = [];
 
 let mockMonitorSelection = {
@@ -28,20 +27,22 @@ let mockMonitorSelection = {
 };
 
 vi.mock("../../stores/monitors", () => ({
-  useMonitorStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({
-      monitorSelection: mockMonitorSelection,
-      monitorsList: mockMonitorsList,
-      setMonitorsList: mockSetMonitorsList,
-      setMonitorSelection: mockSetMonitorSelection,
-      reQueryMonitors: mockReQueryMonitors,
-    }),
+  useMonitorStore: Object.assign(
+    (selector: (s: Record<string, unknown>) => unknown) =>
+      selector({
+        monitorSelection: mockMonitorSelection,
+        monitorsList: mockMonitorsList,
+        setMonitorSelection: mockSetMonitorSelection,
+        reQueryMonitors: mockReQueryMonitors,
+      }),
+    { getState: () => ({ monitorSelection: mockMonitorSelection }) },
+  ),
 }));
 
 vi.mock("../../stores/modalStore", () => ({
   useModalStore: {
     getState: () => ({
-      register: vi.fn(),
+      register: mockRegister,
       unregister: vi.fn(),
       open: vi.fn(),
     }),
@@ -49,8 +50,16 @@ vi.mock("../../stores/modalStore", () => ({
 }));
 
 vi.mock("../Monitor", () => ({
-  MonitorComponent: ({ monitor }: { monitor: { name: string } }) => (
-    <div data-testid={`monitor-${monitor.name}`}>{monitor.name}</div>
+  MonitorComponent: ({
+    monitor,
+    onToggle,
+  }: {
+    monitor: { name: string };
+    onToggle: () => void;
+  }) => (
+    <button type="button" data-testid={`monitor-${monitor.name}`} onClick={onToggle}>
+      {monitor.name}
+    </button>
   ),
 }));
 
@@ -59,12 +68,7 @@ HTMLDialogElement.prototype.close = HTMLDialogElement.prototype.close ?? vi.fn()
 
 import Monitors from "../MonitorsModal";
 
-function makeMonitor(
-  name: string,
-  isSelected: boolean,
-  x = 0,
-  y = 0,
-): (typeof mockMonitorsList)[number] {
+function makeMonitor(name: string, x = 0, y = 0): (typeof mockMonitorsList)[number] {
   return {
     name,
     width: 1920,
@@ -74,7 +78,6 @@ function makeMonitor(
     scale: 1,
     refresh_rate: 60,
     transform: 0,
-    isSelected,
   };
 }
 
@@ -86,7 +89,7 @@ beforeEach(() => {
 
 describe("MonitorsModal", () => {
   it("renders title and display mode dropdown", () => {
-    mockMonitorsList = [makeMonitor("HDMI-A-1", false)];
+    mockMonitorsList = [makeMonitor("HDMI-A-1")];
 
     render(<Monitors />);
 
@@ -98,7 +101,7 @@ describe("MonitorsModal", () => {
   });
 
   it("renders monitor entries from store", () => {
-    mockMonitorsList = [makeMonitor("HDMI-A-1", false), makeMonitor("DP-1", false, 1920, 0)];
+    mockMonitorsList = [makeMonitor("HDMI-A-1"), makeMonitor("DP-1", 1920, 0)];
 
     render(<Monitors />);
 
@@ -108,7 +111,7 @@ describe("MonitorsModal", () => {
 
   it("shows error when no monitors selected and Save clicked", async () => {
     const user = userEvent.setup();
-    mockMonitorsList = [makeMonitor("HDMI-A-1", false)];
+    mockMonitorsList = [makeMonitor("HDMI-A-1")];
 
     render(<Monitors />);
 
@@ -121,8 +124,8 @@ describe("MonitorsModal", () => {
 
   it("shows error about needing 2+ displays in clone mode", async () => {
     const user = userEvent.setup();
-    mockMonitorsList = [makeMonitor("HDMI-A-1", true)];
-    mockMonitorSelection = { selectedMonitors: [], mode: "clone" };
+    mockMonitorsList = [makeMonitor("HDMI-A-1")];
+    mockMonitorSelection = { selectedMonitors: ["HDMI-A-1"], mode: "clone" };
 
     render(<Monitors />);
 
@@ -144,8 +147,8 @@ describe("MonitorsModal", () => {
 
     try {
       // Two 2560x1440 monitors stacked vertically: bbox 2560x2880, height binds.
-      const top = { ...makeMonitor("DP-1", false), width: 2560, height: 1440 };
-      const bottom = { ...makeMonitor("eDP-1", false, 0, 1440), width: 2560, height: 1440 };
+      const top = { ...makeMonitor("DP-1"), width: 2560, height: 1440 };
+      const bottom = { ...makeMonitor("eDP-1", 0, 1440), width: 2560, height: 1440 };
       mockMonitorsList = [top, bottom];
 
       render(<Monitors />);
@@ -165,7 +168,8 @@ describe("MonitorsModal", () => {
 
   it("calls setMonitorSelection on valid individual submit", async () => {
     const user = userEvent.setup();
-    mockMonitorsList = [makeMonitor("HDMI-A-1", true)];
+    mockMonitorsList = [makeMonitor("HDMI-A-1")];
+    mockMonitorSelection = { selectedMonitors: ["HDMI-A-1"], mode: "individual" };
 
     render(<Monitors />);
 
@@ -176,6 +180,22 @@ describe("MonitorsModal", () => {
         selectedMonitors: ["HDMI-A-1"],
         mode: "individual",
       });
+    });
+  });
+
+  it("drops an unsaved choice when the modal is opened again", async () => {
+    const user = userEvent.setup();
+    mockMonitorsList = [makeMonitor("HDMI-A-1"), makeMonitor("DP-1", 1920, 0)];
+    mockMonitorSelection = { selectedMonitors: ["HDMI-A-1"], mode: "individual" };
+    render(<Monitors />);
+
+    await user.click(screen.getByTestId("monitor-DP-1"));
+    act(() => mockRegister.mock.calls[0]![1].showModal());
+    await user.click(screen.getByRole("button", { name: "Save", hidden: true }));
+
+    expect(mockSetMonitorSelection).toHaveBeenCalledWith({
+      selectedMonitors: ["HDMI-A-1"],
+      mode: "individual",
     });
   });
 });

@@ -6,6 +6,14 @@ import {
   type SettingField,
 } from "./settingsFields";
 
+export const SETTINGS_SECTION_ORDER: ConfigSection[] = [
+  "app",
+  "daemon",
+  "backend",
+  "monitors",
+  "wallhaven",
+];
+
 export interface SettingsSearchEntry {
   section: ConfigSection;
   key: string;
@@ -48,9 +56,8 @@ export function sectionsMatchingSettingsSearchQuery(rawQuery: string): ConfigSec
     bySection.set(e.section, list);
   }
 
-  const order: ConfigSection[] = ["app", "daemon", "backend", "monitors", "wallhaven"];
   const out: ConfigSection[] = [];
-  for (const section of order) {
+  for (const section of SETTINGS_SECTION_ORDER) {
     const rows = bySection.get(section);
     if (!rows) continue;
     const haystacks = rows.map(entryHaystack);
@@ -165,7 +172,7 @@ const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   ),
   {
     section: "backend",
-    key: "walqt.env",
+    key: "wal-qt.env",
     label: "Process environment",
     description: "Environment variables exported to wal-qt",
     category: "wal-qt",

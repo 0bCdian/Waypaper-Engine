@@ -7,9 +7,12 @@
 
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { UnifiedConfig, ConfigSection, ConfigChangeEvent } from "@/types/unifiedConfig";
+import type { UnifiedConfig, ConfigSection } from "@/types/unifiedConfig";
 import { logger } from "../utils/logger";
-import { sectionsMatchingSettingsSearchQuery } from "../utils/settingsSearchIndex";
+import {
+  SETTINGS_SECTION_ORDER,
+  sectionsMatchingSettingsSearchQuery,
+} from "../utils/settingsSearchIndex";
 import { daemonClient } from "@/client";
 
 interface SettingsStoreState {
@@ -24,8 +27,7 @@ interface SettingsStoreState {
 }
 
 interface SettingsStoreActions {
-  /** Fetches config; `withBackends: false` skips the per-backend subsections. */
-  loadConfig: (opts?: { withBackends?: boolean }) => Promise<void>;
+  loadConfig: () => Promise<void>;
   /** Save a config section to the daemon. Used by settings page components. */
   saveConfigSection: (section: ConfigSection, data: Record<string, unknown>) => Promise<void>;
   /** PATCH /config/backends/{name} with a flat backend config fragment. */
@@ -39,7 +41,7 @@ interface SettingsStoreActions {
   setPendingBackendSettingsTab: (tab: string | null) => void;
   clearPendingBackendSettingsTab: () => void;
   setSearchTarget: (key: string | null) => void;
-  handleConfigChange: (event: ConfigChangeEvent) => void;
+  handleConfigChange: () => void;
   clearErrors: () => void;
 }
 
@@ -100,21 +102,20 @@ const defaultConfig: UnifiedConfig = {
 const reloads = {
   pendingSaves: 0,
   running: false,
-  queued: null as { withBackends: boolean } | null,
+  queued: false,
 };
 
-function requestReload(withBackends: boolean): void {
-  reloads.queued = { withBackends: withBackends || (reloads.queued?.withBackends ?? false) };
+function requestReload(): void {
+  reloads.queued = true;
   void drainReloads();
 }
 
 async function drainReloads(): Promise<void> {
   if (reloads.running || reloads.pendingSaves > 0 || !reloads.queued) return;
-  const { withBackends } = reloads.queued;
-  reloads.queued = null;
+  reloads.queued = false;
   reloads.running = true;
   try {
-    await useSettingsStore.getState().loadConfig({ withBackends });
+    await useSettingsStore.getState().loadConfig();
   } finally {
     reloads.running = false;
     void drainReloads();
@@ -145,74 +146,12 @@ function keepUnchangedSections(prev: UnifiedConfig, next: UnifiedConfig): Unifie
   return changed ? out : prev;
 }
 
-const SETTINGS_SECTION_ORDER: ConfigSection[] = [
-  "app",
-  "daemon",
-  "backend",
-  "monitors",
-  "wallhaven",
-];
-
-const TOP_LEVEL_BACKEND_KEYS = new Set(["type", "selection_mode", "auto_priorities"]);
-
-function mergeLoadedConfig(
-  existing: UnifiedConfig,
-  incoming: UnifiedConfig,
-  registeredBackendNames: string[],
+function mergeSection(
+  config: UnifiedConfig,
+  section: ConfigSection,
+  data: Record<string, unknown>,
 ): UnifiedConfig {
-  const exB = existing.backend as unknown as Record<string, unknown>;
-  const inB = incoming.backend as unknown as Record<string, unknown>;
-  const nextBackend: Record<string, unknown> = { ...exB, ...inB };
-  for (const name of registeredBackendNames) {
-    const exSub = exB[name];
-    const inSub = inB[name];
-    if (
-      inSub !== undefined &&
-      inSub !== null &&
-      typeof inSub === "object" &&
-      !Array.isArray(inSub)
-    ) {
-      const exRec =
-        exSub !== undefined && exSub !== null && typeof exSub === "object" && !Array.isArray(exSub)
-          ? (exSub as Record<string, unknown>)
-          : {};
-      nextBackend[name] = { ...exRec, ...(inSub as Record<string, unknown>) };
-    }
-  }
-  return {
-    app: { ...existing.app, ...incoming.app },
-    daemon: { ...existing.daemon, ...incoming.daemon },
-    backend: nextBackend as unknown as UnifiedConfig["backend"],
-    monitors: { ...existing.monitors, ...incoming.monitors },
-    wallhaven: { ...existing.wallhaven, ...incoming.wallhaven },
-  };
-}
-
-type NonBackendSectionKey = Exclude<ConfigSection, "backend">;
-
-/**
- * Applies PATCH /config/{section} JSON (daemon GetSection snapshot) onto local unified config,
- * avoiding a full loadConfig round-trip — important for latency-sensitive UX (e.g. theme swaps).
- */
-function mergeUnifiedFromSectionPatchBody(
-  base: UnifiedConfig,
-  section: NonBackendSectionKey,
-  incoming: Record<string, unknown>,
-): UnifiedConfig {
-  switch (section) {
-    case "app":
-      return { ...base, app: { ...base.app, ...incoming } };
-    case "daemon":
-      return { ...base, daemon: { ...base.daemon, ...incoming } };
-    case "monitors":
-      return { ...base, monitors: { ...base.monitors, ...incoming } };
-    case "wallhaven":
-      return { ...base, wallhaven: { ...base.wallhaven, ...incoming } };
-    default: {
-      const _x: never = section;
-      return _x;
-    }
-  }
+  return { ...config, [section]: { ...config[section], ...data } };
 }
 
 export const useSettingsStore = create<SettingsStore>()(
@@ -222,11 +161,11 @@ export const useSettingsStore = create<SettingsStore>()(
       isLoading: false,
       errors: [],
       searchTerm: "",
-      filteredSections: ["app", "daemon", "backend", "monitors", "wallhaven"],
+      filteredSections: SETTINGS_SECTION_ORDER,
       pendingBackendSettingsTab: null,
       searchTarget: null,
 
-      loadConfig: async ({ withBackends = true } = {}) => {
+      loadConfig: async () => {
         const existing = get().config;
         // Only show the loading spinner on the very first load (config is null).
         // Subsequent reloads (e.g. from SSE file-change events) keep the
@@ -235,46 +174,10 @@ export const useSettingsStore = create<SettingsStore>()(
 
         try {
           const incoming = await daemonClient.getConfig();
-
-          let registeredBackendNames: string[] = [];
-          try {
-            const gd = daemonClient;
-            if (withBackends) {
-              const backendsList = await gd.getBackends();
-              registeredBackendNames = backendsList.map((b) => b.name);
-              const fetched = await Promise.all(
-                registeredBackendNames.map(async (name) => {
-                  try {
-                    const cfg = await gd.getBackendConfig(name);
-                    return {
-                      name,
-                      cfg: cfg as Record<string, unknown> | null | undefined,
-                    };
-                  } catch {
-                    return { name, cfg: undefined };
-                  }
-                }),
-              );
-              const inB = incoming.backend as unknown as Record<string, unknown>;
-              for (const { name, cfg } of fetched) {
-                if (cfg && typeof cfg === "object") {
-                  const cleaned = { ...cfg };
-                  delete cleaned.type;
-                  inB[name] = cleaned;
-                }
-              }
-            }
-          } catch {
-            // Non-critical: backend subsections may be incomplete until next load
-          }
-
-          const merged = existing
-            ? keepUnchangedSections(
-                existing,
-                mergeLoadedConfig(existing, incoming, registeredBackendNames),
-              )
-            : incoming;
-          set({ config: merged, isLoading: false });
+          set({
+            config: existing ? keepUnchangedSections(existing, incoming) : incoming,
+            isLoading: false,
+          });
         } catch (error) {
           logger.error("SettingsStore: Failed to load config:", error);
           set({
@@ -296,112 +199,31 @@ export const useSettingsStore = create<SettingsStore>()(
           const currentConfig = get().config;
           if (!currentConfig) return;
 
-          const isBackendTypeChange =
-            section === "backend" && "type" in data && Object.keys(data).length === 1;
-
-          const newConfig = { ...currentConfig };
-          if (section === "app") {
-            newConfig.app = { ...newConfig.app, ...data } as typeof newConfig.app;
-          } else if (section === "daemon") {
-            newConfig.daemon = {
-              ...newConfig.daemon,
-              ...data,
-            } as typeof newConfig.daemon;
-          } else if (section === "backend") {
-            if (isBackendTypeChange) {
-              newConfig.backend = {
-                ...newConfig.backend,
-                type: data.type as string,
-              } as typeof newConfig.backend;
-            } else {
-              const top: Record<string, unknown> = {};
-              const ignored: string[] = [];
-              for (const [k, v] of Object.entries(data)) {
-                if (TOP_LEVEL_BACKEND_KEYS.has(k)) {
-                  top[k] = v;
-                } else {
-                  ignored.push(k);
-                }
-              }
-              if (ignored.length > 0) {
-                logger.warn(
-                  "SettingsStore: saveConfigSection(backend) ignores per-renderer keys; use saveBackendPatch:",
-                  ignored.join(", "),
-                );
-              }
-              newConfig.backend = {
-                ...newConfig.backend,
-                ...top,
-              } as typeof newConfig.backend;
-            }
-          } else if (section === "monitors") {
-            newConfig.monitors = {
-              ...newConfig.monitors,
-              ...data,
-            } as typeof newConfig.monitors;
-          } else if (section === "wallhaven") {
-            newConfig.wallhaven = {
-              ...newConfig.wallhaven,
-              ...data,
-            } as typeof newConfig.wallhaven;
-          }
-
+          const newConfig = mergeSection(currentConfig, section, data);
           set({ config: newConfig, errors: [] });
 
           try {
-            if (section === "backend") {
-              if (isBackendTypeChange) {
-                {
-                  await daemonClient.activateBackend(data.type as string);
-                  // Re-fetch config so the UI reflects what the daemon actually persisted
-                  // (in case the activation rolled back due to a failed backend init).
-                  await get().loadConfig();
-                }
-              } else {
-                const top: Record<string, unknown> = {};
-                for (const [k, v] of Object.entries(data)) {
-                  if (TOP_LEVEL_BACKEND_KEYS.has(k)) {
-                    top[k] = v;
-                  }
-                }
-                if (Object.keys(top).length > 0) {
-                  await daemonClient.updateConfig({
-                    backend: top,
-                  } as unknown as Partial<UnifiedConfig>);
-                }
-                if (
-                  data.selection_mode === "fixed" &&
-                  typeof newConfig.backend.type === "string" &&
-                  newConfig.backend.type.length > 0
-                ) {
-                  await daemonClient.activateBackend(newConfig.backend.type);
-                }
-                if (Object.keys(top).length > 0) {
-                  await get().loadConfig();
-                }
+            if (section !== "backend") {
+              const body = await daemonClient.updateConfigSection(section, data);
+              if (body && Object.keys(body).length > 0) {
+                // Skips a full reload, which theme swaps would feel.
+                set({
+                  config: mergeSection(get().config!, section, body as Record<string, unknown>),
+                });
+                return;
               }
+            } else if ("type" in data && Object.keys(data).length === 1) {
+              await daemonClient.activateBackend(data.type as string);
             } else {
-              {
-                const patchBody = await daemonClient.updateConfigSection(section, data);
-                const current = get().config!;
-                const nonBackend = section as NonBackendSectionKey;
-                const body =
-                  patchBody !== null &&
-                  patchBody !== undefined &&
-                  typeof patchBody === "object" &&
-                  !Array.isArray(patchBody)
-                    ? (patchBody as Record<string, unknown>)
-                    : null;
-
-                if (body !== null && Object.keys(body).length > 0) {
-                  set({
-                    config: mergeUnifiedFromSectionPatchBody(current, nonBackend, body),
-                  });
-                } else {
-                  await get().loadConfig();
-                }
+              await daemonClient.updateConfig({
+                backend: data,
+              } as unknown as Partial<UnifiedConfig>);
+              if (data.selection_mode === "fixed" && newConfig.backend.type) {
+                await daemonClient.activateBackend(newConfig.backend.type);
               }
             }
+            // Shows what the daemon persisted: a failed activation rolls back there.
+            await get().loadConfig();
           } catch (error) {
             logger.error("SettingsStore: Failed to update config:", error);
             set({
@@ -500,7 +322,7 @@ export const useSettingsStore = create<SettingsStore>()(
 
         if (term.trim() === "") {
           set({
-            filteredSections: ["app", "daemon", "backend", "monitors", "wallhaven"],
+            filteredSections: SETTINGS_SECTION_ORDER,
           });
           return;
         }
@@ -535,7 +357,7 @@ export const useSettingsStore = create<SettingsStore>()(
       clearSearch: () => {
         set({
           searchTerm: "",
-          filteredSections: ["app", "daemon", "backend", "monitors", "wallhaven"],
+          filteredSections: SETTINGS_SECTION_ORDER,
         });
       },
 
@@ -551,11 +373,8 @@ export const useSettingsStore = create<SettingsStore>()(
         set({ searchTarget: key });
       },
 
-      handleConfigChange: (event: ConfigChangeEvent) => {
-        const sections = event?.sections;
-        requestReload(
-          !sections || sections.some((s) => s === "backend" || s.startsWith("backend.")),
-        );
+      handleConfigChange: () => {
+        requestReload();
       },
 
       clearErrors: () => {
@@ -571,9 +390,8 @@ let _disposeConfigChanged: (() => void) | undefined;
 function initConfigListener() {
   _disposeConfigChanged?.();
   if (typeof window !== "undefined") {
-    _disposeConfigChanged = daemonClient.on("config_changed", (data: unknown) => {
-      const store = useSettingsStore.getState();
-      store.handleConfigChange(data as ConfigChangeEvent);
+    _disposeConfigChanged = daemonClient.on("config_changed", () => {
+      useSettingsStore.getState().handleConfigChange();
     });
   }
 }

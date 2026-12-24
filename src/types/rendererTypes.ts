@@ -2,7 +2,6 @@ import type {
   Image,
   PlaylistConfigurationInput,
   PlaylistImage,
-  MonitorMode,
 } from "../../electron/daemon-go-types";
 
 // Renderer image extends the daemon Image with playlist-specific time
@@ -16,8 +15,6 @@ export interface rendererPlaylist {
   images: PlaylistImage[];
   configuration: PlaylistConfigurationInput;
 }
-
-export type monitorSelectType = MonitorMode;
 
 export interface Filters {
   order: "asc" | "desc";
