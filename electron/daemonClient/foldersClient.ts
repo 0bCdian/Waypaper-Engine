@@ -1,7 +1,11 @@
 import type {
   CreateFolderRequest,
+  DeleteFolderResponse,
   Folder,
+  FolderListResponse,
+  FolderPathResponse,
   MoveImagesRequest,
+  MoveImagesResponse,
   UpdateFolderRequest,
 } from "../daemon-go-types";
 import type { HttpTransport } from "./httpTransport";
@@ -9,18 +13,18 @@ import type { HttpTransport } from "./httpTransport";
 export class FoldersClient {
   constructor(private readonly t: HttpTransport) {}
 
-  async getFolders(parentId?: number | null): Promise<{ data: Folder[] }> {
+  async getFolders(parentId?: number | null): Promise<FolderListResponse> {
     const query = new URLSearchParams();
     if (parentId !== undefined && parentId !== null) {
       query.set("parent_id", String(parentId));
     }
     const qs = query.toString();
     const path = qs ? `/folders?${qs}` : "/folders";
-    return this.t.request<{ data: Folder[] }>("GET", path);
+    return this.t.request<FolderListResponse>("GET", path);
   }
 
-  async getFolderPath(id: number): Promise<{ data: Folder[] }> {
-    return this.t.request<{ data: Folder[] }>("GET", `/folders/${id}/path`);
+  async getFolderPath(id: number): Promise<FolderPathResponse> {
+    return this.t.request<FolderPathResponse>("GET", `/folders/${id}/path`);
   }
 
   async createFolder(name: string, parentId?: number | null): Promise<Folder> {
@@ -38,21 +42,18 @@ export class FoldersClient {
   async deleteFolder(
     id: number,
     mode: "keep_contents" | "delete_all" = "keep_contents",
-  ): Promise<{ deleted: boolean; mode: string }> {
-    return this.t.request<{ deleted: boolean; mode: string }>(
-      "DELETE",
-      `/folders/${id}?mode=${mode}`,
-    );
+  ): Promise<DeleteFolderResponse> {
+    return this.t.request<DeleteFolderResponse>("DELETE", `/folders/${id}?mode=${mode}`);
   }
 
   async moveImagesToFolder(
     imageIds: number[],
     folderId: number | null,
-  ): Promise<{ moved: number }> {
+  ): Promise<MoveImagesResponse> {
     const body: MoveImagesRequest = {
       image_ids: imageIds,
       folder_id: folderId,
     };
-    return this.t.request<{ moved: number }>("POST", "/folders/move-images", body);
+    return this.t.request<MoveImagesResponse>("POST", "/folders/move-images", body);
   }
 }

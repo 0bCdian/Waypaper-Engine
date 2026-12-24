@@ -71,8 +71,8 @@ func activeBackendName(reg *backend.Registry) string {
 	return ""
 }
 
-// setWallpaperRequest is the JSON body for POST /wallpaper/set.
-type setWallpaperRequest struct {
+// SetWallpaperRequest is the JSON body for POST /wallpaper/set.
+type SetWallpaperRequest struct {
 	ImageID  int                 `json:"image_id"`
 	Monitor  string              `json:"monitor"`
 	Monitors []string            `json:"monitors,omitempty"`
@@ -81,7 +81,7 @@ type setWallpaperRequest struct {
 
 // Set handles POST /wallpaper/set.
 func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
-	var req setWallpaperRequest
+	var req SetWallpaperRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return

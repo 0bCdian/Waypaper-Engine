@@ -72,7 +72,7 @@ describe("wallhavenStore downloads", () => {
   });
 
   it("downloadSelected shows one summary toast, no per-item toasts", async () => {
-    importImages.mockResolvedValue({});
+    importImages.mockRejectedValue(new Error("import failed"));
     const { w, t } = await stores();
     w.setState({
       results: [wp("a"), wp("b")],
