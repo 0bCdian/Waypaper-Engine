@@ -10,21 +10,11 @@ import { openFolder } from "../utils/folderNavigation";
 import type { DragSourceData, DropTargetData } from "../stores/dragStore";
 import { cn } from "@/utils/cn";
 import { Card } from "./ui/Card";
+import { FolderIcon } from "@/components/ui/icons";
 
 interface FolderCardProps {
   folder: Folder;
 }
-
-export const FolderIcon = ({ className }: { className?: string }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 20 20"
-    fill="currentColor"
-    className={className}
-  >
-    <path d="M3.75 3A1.75 1.75 0 002 4.75v3.26a3.235 3.235 0 011.75-.51h12.5c.644 0 1.245.188 1.75.51V6.75A1.75 1.75 0 0016.25 5h-4.836a.25.25 0 01-.177-.073L9.823 3.513A1.75 1.75 0 008.586 3H3.75zM3.75 9A1.75 1.75 0 002 10.75v4.5c0 .966.784 1.75 1.75 1.75h12.5A1.75 1.75 0 0018 15.25v-4.5A1.75 1.75 0 0016.25 9H3.75z" />
-  </svg>
-);
 
 const FolderIconLarge = ({ className }: { className?: string }) => (
   <svg
