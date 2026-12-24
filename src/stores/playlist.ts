@@ -15,6 +15,17 @@ const configurationInitial: PlaylistConfigurationInput = {
   always_start_on_first_image: false,
 };
 
+function nextFreeTime(taken: Set<number>, after: number): number {
+  let time = after + 5;
+  if (time >= 1440) {
+    time -= 1439;
+  }
+  while (taken.has(time)) {
+    time++;
+  }
+  return time;
+}
+
 const defaultPlaylistState: rendererPlaylist = {
   images: [],
   configuration: configurationInitial,
@@ -25,12 +36,10 @@ interface State {
   /** Key of the monitor combination the strip belongs to; null when no monitor is selected. */
   combination: string | null;
   playlist: rendererPlaylist;
-  isEmpty: boolean;
   isDirty: boolean;
   playlistImagesSet: Set<number>;
   playlistImagesTimeSet: Set<number>;
   selectedIds: Set<number>;
-  lastAddedImageID: number;
   /** One-shot: scroll the strip to this image (set only from addImagesToPlaylist). */
   stripScrollToImageIdOnce: number | null;
 }
@@ -44,23 +53,18 @@ interface Actions {
   dropDeletedImages: (imageIds: number[]) => void;
   clearPlaylist: () => void;
   showCombination: (combination: string | null) => void;
-  readPlaylist: () => rendererPlaylist;
   setPlaylist: (newPlaylist: rendererPlaylist) => void;
-  setEmptyPlaylist: () => void;
   updateImageTime: (imageId: number, oldTime: number | undefined, newTime: number) => void;
-  swapImageTimes: (imageIdA: number, imageIdB: number) => void;
   clearStripScrollIntent: () => void;
 }
 
 export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   combination: null,
   playlist: defaultPlaylistState,
-  isEmpty: true,
   isDirty: false,
   playlistImagesSet: new Set<number>(),
   playlistImagesTimeSet: new Set<number>(),
   selectedIds: new Set<number>(),
-  lastAddedImageID: -1,
   stripScrollToImageIdOnce: null,
 
   addImagesToPlaylist: (imageIds: number[], insertAt?: number) => {
@@ -87,13 +91,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
     for (const imageId of imageIds) {
       if (playlistImagesSet.has(imageId)) continue;
 
-      initialTimeStamp += 5;
-      if (initialTimeStamp >= 1440) {
-        initialTimeStamp -= 1439;
-      }
-      while (playlistImagesTimeSet.has(initialTimeStamp)) {
-        initialTimeStamp++;
-      }
+      initialTimeStamp = nextFreeTime(playlistImagesTimeSet, initialTimeStamp);
 
       playlistImagesSet.add(imageId);
       playlistImagesTimeSet.add(initialTimeStamp);
@@ -119,11 +117,9 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       const tailId = imagesToAdd.at(-1)?.image_id;
       return {
         playlist: newPlaylist,
-        isEmpty: false,
         isDirty: true,
         playlistImagesSet,
         playlistImagesTimeSet,
-        lastAddedImageID: tailId || -1,
         stripScrollToImageIdOnce: tailId != null ? tailId : null,
       };
     });
@@ -143,13 +139,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
           if (img.time != null) {
             return img;
           }
-          initialTimeStamp += 5;
-          if (initialTimeStamp >= 1440) {
-            initialTimeStamp -= 1439;
-          }
-          while (timeSet.has(initialTimeStamp)) {
-            initialTimeStamp++;
-          }
+          initialTimeStamp = nextFreeTime(timeSet, initialTimeStamp);
           timeSet.add(initialTimeStamp);
           return { ...img, time: initialTimeStamp };
         });
@@ -228,12 +218,10 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   clearPlaylist: () => {
     set(() => ({
       playlist: defaultPlaylistState,
-      isEmpty: true,
       isDirty: false,
       playlistImagesSet: new Set<number>(),
       playlistImagesTimeSet: new Set<number>(),
       selectedIds: new Set<number>(),
-      lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));
   },
@@ -248,10 +236,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
     set({ combination, isDirty: unsaved !== undefined });
   },
 
-  readPlaylist: () => {
-    return get().playlist;
-  },
-
   setPlaylist: (newPlaylist: rendererPlaylist) => {
     const newPlaylistImagesSet = new Set<number>();
     const newPlaylistImagesTimeSet = new Set<number>();
@@ -261,13 +245,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
     const fixedImages = newPlaylist.images.map((img) => {
       newPlaylistImagesSet.add(img.image_id);
       if (img.time == null) {
-        initialTimeStamp += 5;
-        if (initialTimeStamp >= 1440) {
-          initialTimeStamp -= 1439;
-        }
-        while (newPlaylistImagesTimeSet.has(initialTimeStamp)) {
-          initialTimeStamp++;
-        }
+        initialTimeStamp = nextFreeTime(newPlaylistImagesTimeSet, initialTimeStamp);
         const fixed = { ...img, time: initialTimeStamp };
         newPlaylistImagesTimeSet.add(initialTimeStamp);
         return fixed;
@@ -284,23 +262,9 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
     const playlist = { ...newPlaylist, images: imagesOut };
     set(() => ({
       playlist,
-      isEmpty: false,
       isDirty: false,
       playlistImagesSet: newPlaylistImagesSet,
       playlistImagesTimeSet: newPlaylistImagesTimeSet,
-      stripScrollToImageIdOnce: null,
-    }));
-  },
-
-  setEmptyPlaylist: () => {
-    set(() => ({
-      playlist: defaultPlaylistState,
-      isEmpty: true,
-      isDirty: false,
-      playlistImagesSet: new Set<number>(),
-      playlistImagesTimeSet: new Set<number>(),
-      selectedIds: new Set<number>(),
-      lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));
   },
@@ -327,29 +291,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   },
 
   clearStripScrollIntent: () => set({ stripScrollToImageIdOnce: null }),
-
-  swapImageTimes: (imageIdA, imageIdB) => {
-    set((state) => {
-      const imgA = state.playlist.images.find((img) => img.image_id === imageIdA);
-      const imgB = state.playlist.images.find((img) => img.image_id === imageIdB);
-      if (!imgA || !imgB) return state;
-
-      const timeA = imgA.time;
-      const timeB = imgB.time;
-
-      const newImages = state.playlist.images.map((img) => {
-        if (img.image_id === imageIdA) return { ...img, time: timeB };
-        if (img.image_id === imageIdB) return { ...img, time: timeA };
-        return img;
-      });
-
-      const newPlaylist = { ...state.playlist, images: newImages };
-      return {
-        playlist: newPlaylist,
-        isDirty: true,
-      };
-    });
-  },
 }));
 
 usePlaylistStore.subscribe((state, previous) => {

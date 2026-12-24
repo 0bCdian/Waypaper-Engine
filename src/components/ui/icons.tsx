@@ -36,6 +36,7 @@ export function AlertIcon({
       fill="none"
       stroke="currentColor"
       strokeWidth={keepStroke ? undefined : 2}
+      aria-hidden
     >
       {/* a width on the path survives the neobrutalist rule that thickens every svg */}
       <path

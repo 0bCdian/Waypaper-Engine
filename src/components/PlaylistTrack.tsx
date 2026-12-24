@@ -86,7 +86,6 @@ function ButtonIcon({ path }: { path: string }) {
 function PlaylistTrack() {
   const {
     playlist,
-    lastAddedImageID,
     isDirty,
     stripScrollToImageIdOnce,
     clearStripScrollIntent,
@@ -96,7 +95,6 @@ function PlaylistTrack() {
   } = usePlaylistStore(
     useShallow((s) => ({
       playlist: s.playlist,
-      lastAddedImageID: s.lastAddedImageID,
       isDirty: s.isDirty,
       stripScrollToImageIdOnce: s.stripScrollToImageIdOnce,
       clearStripScrollIntent: s.clearStripScrollIntent,
@@ -488,11 +486,6 @@ function PlaylistTrack() {
                   {cards.map(({ img, index, isLifted, slot }) => (
                     <MiniPlaylistCard
                       key={img.image_id}
-                      isLast={
-                        type === "time_of_day"
-                          ? lastAddedImageID === img.image_id
-                          : index === cards.length - 1
-                      }
                       reorderSortingCriteria={reorderSortingCriteria}
                       type={type}
                       index={index}

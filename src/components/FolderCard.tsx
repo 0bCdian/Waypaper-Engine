@@ -172,7 +172,6 @@ function FolderCard({ folder }: FolderCardProps) {
   return (
     <Card
       ref={mergedRef}
-      elevation={0}
       data-folder-card=""
       data-folder-id={folder.id}
       aria-pressed={isSelected}

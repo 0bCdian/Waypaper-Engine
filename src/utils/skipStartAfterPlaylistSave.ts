@@ -12,7 +12,6 @@ function sortedMonitorSetsEqual(a: string[], b: string[]): boolean {
 /** After PATCH, daemon reconcile already refreshed or restarted the run — skip redundant startPlaylist. */
 export function shouldSkipPlaylistStartAfterUpdate(opts: {
   savedId: number;
-  playlistType: string;
   activePlaylists: ActivePlaylistInstance[];
   selectedMonitors: string[];
   extend: boolean;

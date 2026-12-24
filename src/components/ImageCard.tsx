@@ -59,7 +59,7 @@ function ImageCard({ Image }: ImageCardProps) {
   const imgErrorCountRef = useRef(0);
   const ensurePreviewOnceRef = useRef(false);
   const [imgBroken, setImgBroken] = useState(false);
-  const isChecked = usePlaylistStore((s) => !s.isEmpty && s.playlistImagesSet.has(Image.id));
+  const isChecked = usePlaylistStore((s) => s.playlistImagesSet.has(Image.id));
   const isSelected = useImagesStore((s) => s.selectedImages.has(Image.id));
 
   const liveDisplays = useLiveWallpaperStore((s) => s.displaysByImage.get(Image.id));
@@ -113,7 +113,7 @@ function ImageCard({ Image }: ImageCardProps) {
 
     const playlistStore = usePlaylistStore.getState();
     if (checked) {
-      const playlist = playlistStore.readPlaylist();
+      const playlist = playlistStore.playlist;
       if (playlist.configuration.type === "day_of_week" && playlist.images.length >= 7) {
         return;
       }
@@ -402,8 +402,6 @@ function ImageCard({ Image }: ImageCardProps) {
     return (
       <Card
         ref={dragRef}
-        polaroid={isPolaroid}
-        elevation={0}
         data-gallery-image-root=""
         data-image-id={String(Image.id)}
         onContextMenu={handleRightClick}
@@ -443,7 +441,6 @@ function ImageCard({ Image }: ImageCardProps) {
   return (
     <Card
       ref={dragRef}
-      elevation={0}
       data-gallery-image-root=""
       data-image-id={String(Image.id)}
       onContextMenu={handleRightClick}
