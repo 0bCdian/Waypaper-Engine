@@ -5,15 +5,8 @@ import (
 	"path/filepath"
 )
 
-const (
-	defaultExpectedService = "wal-qt"
-	defaultAPIVersion      = "0"
-)
-
 type Config struct {
 	SocketPath                     string   `mapstructure:"socket_path" json:"socket_path"`
-	ExpectedService                string   `mapstructure:"expected_service" json:"expected_service"`
-	ExpectedAPIVersion             string   `mapstructure:"expected_api_version" json:"expected_api_version"`
 	ConnectTimeoutMS               int      `mapstructure:"connect_timeout_ms" json:"connect_timeout_ms"`
 	RequestTimeoutMS               int      `mapstructure:"request_timeout_ms" json:"request_timeout_ms"`
 	LoadTimeoutMS                  int      `mapstructure:"load_timeout_ms" json:"load_timeout_ms"`
@@ -36,7 +29,6 @@ type Config struct {
 	ParallaxDirection              string   `mapstructure:"parallax_direction" json:"parallax_direction"`
 	ImageFitMode                   string   `mapstructure:"image_fit_mode" json:"image_fit_mode"`
 	ImageRendering                 string   `mapstructure:"image_rendering" json:"image_rendering"`
-	FillColor                      string   `mapstructure:"fill_color" json:"fill_color"`
 	VideoAudioDefault              bool     `mapstructure:"video_audio_default" json:"video_audio_default"`
 	AllowNetworkWallpapers         bool     `mapstructure:"allow_network_wallpapers" json:"allow_network_wallpapers"`
 	Env                            []string `mapstructure:"env" json:"env"`
@@ -53,8 +45,6 @@ func defaultSocketPath() string {
 func defaultConfig() *Config {
 	return &Config{
 		SocketPath:                     defaultSocketPath(),
-		ExpectedService:                defaultExpectedService,
-		ExpectedAPIVersion:             defaultAPIVersion,
 		ConnectTimeoutMS:               500,
 		RequestTimeoutMS:               1500,
 		LoadTimeoutMS:                  15000,
@@ -77,7 +67,6 @@ func defaultConfig() *Config {
 		ParallaxDirection:              "horizontal",
 		ImageFitMode:                   "cover",
 		ImageRendering:                 "auto",
-		FillColor:                      "000000ff",
 		VideoAudioDefault:              false,
 		AllowNetworkWallpapers:         false,
 	}

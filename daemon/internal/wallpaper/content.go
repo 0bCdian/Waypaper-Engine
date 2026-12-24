@@ -43,7 +43,6 @@ func buildContent(img *store.Image, mon monitor.Monitor, splitPaths map[string]s
 		}
 		return backend.WebWallpaper{
 			ManifestPath:      img.WebMeta.ManifestPath,
-			PackageRoot:       img.WebMeta.PackageRoot,
 			Config:            MergedWallpaperConfigForImage(img),
 			ParallaxDirection: ParallaxDirectionOverrideFromImage(img),
 		}, nil

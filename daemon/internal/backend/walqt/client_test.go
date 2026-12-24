@@ -14,15 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func newTestControlClient(srv *httptest.Server, expectedService, expectedAPI string) *controlClient {
+func newTestControlClient(srv *httptest.Server) *controlClient {
 	gen, _ := walqtclient.NewClient(srv.URL, walqtclient.WithHTTPClient(srv.Client()))
 	genLoad, _ := walqtclient.NewClient(srv.URL, walqtclient.WithHTTPClient(srv.Client()))
 	return &controlClient{
-		gen:             gen,
-		genLoad:         genLoad,
-		loadTimeout:     5 * time.Second,
-		expectedService: expectedService,
-		expectedAPI:     expectedAPI,
+		gen:         gen,
+		genLoad:     genLoad,
+		loadTimeout: 5 * time.Second,
 	}
 }
 
@@ -38,7 +36,7 @@ func TestControlClientCheckHealth_Success(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c := newTestControlClient(srv, "wal-qt", "0")
+	c := newTestControlClient(srv)
 	require.NoError(t, c.checkHealth(context.Background()))
 }
 
@@ -53,7 +51,7 @@ func TestControlClientCheckHealth_ServiceMismatch(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c := newTestControlClient(srv, "wal-qt", "0")
+	c := newTestControlClient(srv)
 	err := c.checkHealth(context.Background())
 	require.Error(t, err)
 	assert.ErrorIs(t, err, errContract)
@@ -73,7 +71,7 @@ func TestControlClientStatus_DecodesTopology(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c := newTestControlClient(srv, "", "")
+	c := newTestControlClient(srv)
 	resp, err := c.status(context.Background())
 	require.NoError(t, err)
 	require.Len(t, resp.Status.Topology, 1)
@@ -94,7 +92,7 @@ func TestControlClientSetParallax_Success(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c := newTestControlClient(srv, "", "")
+	c := newTestControlClient(srv)
 	err := c.setParallax(context.Background(), buildParallaxRequestBody(defaultConfig()))
 	require.NoError(t, err)
 }
@@ -113,6 +111,6 @@ func TestControlClientParallaxMove_Success(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c := newTestControlClient(srv, "", "")
+	c := newTestControlClient(srv)
 	require.NoError(t, c.parallaxMove(context.Background(), "DP-1", "right"))
 }

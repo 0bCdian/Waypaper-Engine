@@ -6,10 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,7 +15,6 @@ import (
 	"time"
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/backend/walqt/walqtclient"
-	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/parallaxdriver"
 
 	"github.com/spf13/viper"
@@ -39,8 +36,6 @@ var validImageFitModes = map[string]struct{}{
 	"none":       {},
 	"scale-down": {},
 }
-
-var fillColorPattern = regexp.MustCompile(`^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$`)
 
 var validImageRenderingModes = map[string]struct{}{
 	"auto":         {},
@@ -125,7 +120,6 @@ func (w *WalQt) IsAvailable() bool {
 func (w *WalQt) Capabilities() backend.Capabilities {
 	return backend.Capabilities{
 		ContentKinds: []backend.ContentKind{backend.KindStaticImage, backend.KindGIF, backend.KindVideo, backend.KindWebWallpaper},
-		Compositors:  []monitor.CompositorType{monitor.CompositorWayland},
 	}
 }
 
@@ -497,8 +491,6 @@ func (w *WalQt) RegisterDefaults(v *viper.Viper) {
 	def := defaultConfig()
 
 	v.SetDefault(viperBackendKey+".socket_path", def.SocketPath)
-	v.SetDefault(viperBackendKey+".expected_service", def.ExpectedService)
-	v.SetDefault(viperBackendKey+".expected_api_version", def.ExpectedAPIVersion)
 	v.SetDefault(viperBackendKey+".connect_timeout_ms", def.ConnectTimeoutMS)
 	v.SetDefault(viperBackendKey+".request_timeout_ms", def.RequestTimeoutMS)
 	v.SetDefault(viperBackendKey+".load_timeout_ms", def.LoadTimeoutMS)
@@ -521,7 +513,6 @@ func (w *WalQt) RegisterDefaults(v *viper.Viper) {
 	v.SetDefault(viperBackendKey+".parallax_direction", def.ParallaxDirection)
 	v.SetDefault(viperBackendKey+".image_fit_mode", def.ImageFitMode)
 	v.SetDefault(viperBackendKey+".image_rendering", def.ImageRendering)
-	v.SetDefault(viperBackendKey+".fill_color", def.FillColor)
 	v.SetDefault(viperBackendKey+".video_audio_default", def.VideoAudioDefault)
 	v.SetDefault(viperBackendKey+".allow_network_wallpapers", def.AllowNetworkWallpapers)
 	v.SetDefault(viperBackendKey+".env", []string{})
@@ -556,11 +547,6 @@ func (w *WalQt) ValidateConfig(raw json.RawMessage) error {
 			return fmt.Errorf("wal-qt: image_rendering must be one of auto, smooth, high-quality, crisp-edges, pixelated")
 		}
 	}
-	if s := strings.TrimPrefix(strings.TrimSpace(cfg.FillColor), "#"); s != "" {
-		if !fillColorPattern.MatchString(s) {
-			return fmt.Errorf("wal-qt: fill_color must be 6- or 8-digit hex (RRGGBB or RRGGBBAA), got %q", cfg.FillColor)
-		}
-	}
 	if err := validateEnvEntries(cfg.Env); err != nil {
 		return fmt.Errorf("wal-qt: %w", err)
 	}
@@ -590,12 +576,6 @@ func loadConfig(r backend.ConfigReader) *Config {
 	if val := getString("socket_path"); val != "" {
 		cfg.SocketPath = val
 	}
-	if val := getString("expected_service"); val != "" {
-		cfg.ExpectedService = val
-	}
-	if val := getString("expected_api_version"); val != "" {
-		cfg.ExpectedAPIVersion = val
-	}
 	if val := getInt("connect_timeout_ms"); val > 0 {
 		cfg.ConnectTimeoutMS = val
 	}
@@ -608,17 +588,7 @@ func loadConfig(r backend.ConfigReader) *Config {
 	if val := getString("transition"); val != "" {
 		cfg.Transition = val
 	}
-	if canon := r.GetFloat64("backend.transition_duration_seconds"); canon > 0 {
-		ms := int(math.Round(canon * 1000))
-		if ms < 1 {
-			ms = 1
-		}
-		const maxDurMS = 120_000
-		if ms > maxDurMS {
-			ms = maxDurMS
-		}
-		cfg.DurationMS = ms
-	} else if val := getInt("duration_ms"); val > 0 {
+	if val := getInt("duration_ms"); val > 0 {
 		cfg.DurationMS = val
 	}
 	if val := getString("transition_bezier"); val != "" {
@@ -654,9 +624,6 @@ func loadConfig(r backend.ConfigReader) *Config {
 	}
 	if val := getString("image_rendering"); val != "" {
 		cfg.ImageRendering = val
-	}
-	if val := getString("fill_color"); val != "" {
-		cfg.FillColor = strings.TrimPrefix(strings.TrimSpace(val), "#")
 	}
 	cfg.VideoAudioDefault = getBool("video_audio_default")
 	cfg.AllowNetworkWallpapers = getBool("allow_network_wallpapers")

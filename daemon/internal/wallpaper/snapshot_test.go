@@ -306,7 +306,6 @@ func TestBuildSnapshot_WebWallpaperWithOverrides(t *testing.T) {
 	ww, ok := snap.Outputs[0].Content.(backend.WebWallpaper)
 	require.True(t, ok)
 	assert.Equal(t, manifestPath, ww.ManifestPath)
-	assert.Equal(t, dir, ww.PackageRoot)
 	assert.Equal(t, "vertical", ww.ParallaxDirection)
 
 	// Verify merged config: override value 2.5 should be present.

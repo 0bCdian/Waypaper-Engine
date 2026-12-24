@@ -90,48 +90,6 @@ func TestConfigHandler_GetConfig_MergesBackendSections(t *testing.T) {
 	assert.Len(t, feh, 0)
 }
 
-func TestConfigHandler_GetConfig_TransitionDurationCanonOverlay(t *testing.T) {
-	cfg := &testutil.MockConfigManager{
-		GetConfigFn: func() (*config.Config, error) {
-			return &config.Config{
-				Backend: config.BackendSection{
-					Type:                      "awww",
-					TransitionDurationSeconds: 2.5,
-				},
-			}, nil
-		},
-		GetBackendConfigFn: func(name string) (json.RawMessage, error) {
-			switch name {
-			case "awww":
-				return json.RawMessage(`{"transition_duration":9}`), nil
-			case "wal-qt":
-				return json.RawMessage(`{"duration_ms":999}`), nil
-			default:
-				return json.RawMessage(`{}`), nil
-			}
-		},
-	}
-	reg := &testutil.MockRegistry{
-		AvailableFn: func() []backend.BackendInfo {
-			return []backend.BackendInfo{{Name: "awww"}, {Name: "wal-qt"}}
-		},
-	}
-	h := NewConfigHandler(testController(cfg, reg, &testutil.MockBus{}))
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/config", nil)
-	h.GetConfig(w, r)
-
-	require.Equal(t, http.StatusOK, w.Code)
-	var body map[string]any
-	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
-	b := body["backend"].(map[string]any)
-	awww := b["awww"].(map[string]any)
-	assert.InDelta(t, 2.5, awww["transition_duration"], 1e-9)
-	wut := b["wal-qt"].(map[string]any)
-	assert.EqualValues(t, 2500, wut["duration_ms"])
-}
-
 func TestConfigHandler_GetSection(t *testing.T) {
 	cfg := &testutil.MockConfigManager{
 		GetSectionFn: func(section string) (map[string]any, error) {

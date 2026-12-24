@@ -46,7 +46,7 @@ func TestApply_PushesAllowNetworkWallpapersForWebOutput(t *testing.T) {
 
 	b := &WalQt{
 		makeClient: func(cfg *Config) (*controlClient, error) {
-			return newTestControlClient(srv, "wal-qt", "0"), nil
+			return newTestControlClient(srv), nil
 		},
 	}
 

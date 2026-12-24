@@ -46,7 +46,7 @@ func TestInitialize_WaitsForOutputsBeforeReportingReady(t *testing.T) {
 
 	b := &WalQt{
 		makeClient: func(_ *Config) (*controlClient, error) {
-			return newTestControlClient(srv, "wal-qt", "0"), nil
+			return newTestControlClient(srv), nil
 		},
 	}
 
@@ -94,7 +94,7 @@ func TestInitialize_WaitsForOutputsAfterSpawningChild(t *testing.T) {
 
 	b := &WalQt{
 		makeClient: func(_ *Config) (*controlClient, error) {
-			return newTestControlClient(srv, "wal-qt", "0"), nil
+			return newTestControlClient(srv), nil
 		},
 	}
 

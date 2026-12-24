@@ -145,7 +145,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
           active: true,
           capabilities: {
             content_kinds: ["static_image", "gif"],
-            compositors: ["wayland"],
           },
         },
       ]),

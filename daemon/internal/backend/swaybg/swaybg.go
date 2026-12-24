@@ -10,7 +10,6 @@ import (
 	"sync"
 	"syscall"
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -37,7 +36,6 @@ func (s *Swaybg) IsAvailable() bool {
 func (s *Swaybg) Capabilities() backend.Capabilities {
 	return backend.Capabilities{
 		ContentKinds: []backend.ContentKind{backend.KindStaticImage},
-		Compositors:  []monitor.CompositorType{monitor.CompositorWayland},
 	}
 }
 

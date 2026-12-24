@@ -39,10 +39,9 @@ type DaemonConfig struct {
 }
 
 type BackendSection struct {
-	Type                      string         `mapstructure:"type" json:"type"`
-	TransitionDurationSeconds float64        `mapstructure:"transition_duration_seconds" json:"transition_duration_seconds,omitempty"`
-	SelectionMode             string         `mapstructure:"selection_mode" json:"selection_mode" ts:"'fixed' | 'auto'"`
-	AutoPriorities            AutoPriorities `mapstructure:"auto_priorities" json:"auto_priorities"`
+	Type           string         `mapstructure:"type" json:"type"`
+	SelectionMode  string         `mapstructure:"selection_mode" json:"selection_mode" ts:"'fixed' | 'auto'"`
+	AutoPriorities AutoPriorities `mapstructure:"auto_priorities" json:"auto_priorities"`
 }
 
 type AutoPriorities struct {

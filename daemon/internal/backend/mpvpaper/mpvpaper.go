@@ -12,7 +12,6 @@ import (
 	"syscall"
 
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -61,7 +60,6 @@ func (m *Mpvpaper) IsAvailable() bool {
 func (m *Mpvpaper) Capabilities() backend.Capabilities {
 	return backend.Capabilities{
 		ContentKinds: []backend.ContentKind{backend.KindVideo},
-		Compositors:  []monitor.CompositorType{monitor.CompositorWayland},
 	}
 }
 

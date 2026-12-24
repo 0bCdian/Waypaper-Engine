@@ -12,7 +12,6 @@ import (
 	"syscall"
 	"time"
 	"waypaper-engine/daemon/internal/backend"
-	"waypaper-engine/daemon/internal/monitor"
 
 	"github.com/spf13/viper"
 )
@@ -62,7 +61,6 @@ func (a *Awww) IsAvailable() bool {
 func (a *Awww) Capabilities() backend.Capabilities {
 	return backend.Capabilities{
 		ContentKinds: []backend.ContentKind{backend.KindStaticImage, backend.KindGIF},
-		Compositors:  []monitor.CompositorType{monitor.CompositorWayland},
 	}
 }
 
@@ -179,8 +177,8 @@ func (a *Awww) buildArgs(path string, monitors []string, cfg *Config) []string {
 	if cfg.TransitionType != TransitionNone && cfg.TransitionStep > 0 {
 		args = append(args, "--transition-step", strconv.Itoa(cfg.TransitionStep))
 	}
-	if durStr := formatAwwwTransitionDurationCLI(cfg.TransitionDuration); durStr != "" {
-		args = append(args, "--transition-duration", durStr)
+	if cfg.TransitionDuration > 0 {
+		args = append(args, "--transition-duration", strconv.FormatFloat(cfg.TransitionDuration, 'f', -1, 64))
 	}
 	if cfg.TransitionFPS > 0 {
 		args = append(args, "--transition-fps", strconv.Itoa(cfg.TransitionFPS))
@@ -244,47 +242,13 @@ func (a *Awww) loadConfigFromViper() *Config {
 
 	prefix := "backend.awww."
 
-	// getString checks the hyphenated key first (TOML convention), then underscored (defaults).
-	getString := func(underscoreKey string) string {
-		hyphenKey := prefix + strings.ReplaceAll(underscoreKey, "_", "-")
-		fullKey := prefix + underscoreKey
-		if a.v.IsSet(hyphenKey) {
-			return a.v.GetString(hyphenKey)
-		}
-		return a.v.GetString(fullKey)
-	}
-
-	getInt := func(underscoreKey string) int {
-		hyphenKey := prefix + strings.ReplaceAll(underscoreKey, "_", "-")
-		fullKey := prefix + underscoreKey
-		if a.v.IsSet(hyphenKey) {
-			return a.v.GetInt(hyphenKey)
-		}
-		return a.v.GetInt(fullKey)
-	}
-
-	getFloat := func(underscoreKey string) float64 {
-		hyphenKey := prefix + strings.ReplaceAll(underscoreKey, "_", "-")
-		fullKey := prefix + underscoreKey
-		if a.v.IsSet(hyphenKey) {
-			return a.v.GetFloat64(hyphenKey)
-		}
-		return a.v.GetFloat64(fullKey)
-	}
-
-	getBool := func(underscoreKey string) bool {
-		hyphenKey := prefix + strings.ReplaceAll(underscoreKey, "_", "-")
-		fullKey := prefix + underscoreKey
-		if a.v.IsSet(hyphenKey) {
-			return a.v.GetBool(hyphenKey)
-		}
-		return a.v.GetBool(fullKey)
-	}
+	getString := func(k string) string { return a.v.GetString(prefix + k) }
+	getInt := func(k string) int { return a.v.GetInt(prefix + k) }
 
 	cfg := &Config{
 		TransitionType:     TransitionType(getString("transition_type")),
 		TransitionStep:     getInt("transition_step"),
-		TransitionDuration: getFloat("transition_duration"),
+		TransitionDuration: a.v.GetFloat64(prefix + "transition_duration"),
 		TransitionFPS:      getInt("transition_fps"),
 		TransitionAngle:    getInt("transition_angle"),
 		TransitionPos:      TransitionPosition(getString("transition_pos")),
@@ -293,16 +257,7 @@ func (a *Awww) loadConfigFromViper() *Config {
 		Resize:             ResizeType(getString("resize")),
 		FillColor:          getString("fill_color"),
 		FilterType:         FilterType(getString("filter_type")),
-		InvertY:            getBool("invert_y"),
-	}
-
-	if a.v != nil {
-		if canon := a.v.GetFloat64("backend.transition_duration_seconds"); canon > 0 {
-			if canon > 120 {
-				canon = 120
-			}
-			cfg.TransitionDuration = canon
-		}
+		InvertY:            a.v.GetBool(prefix + "invert_y"),
 	}
 
 	slog.Debug("awww: loaded config from viper",

@@ -23,7 +23,7 @@ type Backend interface {
 | --- | --- |
 | `Name()` | Unique registry id and config key (`[backend.<name>]`). |
 | `IsAvailable()` | Is the setter installed? Usually `exec.LookPath`. |
-| `Capabilities()` | Content kinds and compositors you handle; list only what you've tested. |
+| `Capabilities()` | Content kinds you handle; list only what you've tested. |
 | `Initialize` / `Shutdown` | Start and stop whatever you need; no-ops for one-shot setters. |
 | `Apply(ctx, snap)` | Set the wallpapers (rules below). |
 | `RegisterDefaults` | `v.SetDefault("backend.<name>.<key>", ...)` for every key you read. |
@@ -54,7 +54,6 @@ func (f *Feh) IsAvailable() bool {
 func (f *Feh) Capabilities() backend.Capabilities {
     return backend.Capabilities{
         ContentKinds: []backend.ContentKind{backend.KindStaticImage},
-        Compositors:  []monitor.CompositorType{monitor.CompositorX11},
     }
 }
 

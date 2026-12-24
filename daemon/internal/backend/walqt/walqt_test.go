@@ -21,8 +21,6 @@ func TestRegisterDefaultsAndLoadConfig(t *testing.T) {
 	b.RegisterDefaults(v)
 	cfg := b.loadConfigFromViper()
 
-	assert.Equal(t, defaultExpectedService, cfg.ExpectedService)
-	assert.Equal(t, defaultAPIVersion, cfg.ExpectedAPIVersion)
 	assert.Equal(t, 500, cfg.ConnectTimeoutMS)
 	assert.Equal(t, 1500, cfg.RequestTimeoutMS)
 	assert.Equal(t, 15000, cfg.LoadTimeoutMS)
@@ -66,7 +64,7 @@ func TestInitialize_FailsOnHealthMismatch(t *testing.T) {
 
 	b := &WalQt{
 		makeClient: func(_ *Config) (*controlClient, error) {
-			return newTestControlClient(srv, "wal-qt", "0"), nil
+			return newTestControlClient(srv), nil
 		},
 	}
 	err := b.Initialize(context.Background())
@@ -149,7 +147,7 @@ func TestApply_TrustsPerTargetLoadOutcome(t *testing.T) {
 
 			b := &WalQt{
 				makeClient: func(_ *Config) (*controlClient, error) {
-					return newTestControlClient(srv, "wal-qt", "0"), nil
+					return newTestControlClient(srv), nil
 				},
 			}
 
