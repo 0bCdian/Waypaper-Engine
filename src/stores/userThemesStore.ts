@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
-import { daemonClient } from "../client/daemonClient";
+import { daemonClient } from "@/client";
 import { themeTokens } from "../themes/themeCss";
 import type { Theme } from "../themes/types";
 import { logger } from "../utils/logger";

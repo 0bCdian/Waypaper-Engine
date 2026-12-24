@@ -1,27 +1,27 @@
 import { expect, it, vi } from "vitest";
-import { createMockAPI } from "../../test/mocks/apiRenderer";
+import { daemonClient } from "@/client";
+import type { WallpaperCurrent, WallpaperCurrentSlot } from "../../../electron/daemon-go-types";
 import { useLiveWallpaperStore } from "../liveWallpaperStore";
 import { useMonitorStore, type StoreMonitor } from "../monitors";
-
-const api = createMockAPI();
-Object.defineProperty(window, "API_RENDERER", { value: api, configurable: true });
 
 const showing = (slots: [string, number][]) => ({
   backend: "",
   image_id: 0,
   image_name: "",
   image_path: "",
+  set_at: "",
   mode: "individual",
-  monitors: slots.map(([monitor_name, image_id]) => ({ monitor_name, image_id })),
+  monitors: slots.map(
+    ([monitor_name, image_id]) => ({ monitor_name, image_id }) as WallpaperCurrentSlot,
+  ),
 });
 
 it("groups connected displays by image and ignores stale responses", async () => {
   useMonitorStore.setState({
     monitorsList: ["DP-1", "DP-2", "DP-3"].map((name) => ({ name }) as StoreMonitor),
   });
-  let resolveStale: (value: unknown) => void = () => {};
-  api.goDaemon.getCurrentWallpapers = vi
-    .fn()
+  let resolveStale: (value: WallpaperCurrent) => void = () => {};
+  vi.mocked(daemonClient.getCurrentWallpapers)
     .mockReturnValueOnce(new Promise((resolve) => (resolveStale = resolve)))
     .mockResolvedValueOnce(
       showing([
