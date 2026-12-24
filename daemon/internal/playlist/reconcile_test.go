@@ -11,7 +11,6 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
-	"waypaper-engine/daemon/internal/testutil"
 )
 
 // TestReconcileAfterPlaylistUpdate_InsertAndReorder verifies that after adding
@@ -25,14 +24,6 @@ import (
 //     NOT jump over img4+img5 to img3.
 func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-		3: {ID: 3, Path: "/3.jpg", MediaType: "image"},
-		4: {ID: 4, Path: "/4.jpg", MediaType: "image"},
-		5: {ID: 5, Path: "/5.jpg", MediaType: "image"},
-	}
 
 	pl := &store.Playlist{
 		ID:   1,
@@ -49,23 +40,7 @@ func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 		},
 	}
 
-	rec := &recordingBackend{}
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-
-	mgr := NewManager(
-		playlistStore,
-		stateStore,
-		&noopHistoryStore{},
-		&stubImageStore{images: images},
-		&noopMonitorStateStore{},
-		testutil.NewRegistry(t, rec),
-		monMgr,
-		&noopBus{},
-		nil,
-		&noopConfig{},
-	)
+	mgr, playlistStore, rec := newTestManager(t, []string{"DP-1"}, pl)
 
 	// Start: applies img1 (index 0).
 	target := monitor.Target{Monitors: []string{"DP-1"}}
@@ -78,7 +53,7 @@ func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 	rec.mu.Unlock()
 
 	// Simulate state after scheduler advanced once: currently on img2 (CurrentIndex=1).
-	stateStore.UpdateActivePlaylist(1, func(inst *store.ActivePlaylistInstance) {
+	mgr.active.update(1, func(inst *ActivePlaylistInstance) {
 		inst.CurrentIndex = 1
 		inst.CurrentImageID = 2 // img2.ID
 	})
@@ -121,7 +96,7 @@ func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 	assert.Equal(t, 2, schedIndices[nextPos], "next tick index must be 2 (img4)")
 
 	// Also confirm active playlist state is correct.
-	inst := stateStore.GetActivePlaylistByID(1)
+	inst := mgr.active.get(1)
 	require.NotNil(t, inst)
 	assert.Equal(t, 1, inst.CurrentIndex, "active state CurrentIndex must point to img2's slot")
 	assert.Equal(t, 2, inst.CurrentImageID, "active state CurrentImageID must be img2's ID")
@@ -136,12 +111,6 @@ func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 // Next tick should follow the new order: img1 (index 1).
 func TestReconcileAfterPlaylistUpdate_CurrentImageMovedSlot(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-		3: {ID: 3, Path: "/3.jpg", MediaType: "image"},
-	}
 
 	pl := &store.Playlist{
 		ID:   2,
@@ -158,21 +127,12 @@ func TestReconcileAfterPlaylistUpdate_CurrentImageMovedSlot(t *testing.T) {
 		},
 	}
 
-	rec := &recordingBackend{}
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, rec), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, playlistStore, rec := newTestManager(t, []string{"DP-1"}, pl)
 
 	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-1"}}))
 
 	// Simulate: currently at img3 (index 2 in old list).
-	stateStore.UpdateActivePlaylist(2, func(inst *store.ActivePlaylistInstance) {
+	mgr.active.update(2, func(inst *ActivePlaylistInstance) {
 		inst.CurrentIndex = 2
 		inst.CurrentImageID = 3
 	})
@@ -219,14 +179,6 @@ func TestReconcileAfterPlaylistUpdate_NextTickShowsNextImage(t *testing.T) {
 func reconcileThenTick(t *testing.T) {
 	ctx := context.Background()
 
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-		3: {ID: 3, Path: "/3.jpg", MediaType: "image"},
-		4: {ID: 4, Path: "/4.jpg", MediaType: "image"},
-		5: {ID: 5, Path: "/5.jpg", MediaType: "image"},
-	}
-
 	pl := &store.Playlist{
 		ID:   3,
 		Name: "timing-test",
@@ -242,21 +194,12 @@ func reconcileThenTick(t *testing.T) {
 		},
 	}
 
-	rec := &recordingBackend{}
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, rec), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, playlistStore, rec := newTestManager(t, []string{"DP-1"}, pl)
 
 	require.NoError(t, mgr.Start(ctx, 3, monitor.Target{Monitors: []string{"DP-1"}}))
 
 	// Simulate currently at img2 (index 1).
-	stateStore.UpdateActivePlaylist(3, func(inst *store.ActivePlaylistInstance) {
+	mgr.active.update(3, func(inst *ActivePlaylistInstance) {
 		inst.CurrentIndex = 1
 		inst.CurrentImageID = 2
 	})

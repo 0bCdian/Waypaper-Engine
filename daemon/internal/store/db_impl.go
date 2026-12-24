@@ -14,7 +14,6 @@ type DB struct {
 	imageStore        ImageStore
 	playlistStore     PlaylistStore
 	historyStore      HistoryStore
-	stateStore        StateStore
 	monitorStateStore MonitorStateStore
 	folderStore       FolderStore
 }
@@ -71,7 +70,6 @@ func OpenDB(dbPath string) (*DB, error) {
 	d.imageStore = newImageStore(db)
 	d.playlistStore = newPlaylistStore(db)
 	d.historyStore = newHistoryStore(db)
-	d.stateStore = newStateStore()
 	d.monitorStateStore = newMonitorStateStore(db)
 	d.folderStore = newFolderStore(db)
 
@@ -86,6 +84,5 @@ func (d *DB) Close() error {
 func (d *DB) ImageStore() ImageStore               { return d.imageStore }
 func (d *DB) PlaylistStore() PlaylistStore         { return d.playlistStore }
 func (d *DB) HistoryStore() HistoryStore           { return d.historyStore }
-func (d *DB) StateStore() StateStore               { return d.stateStore }
 func (d *DB) MonitorStateStore() MonitorStateStore { return d.monitorStateStore }
 func (d *DB) FolderStore() FolderStore             { return d.folderStore }

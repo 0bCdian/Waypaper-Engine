@@ -305,32 +305,3 @@ type MonitorState struct {
 	// SetAt is when this wallpaper was applied.
 	SetAt time.Time `json:"set_at"`
 }
-
-// ---------------------------------------------------------------------------
-// Runtime State (in-memory only, NOT persisted to CloverDB)
-// ---------------------------------------------------------------------------
-
-// ActivePlaylistState holds the shared fields for an active playlist, used by
-// both the per-monitor instance and the grouped API response.
-type ActivePlaylistState struct {
-	PlaylistID     int        `json:"playlist_id"`
-	PlaylistName   string     `json:"playlist_name"`
-	PlaylistType   string     `json:"playlist_type" ts:"PlaylistConfiguration['type']"`
-	CurrentIndex   int        `json:"current_index"`
-	CurrentImageID int        `json:"current_image_id"`
-	TotalImages    int        `json:"total_images"`
-	Paused         bool       `json:"paused"`
-	StartedAt      time.Time  `json:"started_at"`
-	NextChangeAt   *time.Time `json:"next_change_at"`
-	SlotStartedAt  *time.Time `json:"slot_started_at"`
-}
-
-// ActivePlaylistInstance represents a running playlist and the monitors it owns.
-// This is ephemeral runtime state — it is NOT stored in CloverDB.
-// Keyed by playlist ID in the state store.
-type ActivePlaylistInstance struct {
-	ActivePlaylistState
-	Monitors  []string `json:"monitors"`
-	AppliedTo []string `json:"applied_to"`
-	Extend    bool     `json:"extend"`
-}

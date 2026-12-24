@@ -10,18 +10,12 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
-	"waypaper-engine/daemon/internal/testutil"
 )
 
 func intPtr(v int) *int { return &v }
 
 func TestNext_RejectsTimeOfDayAndDayOfWeek(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-	}
 
 	for _, tc := range []struct {
 		name string
@@ -53,14 +47,7 @@ func TestNext_RejectsTimeOfDayAndDayOfWeek(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			playlistStore := newInMemPlaylistStore(tc.pl)
-			stateStore := newInMemStateStore()
-			monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-			mgr := NewManager(
-				playlistStore, stateStore, &noopHistoryStore{},
-				&stubImageStore{images: images}, &noopMonitorStateStore{},
-				testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
-			)
+			mgr, _, _ := newTestManager(t, []string{"DP-1"}, tc.pl)
 
 			require.NoError(t, mgr.Start(ctx, tc.pl.ID, monitor.Target{Monitors: []string{"DP-1"}}))
 
@@ -77,13 +64,6 @@ func TestNext_RejectsTimeOfDayAndDayOfWeek(t *testing.T) {
 
 func TestNextAll_MixedSkipsScheduleOnly(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-		3: {ID: 3, Path: "/3.jpg", MediaType: "image"},
-		4: {ID: 4, Path: "/4.jpg", MediaType: "image"},
-	}
 
 	plTimer := &store.Playlist{
 		ID:   1,
@@ -104,17 +84,7 @@ func TestNextAll_MixedSkipsScheduleOnly(t *testing.T) {
 		Configuration: store.PlaylistConfiguration{Type: "time_of_day", Order: "ordered"},
 	}
 
-	playlistStore := newInMemPlaylistStore(plTimer, plTod)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{
-		{Name: "DP-1"},
-		{Name: "HDMI-A-1"},
-	}}
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1", "HDMI-A-1"}, plTimer, plTod)
 
 	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
 	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"HDMI-A-1"}}))
@@ -126,13 +96,6 @@ func TestNextAll_MixedSkipsScheduleOnly(t *testing.T) {
 
 func TestNextAll_AllSchedulePlaylistsReturnsErr(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-		3: {ID: 3, Path: "/3.jpg", MediaType: "image"},
-		4: {ID: 4, Path: "/4.jpg", MediaType: "image"},
-	}
 
 	a := &store.Playlist{
 		ID:   1,
@@ -153,17 +116,7 @@ func TestNextAll_AllSchedulePlaylistsReturnsErr(t *testing.T) {
 		Configuration: store.PlaylistConfiguration{Type: "time_of_day", Order: "ordered"},
 	}
 
-	playlistStore := newInMemPlaylistStore(a, b)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{
-		{Name: "DP-1"},
-		{Name: "HDMI-A-1"},
-	}}
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1", "HDMI-A-1"}, a, b)
 
 	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
 	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"HDMI-A-1"}}))
@@ -183,14 +136,7 @@ func TestNextAll_NoActivePlaylists(t *testing.T) {
 		},
 		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 60, Order: "ordered"},
 	}
-	mgr := NewManager(
-		newInMemPlaylistStore(pl), newInMemStateStore(), &noopHistoryStore{},
-		&stubImageStore{images: map[int]*store.Image{1: {ID: 1, Path: "/1.jpg", MediaType: "image"}}},
-		&noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}),
-		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}},
-		&noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
 	n, err := mgr.NextAll(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, 0, n)
@@ -198,39 +144,31 @@ func TestNextAll_NoActivePlaylists(t *testing.T) {
 
 func TestJumpTo(t *testing.T) {
 	ctx := context.Background()
-	images := map[int]*store.Image{}
 	pl := &store.Playlist{
 		ID:            10,
 		Name:          "timer",
 		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 300, Order: "ordered"},
 	}
 	for id := 1; id <= 4; id++ {
-		images[id] = &store.Image{ID: id, Path: "/x.jpg", MediaType: "image"}
 		pl.Images = append(pl.Images, store.PlaylistImage{ImageID: id, MediaType: "image"})
 	}
-	stateStore := newInMemStateStore()
-	mgr := NewManager(
-		newInMemPlaylistStore(pl), stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}),
-		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
 	require.Error(t, mgr.JumpTo(ctx, pl.ID, 3), "not running")
 	require.NoError(t, mgr.Start(ctx, pl.ID, monitor.Target{Monitors: []string{"DP-1"}}))
 	defer mgr.StopAll()
 
 	require.NoError(t, mgr.JumpTo(ctx, pl.ID, 3))
-	assert.Equal(t, 3, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
+	assert.Equal(t, 3, mgr.active.get(pl.ID).CurrentImageID)
 	require.NoError(t, mgr.Next(ctx, pl.ID))
-	assert.Equal(t, 4, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
+	assert.Equal(t, 4, mgr.active.get(pl.ID).CurrentImageID)
 
 	require.Error(t, mgr.JumpTo(ctx, pl.ID, 99))
-	assert.Equal(t, 4, stateStore.GetActivePlaylistByID(pl.ID).CurrentImageID)
+	assert.Equal(t, 4, mgr.active.get(pl.ID).CurrentImageID)
 }
 
 func TestPauseAllAndResumeAll_SkipPlaylistsAlreadyThere(t *testing.T) {
 	ctx := context.Background()
-	mgr, playlistStore, stateStore := newTargetTestManager(t, "DP-1", "DP-2")
+	mgr, playlistStore := newTargetTestManager(t, "DP-1", "DP-2")
 	second := *playlistStore.playlists[1]
 	second.ID = 2
 	playlistStore.playlists[2] = &second
@@ -241,7 +179,7 @@ func TestPauseAllAndResumeAll_SkipPlaylistsAlreadyThere(t *testing.T) {
 	require.NoError(t, mgr.Pause(ctx, 1))
 	assert.Equal(t, 1, mgr.PauseAll(ctx))
 	for id := range 2 {
-		inst := stateStore.GetActivePlaylistByID(id + 1)
+		inst := mgr.active.get(id + 1)
 		assert.True(t, inst.Paused)
 		assert.Nil(t, inst.NextChangeAt)
 		assert.True(t, playlistStore.playbacks[id+1].Paused)
@@ -249,5 +187,5 @@ func TestPauseAllAndResumeAll_SkipPlaylistsAlreadyThere(t *testing.T) {
 
 	assert.Equal(t, 2, mgr.ResumeAll(ctx))
 	assert.Equal(t, 0, mgr.ResumeAll(ctx))
-	assert.NotNil(t, stateStore.GetActivePlaylistByID(1).NextChangeAt)
+	assert.NotNil(t, mgr.active.get(1).NextChangeAt)
 }

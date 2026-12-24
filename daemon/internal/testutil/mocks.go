@@ -20,7 +20,6 @@ var (
 	_ store.PlaylistStore     = (*MockPlaylistStore)(nil)
 	_ store.HistoryStore      = (*MockHistoryStore)(nil)
 	_ store.MonitorStateStore = (*MockMonitorStateStore)(nil)
-	_ store.StateStore        = (*MockStateStore)(nil)
 	_ events.Bus              = (*MockBus)(nil)
 	_ config.ConfigManager    = (*MockConfigManager)(nil)
 	_ backend.Backend         = (*MockBackend)(nil)
@@ -269,33 +268,6 @@ func (m *MockMonitorStateStore) Set(ctx context.Context, state store.MonitorStat
 func (m *MockMonitorStateStore) Remove(ctx context.Context, monitorName string) error {
 	return nil
 }
-
-// ---------------------------------------------------------------------------
-// 6. MockStateStore
-// ---------------------------------------------------------------------------
-
-type MockStateStore struct {
-	GetActivePlaylistsFn func() map[int]store.ActivePlaylistInstance
-}
-
-func (m *MockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstance {
-	if m.GetActivePlaylistsFn != nil {
-		return m.GetActivePlaylistsFn()
-	}
-	return nil
-}
-
-func (m *MockStateStore) GetActivePlaylistByID(playlistID int) *store.ActivePlaylistInstance {
-	return nil
-}
-
-func (m *MockStateStore) SetActivePlaylist(instance store.ActivePlaylistInstance) {}
-
-func (m *MockStateStore) UpdateActivePlaylist(playlistID int, fn func(*store.ActivePlaylistInstance)) bool {
-	return false
-}
-
-func (m *MockStateStore) RemoveActivePlaylist(playlistID int) {}
 
 // ---------------------------------------------------------------------------
 // 8. MockBus

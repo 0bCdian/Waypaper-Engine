@@ -20,7 +20,6 @@ import (
 // PlaylistHandler handles all /playlists endpoints.
 type PlaylistHandler struct {
 	store          store.PlaylistStore
-	stateStore     store.StateStore
 	manager        *playlist.Manager
 	bus            events.Bus
 	monitorManager monitor.MonitorManager
@@ -29,14 +28,12 @@ type PlaylistHandler struct {
 // NewPlaylistHandler creates a PlaylistHandler.
 func NewPlaylistHandler(
 	store store.PlaylistStore,
-	stateStore store.StateStore,
 	manager *playlist.Manager,
 	bus events.Bus,
 	monitorManager monitor.MonitorManager,
 ) *PlaylistHandler {
 	return &PlaylistHandler{
 		store:          store,
-		stateStore:     stateStore,
 		manager:        manager,
 		bus:            bus,
 		monitorManager: monitorManager,
@@ -361,12 +358,5 @@ func (h *PlaylistHandler) PreviousAll(w http.ResponseWriter, r *http.Request) {
 
 // ListActive handles GET /playlists/active.
 func (h *PlaylistHandler) ListActive(w http.ResponseWriter, r *http.Request) {
-	active := h.stateStore.GetActivePlaylists()
-
-	result := make([]store.ActivePlaylistInstance, 0, len(active))
-	for _, inst := range active {
-		result = append(result, inst)
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, result)
+	httpjson.WriteJSON(w, http.StatusOK, h.manager.Active())
 }

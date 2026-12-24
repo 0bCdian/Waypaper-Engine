@@ -23,7 +23,7 @@ func (m *Manager) Previous(ctx context.Context, playlistID int) error {
 
 func (m *Manager) JumpTo(ctx context.Context, playlistID, imageID int) error {
 	return m.movePlaylist(ctx, playlistID, compatForward,
-		func(_ *store.ActivePlaylistInstance, pl *store.Playlist, _ []int) (int, error) {
+		func(_ *ActivePlaylistInstance, pl *store.Playlist, _ []int) (int, error) {
 			idx := slices.IndexFunc(pl.Images, func(img store.PlaylistImage) bool { return img.ImageID == imageID })
 			if idx < 0 {
 				return 0, fmt.Errorf("playlist manager: image %d is not in playlist %d", imageID, playlistID)
@@ -43,7 +43,7 @@ func (m *Manager) PreviousAll(ctx context.Context) (int, error) {
 }
 
 func (m *Manager) moveAll(ctx context.Context, action string, move func(context.Context, int) error) (int, error) {
-	active := m.stateStore.GetActivePlaylists()
+	active := m.active.all()
 	count := 0
 	notAllowed := 0
 	for playlistID := range active {
@@ -66,16 +66,16 @@ func (m *Manager) moveAll(ctx context.Context, action string, move func(context.
 	}
 }
 
-type rowPicker func(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error)
+type rowPicker func(inst *ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error)
 
 func stepBy(delta int) rowPicker {
-	return func(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error) {
+	return func(inst *ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error) {
 		return advancePlaylistRow(inst, pl, order, delta), nil
 	}
 }
 
 func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatWalk, pick rowPicker) error {
-	inst := m.stateStore.GetActivePlaylistByID(playlistID)
+	inst := m.active.get(playlistID)
 	if inst == nil {
 		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
 	}
@@ -143,7 +143,7 @@ func (m *Manager) playOrder(pl *store.Playlist) []int {
 
 // advancePlaylistRow is Next/Previous stepping along the play order; uses the same row resolution as
 // PATCH reload so CurrentIndex and CurrentImageID stay aligned after reorder.
-func advancePlaylistRow(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int, delta int) int {
+func advancePlaylistRow(inst *ActivePlaylistInstance, pl *store.Playlist, order []int, delta int) int {
 	n := len(order)
 	if n == 0 {
 		return 0

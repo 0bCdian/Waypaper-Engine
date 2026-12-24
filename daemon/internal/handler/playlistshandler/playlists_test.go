@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"waypaper-engine/daemon/internal/monitor"
+	"waypaper-engine/daemon/internal/playlist"
 	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/testutil"
 )
@@ -25,7 +27,7 @@ func TestPlaylistHandler_List(t *testing.T) {
 			}, nil
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/playlists", nil)
@@ -45,7 +47,7 @@ func TestPlaylistHandler_Get_Found(t *testing.T) {
 			return &pl, nil
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/playlists/1", nil)
@@ -66,7 +68,7 @@ func TestPlaylistHandler_Get_NotFound(t *testing.T) {
 			return nil, store.ErrNotFound
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/playlists/999", nil)
@@ -83,7 +85,7 @@ func TestPlaylistHandler_Create(t *testing.T) {
 			return &created, nil
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/playlists",
@@ -105,7 +107,7 @@ func TestPlaylistHandler_Update(t *testing.T) {
 			return &pl, nil
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPatch, "/playlists/5",
@@ -126,7 +128,7 @@ func TestPlaylistHandler_Delete(t *testing.T) {
 			return nil
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodDelete, "/playlists/3", nil)
@@ -143,7 +145,7 @@ func TestPlaylistHandler_Delete_NotFound(t *testing.T) {
 			return errors.New("playlist not found")
 		},
 	}
-	h := NewPlaylistHandler(ps, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(ps, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodDelete, "/playlists/999", nil)
@@ -154,21 +156,23 @@ func TestPlaylistHandler_Delete_NotFound(t *testing.T) {
 }
 
 func TestPlaylistHandler_ListActive(t *testing.T) {
-	ss := &testutil.MockStateStore{
-		GetActivePlaylistsFn: func() map[int]store.ActivePlaylistInstance {
-			return map[int]store.ActivePlaylistInstance{
-				1: {
-					ActivePlaylistState: store.ActivePlaylistState{
-						PlaylistID:   1,
-						PlaylistName: "Morning",
-					},
-					Monitors:  []string{"HDMI-A-1"},
-					AppliedTo: []string{"HDMI-A-1"},
-				},
-			}
-		},
-	}
-	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, ss, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	ps := &testutil.MockPlaylistStore{GetByIDFn: func(_ context.Context, id int) (*store.Playlist, error) {
+		return &store.Playlist{ID: id, Name: "Morning", Images: []store.PlaylistImage{{ImageID: 7}}}, nil
+	}}
+	monitors := &testutil.MockMonitorManager{GetMonitorsFn: func(context.Context) ([]monitor.Monitor, error) {
+		return []monitor.Monitor{{Name: "HDMI-A-1"}}, nil
+	}}
+	images := &testutil.MockImageStore{GetByIDFn: func(_ context.Context, id int) (*store.Image, error) {
+		return &store.Image{ID: id, MediaType: "image"}, nil
+	}}
+	manager := playlist.NewManager(ps, &testutil.MockHistoryStore{}, images, &testutil.MockMonitorStateStore{},
+		testutil.NewRegistry(t, &testutil.MockBackend{}), monitors, &testutil.MockBus{}, nil, &testutil.MockConfigManager{})
+	h := NewPlaylistHandler(ps, manager, &testutil.MockBus{}, monitors)
+
+	empty := httptest.NewRecorder()
+	h.ListActive(empty, httptest.NewRequest(http.MethodGet, "/playlists/active", nil))
+	assert.JSONEq(t, "[]", empty.Body.String())
+	require.NoError(t, manager.Start(context.Background(), 1, monitor.Target{Monitors: []string{"HDMI-A-1"}}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/playlists/active", nil)
@@ -176,7 +180,7 @@ func TestPlaylistHandler_ListActive(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	var result []store.ActivePlaylistInstance
+	var result []playlist.ActivePlaylistInstance
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&result))
 	assert.Len(t, result, 1)
 	assert.Equal(t, 1, result[0].PlaylistID)
@@ -224,7 +228,7 @@ func TestPreviousAllResponse_WireFormat(t *testing.T) {
 }
 
 func TestPlaylistHandler_Get_BadID(t *testing.T) {
-	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/playlists/abc", nil)
@@ -235,7 +239,7 @@ func TestPlaylistHandler_Get_BadID(t *testing.T) {
 }
 
 func TestPlaylistHandler_Jump_requiresImageID(t *testing.T) {
-	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/playlists/1/jump", testutil.JSONBody(t, map[string]any{}))
@@ -255,7 +259,7 @@ func TestPlaylistHandler_UpdateKeepsUnsentConfiguration(t *testing.T) {
 		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 1800, Order: "random"},
 	})
 	require.NoError(t, err)
-	h := NewPlaylistHandler(playlists, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+	h := NewPlaylistHandler(playlists, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPatch, "/playlists/1",

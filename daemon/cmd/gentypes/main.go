@@ -23,6 +23,7 @@ import (
 	"waypaper-engine/daemon/internal/handler/imageshandler"
 	"waypaper-engine/daemon/internal/handler/wallpaperhandler"
 	"waypaper-engine/daemon/internal/monitor"
+	"waypaper-engine/daemon/internal/playlist"
 	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/themes"
 )
@@ -58,7 +59,7 @@ var apiTypes = []namedType{
 	{"PlaylistConfiguration", reflect.TypeFor[store.PlaylistConfiguration]()},
 	{"PlaylistImage", reflect.TypeFor[store.PlaylistImage]()},
 	{"PlaylistPlayback", reflect.TypeFor[store.PlaylistPlayback]()},
-	{"ActivePlaylistInstance", reflect.TypeFor[store.ActivePlaylistInstance]()},
+	{"ActivePlaylistInstance", reflect.TypeFor[playlist.ActivePlaylistInstance]()},
 	{"StartPlaylistRequest", reflect.TypeFor[monitor.Target]()},
 
 	{"Monitor", reflect.TypeFor[monitor.Monitor]()},
