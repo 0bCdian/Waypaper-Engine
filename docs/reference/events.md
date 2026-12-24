@@ -16,7 +16,7 @@ event: wallpaper_changed
 data: {"image_id":42,"media_type":"image","monitors":["DP-1"],"mode":"individual","source":"manual","backend":"awww","path":"/home/me/wall.png","tags":[],"timestamp":"2026-07-09T23:00:00.123456789+02:00"}
 ```
 
-`monitors` is always a list of output names. There's no event for plugging a monitor in or out; poll `GET /monitors`.
+`monitors` is always a list of output names.
 
 ## Wallpaper
 
@@ -39,6 +39,13 @@ data: {"image_id":42,"media_type":"image","monitors":["DP-1"],"mode":"individual
 | `playlist_no_compatible_item` | `playlist_id`, `playlist_name`, `total_images`, and `backend` (fixed mode) or `media_type` (auto mode) |
 
 Next-all and previous-all emit one `playlist_image_changed` per running playlist.
+
+## Monitors
+
+| Event | Payload |
+| ----- | ------- |
+| `monitor_connected` | `name` |
+| `monitor_disconnected` | `name` |
 
 ## Import and processing
 
