@@ -1,24 +1,16 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  atomPathToFs,
   exportWallpapersToDirectory,
   sanitizeExportBaseName,
   uniqueExportName,
 } from "./exportWallpapersToFolder";
 
-describe("atomPathToFs", () => {
-  it("strips atom protocol for absolute unix path", () => {
-    expect(atomPathToFs("atom://home/user/file.png")).toBe("/home/user/file.png");
-  });
-
-  it("leaves plain paths unchanged", () => {
-    expect(atomPathToFs("/tmp/x")).toBe("/tmp/x");
-  });
-});
+vi.mock("electron", () => ({ protocol: {} }));
+vi.mock("./logger", () => ({ logger: {} }));
 
 describe("sanitizeExportBaseName", () => {
   it("replaces invalid characters", () => {
