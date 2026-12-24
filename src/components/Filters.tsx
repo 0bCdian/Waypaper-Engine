@@ -13,6 +13,7 @@ import {
   components as builtinSelectComponents,
   type InputProps,
   type MultiValue,
+  type MultiValueGenericProps,
   type SelectInstance,
 } from "react-select";
 import useDebounce from "../hooks/useDebounce";
@@ -25,7 +26,11 @@ import type { Filters as FiltersType } from "../types/rendererTypes";
 import { useImagesStore } from "../stores/images";
 import { useShallow } from "zustand/react/shallow";
 import { useModalStore } from "../stores/modalStore";
-import { mapFiltersToImageQueryParams, upsertNearToken } from "../utils/galleryFilterTokens";
+import {
+  mapFiltersToImageQueryParams,
+  replaceToken,
+  upsertNearToken,
+} from "../utils/galleryFilterTokens";
 import {
   clearGalleryFilterInputHistory,
   loadGalleryFilterInputHistory,
@@ -105,6 +110,66 @@ function GalleryFilterInput(props: InputProps<TokenOption, true>) {
       data-1p-ignore="true"
       data-form-type="other"
     />
+  );
+}
+
+interface PillEditing {
+  token: string | null;
+  start: (token: string) => void;
+  save: (token: string, edited: string) => void;
+  focusSearch: () => void;
+}
+
+const PillEditingContext = createContext<PillEditing | null>(null);
+
+function PillInput({
+  token,
+  save,
+  focusSearch,
+}: { token: string } & Omit<PillEditing, "token" | "start">) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      aria-label="Edit filter"
+      autoComplete="off"
+      spellCheck={false}
+      defaultValue={token}
+      className="field-sizing-content min-w-4 max-w-full bg-transparent text-xs font-medium normal-case outline-none [font-family:inherit]! selection:bg-primary-content selection:text-primary"
+      onMouseDown={(e) => e.stopPropagation()}
+      onBlur={(e) => save(token, e.currentTarget.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") e.currentTarget.value = token;
+        if (e.key === "Escape" || e.key === "Enter") focusSearch();
+      }}
+    />
+  );
+}
+
+function PillLabel(props: MultiValueGenericProps<TokenOption, true>) {
+  const { token: editedToken, start, save, focusSearch } = use(PillEditingContext)!;
+  const token = props.data.value as string;
+  if (editedToken === token) {
+    return <PillInput token={token} save={save} focusSearch={focusSearch} />;
+  }
+  return (
+    <button
+      {...props.innerProps}
+      type="button"
+      tabIndex={-1}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={() => start(token)}
+    >
+      {props.children}
+    </button>
   );
 }
 
@@ -194,6 +259,7 @@ function Filters() {
     [partialFilters.filterTokens],
   );
 
+  const [editedToken, setEditedToken] = useState<string | null>(null);
   const onTokensChange = (opts: MultiValue<TokenOption>) => {
     const next = (opts ?? []).map((o) => o.value);
     const prevSet = new Set(prevTokensRef.current);
@@ -201,7 +267,20 @@ function Filters() {
       if (!prevSet.has(t)) recordGalleryFilterInputHistoryEntry(t);
     }
     prevTokensRef.current = next;
+    if (editedToken && !next.includes(editedToken)) setEditedToken(null);
     setPartialFilters((p) => ({ ...p, filterTokens: next }));
+  };
+
+  const pillEditing: PillEditing = {
+    token: editedToken,
+    start: setEditedToken,
+    save: (token, edited) => {
+      setEditedToken(null);
+      const { filterTokens } = partialFilters;
+      const next = replaceToken(filterTokens, token, edited);
+      if (next !== filterTokens) onTokensChange(next.map((t) => ({ label: t, value: t })));
+    },
+    focusSearch: () => selectRef.current?.focus(),
   };
 
   const clearAll = useCallback(() => {
@@ -348,8 +427,12 @@ function Filters() {
           isFocused ? "neo-rs-control--focused" : "",
         ].join(" "),
       valueContainer: () => "flex flex-1 flex-wrap gap-1 py-0.5",
-      multiValue: () => "badge badge-primary gap-1 max-w-full",
-      multiValueLabel: () => "text-xs font-medium truncate",
+      multiValue: ({ isFocused }: { isFocused: boolean }) =>
+        cn(
+          "badge badge-primary max-w-full gap-1 -outline-offset-4 outline-primary-content",
+          isFocused && "outline-2",
+        ),
+      multiValueLabel: () => "cursor-text truncate text-xs font-medium",
       multiValueRemove: () =>
         "hover:bg-primary-focus rounded-[var(--wp-radius-sm)] px-0.5 text-base leading-none opacity-70 hover:opacity-100",
       input: () => "min-w-[8ch] flex-1 bg-transparent text-sm outline-none",
@@ -435,41 +518,49 @@ function Filters() {
             {/* react-select input */}
             <div className="min-w-0 flex-1">
               <FilterInputNameContext.Provider value={filterInputName}>
-                <CreatableSelect<TokenOption, true>
-                  key={`gf-select-${inputHistoryTick}`}
-                  ref={selectRef}
-                  inputId={reactSelectId}
-                  instanceId={reactSelectId}
-                  isMulti
-                  unstyled
-                  components={{
-                    Input: GalleryFilterInput,
-                    DropdownIndicator: () => null,
-                    IndicatorSeparator: () => null,
-                    IndicatorsContainer: () => null,
-                  }}
-                  menuPortalTarget={typeof document !== "undefined" ? document.body : undefined}
-                  menuPosition="fixed"
-                  styles={{
-                    menuPortal: (base) => ({ ...base, zIndex: 10000 }),
-                  }}
-                  classNames={filterSelectClassNames}
-                  formatCreateLabel={(inputValue) => `Add "${inputValue}"`}
-                  isValidNewOption={(inputValue) => inputValue.trim().length > 0}
-                  placeholder={TOKEN_PLACEHOLDER}
-                  options={selectOptions}
-                  value={tokenValue}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape" && !selectRef.current?.props.menuIsOpen) {
-                      clearGallerySelection();
-                    }
-                  }}
-                  onInputChange={(v) => setFilterInput(v)}
-                  onChange={(opts) => onTokensChange(opts as MultiValue<TokenOption>)}
-                  closeMenuOnSelect={false}
-                  filterOption={null}
-                  noOptionsMessage={() => null}
-                />
+                <PillEditingContext.Provider value={pillEditing}>
+                  <CreatableSelect<TokenOption, true>
+                    key={`gf-select-${inputHistoryTick}`}
+                    ref={selectRef}
+                    inputId={reactSelectId}
+                    instanceId={reactSelectId}
+                    isMulti
+                    unstyled
+                    components={{
+                      Input: GalleryFilterInput,
+                      MultiValueLabel: PillLabel,
+                      DropdownIndicator: () => null,
+                      IndicatorSeparator: () => null,
+                      IndicatorsContainer: () => null,
+                    }}
+                    menuPortalTarget={typeof document !== "undefined" ? document.body : undefined}
+                    menuPosition="fixed"
+                    styles={{
+                      menuPortal: (base) => ({ ...base, zIndex: 10000 }),
+                    }}
+                    classNames={filterSelectClassNames}
+                    formatCreateLabel={(inputValue) => `Add "${inputValue}"`}
+                    isValidNewOption={(inputValue) => inputValue.trim().length > 0}
+                    placeholder={TOKEN_PLACEHOLDER}
+                    options={selectOptions}
+                    value={tokenValue}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && !selectRef.current?.props.menuIsOpen) {
+                        clearGallerySelection();
+                      }
+                      const focusedPill = selectRef.current?.state.focusedValue;
+                      if (e.key === "Enter" && focusedPill) {
+                        e.preventDefault();
+                        setEditedToken(focusedPill.value);
+                      }
+                    }}
+                    onInputChange={(v) => setFilterInput(v)}
+                    onChange={(opts) => onTokensChange(opts as MultiValue<TokenOption>)}
+                    closeMenuOnSelect={false}
+                    filterOption={null}
+                    noOptionsMessage={() => null}
+                  />
+                </PillEditingContext.Provider>
               </FilterInputNameContext.Provider>
             </div>
 

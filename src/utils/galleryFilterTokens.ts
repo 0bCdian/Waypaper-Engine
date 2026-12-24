@@ -64,6 +64,12 @@ export function upsertNearToken(tokens: string[], hex: string, maxDeltaE: number
   return [...kept, `near:${normalized}~${maxDeltaE}`];
 }
 
+export function replaceToken(tokens: string[], token: string, edited: string): string[] {
+  const next = edited.trim();
+  if (!next || next === token || !tokens.includes(token)) return tokens;
+  return [...new Set(tokens.map((t) => (t === token ? next : t)))];
+}
+
 export function parseGalleryFilterTokens(tokens: string[]): ParsedGalleryTokens {
   const searchParts: string[] = [];
   const tags: string[] = [];
