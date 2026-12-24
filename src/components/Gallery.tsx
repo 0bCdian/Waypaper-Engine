@@ -7,10 +7,14 @@ import { useImagesStore } from "../stores/images";
 import { useFoldersStore } from "../stores/foldersStore";
 import { galleryHasActiveFilters } from "../utils/galleryFilterTokens";
 import { collectDroppedPaths, importMediaDrop, downloadAndImportUrls } from "../utils/galleryDrop";
+import { useDragStore } from "../stores/dragStore";
 import { useDropZone } from "../hooks/useDropZone";
 import { UrlImportWarningModal } from "./UrlImportWarningModal";
 import AddImagesCard from "./AddImagesCard";
+import AppDragDropProvider from "./AppDragDropProvider";
 import PaginatedGallery from "./PaginatedGallery";
+import { useLiveWallpaperStore } from "../stores/liveWallpaperStore";
+import { useMonitorStore } from "../stores/monitors";
 import Filters from "./Filters";
 import Breadcrumbs from "./Breadcrumbs";
 import Modal, { type ModalHandle } from "./Modal";
@@ -36,6 +40,18 @@ function Gallery() {
     });
     return dispose;
   }, []);
+
+  const monitorsList = useMonitorStore((s) => s.monitorsList);
+  useEffect(() => {
+    const { refresh } = useLiveWallpaperStore.getState();
+    void refresh();
+    const disposeChanged = daemonClient.on("wallpaper_changed", refresh);
+    const disposeReconnected = daemonClient.on("sse_reconnected", refresh);
+    return () => {
+      disposeChanged();
+      disposeReconnected();
+    };
+  }, [monitorsList]);
 
   const folders = useFoldersStore((s) => s.folders);
   const hasActiveFilters = galleryHasActiveFilters(filters);
@@ -77,6 +93,7 @@ function Gallery() {
   }, []);
 
   const { isDragging, handlers } = useDropZone(handleDrop);
+  const isDraggingOut = useDragStore((s) => s.isDraggingOut);
 
   const handleUrlImportConfirm = useCallback(
     (dontShowAgain: boolean) => {
@@ -112,34 +129,34 @@ function Gallery() {
       <div className="h-full flex flex-col items-center justify-center gap-6 p-4">
         <div className="max-w-lg space-y-2 text-center">
           <p className="text-lg font-semibold text-base-content">No images yet</p>
-          <p className="text-sm text-base-content/80">
+          <p className="text-sm text-muted">
             Use the actions below, or drag files or an image URL onto the window to import.
           </p>
         </div>
         <AddImagesCard />
       </div>
     ) : (
-      <div className="h-full flex flex-col overflow-hidden">
-        <Breadcrumbs />
-        <div className="shrink-0" onPointerDown={onMarqueePointerDown}>
-          <Filters />
+      <AppDragDropProvider>
+        <div className="h-full flex flex-col overflow-hidden">
+          <div className="@container shrink-0 border-b border-base-content/10 bg-chrome">
+            <Breadcrumbs />
+            <div onPointerDown={onMarqueePointerDown}>
+              <Filters />
+            </div>
+          </div>
+          <PaginatedGallery
+            onMarqueePointerDown={onMarqueePointerDown}
+            gridRef={gridRef}
+            marqueeRef={marqueeRef}
+          />
         </div>
-        <PaginatedGallery
-          onMarqueePointerDown={onMarqueePointerDown}
-          gridRef={gridRef}
-          marqueeRef={marqueeRef}
-        />
-      </div>
+      </AppDragDropProvider>
     );
 
   return (
-    <div className="h-full flex flex-col overflow-hidden relative" {...handlers}>
-      <div
-        aria-hidden
-        className="wp-paper-grid pointer-events-none absolute inset-0 z-0 bg-base-100"
-      />
+    <div className="h-full flex flex-col overflow-hidden relative bg-stage" {...handlers}>
       <div className="relative z-[1] flex flex-1 min-h-0 flex-col overflow-hidden">
-        {isDragging && (
+        {isDragging && !isDraggingOut && (
           <div className="absolute inset-0 z-[200] flex items-center justify-center bg-base-300/80 backdrop-blur-sm pointer-events-none">
             <div className="flex flex-col items-center gap-4 p-8 rounded-xl border-2 border-dashed border-primary">
               <svg
@@ -159,9 +176,7 @@ function Gallery() {
               <span className="text-2xl font-bold text-primary">
                 Drop images or folders to import
               </span>
-              <span className="text-sm text-base-content/60">
-                JPG, PNG, GIF, WebP, BMP, SVG, or folders
-              </span>
+              <span className="text-sm text-muted">JPG, PNG, GIF, WebP, BMP, SVG, or folders</span>
             </div>
           </div>
         )}
@@ -175,16 +190,17 @@ function Gallery() {
           onCancel={() => setPendingUrls([])}
         />
 
-        <Modal ref={shadertoyModalRef} onClose={handleCancelShadertoy} showCloseButton={false}>
-          <h3 className="font-semibold text-lg mb-2">Shadertoy JSON detected</h3>
-          <p className="text-sm text-base-content/70 mb-6">
-            This looks like a Shadertoy export. Open it in Shader Studio?
-          </p>
-          <div className="flex gap-3 justify-end">
-            <button className="btn btn-ghost btn-sm" onClick={handleCancelShadertoy}>
+        <Modal
+          ref={shadertoyModalRef}
+          title="Shadertoy JSON detected"
+          onClose={handleCancelShadertoy}
+        >
+          <p className="text-muted">Open it in Shader Studio?</p>
+          <div className="modal-action">
+            <button type="button" className="btn btn-ghost" onClick={handleCancelShadertoy}>
               Cancel
             </button>
-            <button className="btn btn-primary btn-sm" onClick={handleOpenInShaderStudio}>
+            <button type="button" className="btn btn-primary" onClick={handleOpenInShaderStudio}>
               Open in Shader Studio
             </button>
           </div>

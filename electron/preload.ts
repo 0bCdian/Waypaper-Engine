@@ -2,13 +2,11 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type {
   CreatePlaylistRequest,
   EventType,
-  ExtractVideoPaletteRequest,
   ImageQueryParams,
   MonitorMode,
   UnifiedConfig,
   UpdateImageRequest,
   UpdatePlaylistRequest,
-  VideoLoopExportRequest,
 } from "./daemon-go-types";
 import type { MultipassPayload } from "../src/shaderStudio/buildWallpaperPackage";
 import type { DaemonRequest, DaemonResponse } from "./ipc-types";
@@ -26,16 +24,10 @@ function invokeWrapped<T>(channel: string, ...args: unknown[]): Promise<T> {
 
 const electronAPI = {
   goDaemon: {
-    getCapabilities: () => invoke({ type: "get_capabilities" }),
-
     getImages: (params?: ImageQueryParams) => invoke({ type: "get_images", params }),
     getImage: (id: number) => invoke({ type: "get_image", id }),
     ensureBrowserPreview: (id: number, force?: boolean) =>
       invoke({ type: "ensure_browser_preview", id, force }),
-    videoLoopExport: (id: number, body: VideoLoopExportRequest) =>
-      invoke({ type: "video_loop_export", id, body }),
-    extractVideoPalette: (id: number, body: ExtractVideoPaletteRequest) =>
-      invoke({ type: "extract_video_palette", id, body }),
     importImages: (paths: string[], folderID?: number | null) =>
       invoke({ type: "import_images", paths, folder_id: folderID }),
     importWebWallpaper: (path: string, folderID?: number | null) =>
@@ -74,6 +66,8 @@ const electronAPI = {
     pausePlaylist: (id: number) => invoke({ type: "pause_playlist", id }),
     resumePlaylist: (id: number) => invoke({ type: "resume_playlist", id }),
     nextPlaylistImage: (id: number) => invoke({ type: "next_playlist_image", id }),
+    jumpToPlaylistImage: (id: number, image_id: number) =>
+      invoke({ type: "jump_to_playlist_image", id, image_id }),
     previousPlaylistImage: (id: number) => invoke({ type: "previous_playlist_image", id }),
     getActivePlaylists: () => invoke({ type: "get_active_playlists" }),
 
@@ -90,6 +84,8 @@ const electronAPI = {
       invoke({ type: "move_images_to_folder", image_ids: imageIds, folder_id: folderId }),
 
     getMonitors: () => invoke({ type: "get_monitors" }),
+
+    getThemes: () => invoke({ type: "get_themes" }),
 
     getConfig: () => invoke({ type: "get_config" }),
     updateConfig: (config: Partial<UnifiedConfig>) => invoke({ type: "update_config", config }),
@@ -197,20 +193,10 @@ const electronAPI = {
     failed: number;
   }> => invokeWrapped("export-wallpapers-to-folder", items),
 
-  // YOUTUBE DOWNLOAD (background job in main; survives renderer route changes)
-  checkYtDlp: (): Promise<{ available: boolean }> => invokeWrapped("check-yt-dlp"),
+  copyFiles: (paths: string[]) => invokeWrapped<void>("copy-files", paths),
 
-  startYoutubeDownload: (url: string): Promise<{ jobId: string }> =>
-    invokeWrapped("youtube-download-start", { url }),
-
-  cancelYoutubeDownload: (jobId: string): Promise<{ canceled: boolean }> =>
-    invokeWrapped("youtube-download-cancel", { jobId }),
-
-  onYoutubeDownloadEvent: (callback: (event: unknown) => void): (() => void) => {
-    const wrapper = (_: Electron.IpcRendererEvent, data: unknown) => callback(data);
-    ipcRenderer.on("youtube-download-event", wrapper);
-    return () => ipcRenderer.removeListener("youtube-download-event", wrapper);
-  },
+  startFileDrag: (payload: { paths: string[]; icon: string; scaleFactor: number }) =>
+    invokeWrapped<void>("start-file-drag", payload),
 
   // LOGGING
   logToMain: (

@@ -18,10 +18,10 @@ import (
 	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/handler/healthhandler"
 	"waypaper-engine/daemon/internal/handler/httpjson"
-	"waypaper-engine/daemon/internal/handler/imageshandler"
 	"waypaper-engine/daemon/internal/handler/wallpaperhandler"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/themes"
 )
 
 var apiTypes = []namedType{
@@ -34,7 +34,6 @@ var apiTypes = []namedType{
 	{"Image", reflect.TypeFor[store.Image]()},
 	{"WebMeta", reflect.TypeFor[store.WebMeta]()},
 	{"WebCapabilities", reflect.TypeFor[store.WebCapabilities]()},
-	{"ExtractVideoPaletteResult", reflect.TypeFor[imageshandler.ExtractVideoPaletteResponse]()},
 	{"Folder", reflect.TypeFor[store.Folder]()},
 
 	{"Playlist", reflect.TypeFor[store.Playlist]()},
@@ -68,6 +67,8 @@ var apiTypes = []namedType{
 	{"MpvpaperConfig", reflect.TypeFor[mpvpaper.Config]()},
 	{"SwaybgConfig", reflect.TypeFor[swaybg.Config]()},
 	{"WalQtConfig", reflect.TypeFor[walqt.Config]()},
+
+	{"UserTheme", reflect.TypeFor[themes.Theme]()},
 }
 
 func main() {

@@ -1,9 +1,9 @@
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { useDroppable } from "@dnd-kit/react";
-import { LayoutGroup, m } from "framer-motion";
-import type { ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, m } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { cn } from "../utils/cn";
+import { clearGallerySelection } from "../utils/folderNavigation";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
 import openImagesStore from "../hooks/useOpenImages";
@@ -11,7 +11,6 @@ import { useShallow } from "zustand/react/shallow";
 
 import { useMonitorStore } from "../stores/monitors";
 import type { openFileAction } from "../../shared/types";
-import type { PLAYLIST_TYPES_TYPE } from "../../shared/types/playlist";
 import { useSetLastActivePlaylist } from "../hooks/useSetLastActivePlaylist";
 import { useInlineRename } from "../hooks/useInlineRename";
 import { useViewportCompactHeight } from "../hooks/useViewportCompactHeight";
@@ -20,7 +19,7 @@ import { useDragStore } from "../stores/dragStore";
 import type { DropTargetData } from "../stores/dragStore";
 import { useModalStore } from "../stores/modalStore";
 import { useActivePlaylistStore } from "../stores/activePlaylistStore";
-import { miniPlaylistStripTileWidths } from "../utils/playlistMiniCardLayout";
+import { STRIP_TRANSITION, miniPlaylistStripTileWidths } from "../utils/playlistMiniCardLayout";
 import { playlistGalleryDragAddsImages } from "../utils/playlistGalleryDrag";
 
 import MiniPlaylistCard from "./MiniPlaylistCard";
@@ -35,68 +34,52 @@ async function stopPlaylistSilent(playlistId: number) {
   }
 }
 
-/** Opening gap in the strip while dragging gallery/folder — mirrors sortable shift timing (see MiniPlaylistCard layout). */
-function PlaylistGalleryInsertionGhost({
+function InsertionGap({
   viewportCompact,
-  playlistType,
+  hasCaption,
+  order,
+  layoutKey,
 }: {
   viewportCompact: boolean;
-  playlistType: PLAYLIST_TYPES_TYPE;
+  hasCaption: boolean;
+  order: number;
+  layoutKey: string;
 }) {
-  const widths = miniPlaylistStripTileWidths(viewportCompact);
-  const needsCaptionSpace = playlistType === "time_of_day" || playlistType === "day_of_week";
-
   return (
     <m.div
-      layout
-      transition={{
-        layout: {
-          duration: 0.25,
-          ease: [0.25, 1, 0.5, 1],
-        },
-      }}
+      layout="position"
+      layoutDependency={layoutKey}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={STRIP_TRANSITION}
+      style={{ order }}
       className="shrink-0 self-end"
+      aria-hidden
     >
-      <div className={cn("mx-1 mb-2 flex flex-col justify-end", widths)}>
-        <div
-          className={cn(
-            "aspect-[3/2] w-full border-2 border-dashed border-primary/60 bg-primary/10 shadow-inner",
-            "rounded-[var(--wp-radius-sm)] border-[var(--wp-border-color)]",
-          )}
-          aria-hidden
-        />
-        {needsCaptionSpace ? <div className="h-9 min-h-[2.25rem] shrink-0" aria-hidden /> : null}
+      <div className={cn("mx-1 mb-2", miniPlaylistStripTileWidths(viewportCompact))}>
+        <div className="aspect-[3/2] w-full rounded-[var(--wp-radius-md)] border-2 border-dashed border-primary/60 bg-primary/10" />
+        {hasCaption && <div className="h-9" />}
       </div>
     </m.div>
   );
 }
 
-function PlaylistAppendTailDropZone({ insertIndex }: { insertIndex: number }) {
-  const appendTailDisabled = useDragStore((s) => {
-    if (!s.isDragging) return true;
-    if (s.dragType === "playlist-item") return true;
-    if (s.dragType === "image" || s.dragType === "folder") {
-      return !playlistGalleryDragAddsImages(s.dragType, s.dragIds);
-    }
-    return true;
-  });
-  const dropData = useMemo<DropTargetData>(
-    () => ({ type: "playlist-item", insertIndex }),
-    [insertIndex],
-  );
-  const { ref } = useDroppable({
-    id: "playlist-append-tail",
-    data: dropData,
-    /** Prefer this zone over strip tiles when dropping gallery/folder (cards stay Normal). */
-    collisionPriority: CollisionPriority.High,
-    disabled: appendTailDisabled,
-  });
+const NO_IDS: number[] = [];
+
+function ButtonIcon({ path }: { path: string }) {
   return (
-    <div
-      ref={ref}
-      className="min-h-[5rem] min-w-[72px] grow shrink-0 basis-[72px] self-end"
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4"
       aria-hidden
-    />
+    >
+      <path d={path} />
+    </svg>
   );
 }
 
@@ -187,7 +170,7 @@ function PlaylistTrack() {
         const el = root.querySelector<HTMLElement>(`[data-playlist-image-id="${String(oneShot)}"]`);
         if (el) {
           el.scrollIntoView({
-            inline: "center",
+            inline: "nearest",
             block: "nearest",
             behavior: "smooth",
           });
@@ -209,7 +192,6 @@ function PlaylistTrack() {
         block: "nearest",
         behavior: "smooth",
       });
-      activeEl.focus({ preventScroll: true });
     });
     return () => {
       if (scrollRafRef.current != null) {
@@ -224,7 +206,6 @@ function PlaylistTrack() {
     activePlaylist?.current_image_id,
     activePlaylist?.current_index,
     activePlaylist?.paused,
-    playlistImageIdsKey,
     clearStripScrollIntent,
   ]);
 
@@ -276,71 +257,24 @@ function PlaylistTrack() {
     }
   }, [playlist.images, imagesMap]);
 
-  const playlistGalleryInsertPreviewAt = useDragStore((s) =>
-    s.isDragging && (s.dragType === "image" || s.dragType === "folder")
-      ? (s.overDropTarget?.playlistInsertPreviewAt ?? null)
-      : null,
-  );
+  const insertAt = useDragStore((s) => s.insertAt);
+  const liftedIds = useDragStore((s) => (s.dragType === "playlist-item" ? s.dragIds : NO_IDS));
 
-  const playlistStripChildren = useMemo(() => {
-    const len = playlist.images.length;
-    const lastIdx = len - 1;
-    const rows: ReactNode[] = [];
-    playlist.images.forEach((img, index) => {
-      if (playlistGalleryInsertPreviewAt === index) {
-        rows.push(
-          <PlaylistGalleryInsertionGhost
-            key={`gallery-drop-insert-before-${img.image_id}`}
-            viewportCompact={viewportCompact}
-            playlistType={playlist.configuration.type}
-          />,
-        );
-      }
-      const isLast =
-        playlist.configuration.type === "time_of_day"
-          ? lastAddedImageID === img.image_id
-          : index === lastIdx;
-      const isCurrentTrack =
-        isThisPlaylistActive && activePlaylist?.current_image_id === img.image_id;
-      rows.push(
-        <MiniPlaylistCard
-          key={img.image_id}
-          isLast={isLast}
-          reorderSortingCriteria={reorderSortingCriteria}
-          type={playlist.configuration.type}
-          index={index}
-          playlistImage={img}
-          isCurrentTrack={isCurrentTrack}
-          viewportCompact={viewportCompact}
-        />,
-      );
+  const { cards, layoutKey } = useMemo(() => {
+    let slot = 0;
+    const cards = playlist.images.map((img, index) => {
+      const isLifted = liftedIds.includes(img.image_id);
+      return { img, index, isLifted, slot: isLifted ? slot : slot++ };
     });
-    if (playlistGalleryInsertPreviewAt === len && len > 0) {
-      rows.push(
-        <PlaylistGalleryInsertionGhost
-          key="gallery-drop-insert-end"
-          viewportCompact={viewportCompact}
-          playlistType={playlist.configuration.type}
-        />,
-      );
-    }
-    return rows;
-  }, [
-    playlist.images,
-    playlist.configuration.type,
-    playlistGalleryInsertPreviewAt,
-    viewportCompact,
-    reorderSortingCriteria,
-    isThisPlaylistActive,
-    activePlaylist?.current_image_id,
-    lastAddedImageID,
-  ]);
+    return { cards, layoutKey: [playlistImageIdsKey, liftedIds.join(), insertAt].join("|") };
+  }, [playlist.images, playlistImageIdsKey, liftedIds, insertAt]);
+
+  const { type } = playlist.configuration;
 
   const dropData = useMemo<DropTargetData>(() => ({ type: "playlist" }), []);
   const { ref: playlistDropRef, isDropTarget } = useDroppable({
     id: "playlist-drop",
     data: dropData,
-    /** Let per-card sortable targets win so reorder resolves to `playlist-item`, not this strip. */
     collisionPriority: CollisionPriority.Lowest,
   });
 
@@ -352,9 +286,8 @@ function PlaylistTrack() {
   );
   const showDropIndicator = isDropTarget && showGalleryPlaylistDropChrome;
 
-  const btnClass = viewportCompact
-    ? "btn btn-xs btn-primary rounded-[var(--wp-radius-md)] uppercase"
-    : "btn btn-sm btn-primary rounded-[var(--wp-radius-md)] uppercase";
+  const btnBase = cn("btn rounded-[var(--wp-radius-md)]", viewportCompact ? "btn-xs" : "btn-sm");
+  const btnClass = cn(btnBase, "btn-control");
   /* Horizontal scroll lives on a block wrapper — do NOT use flex + items-end on that same node:
    * when a horizontal scrollbar appears it shrinks the scrollport height and flex-end shifts every
    * card upward (vertical jump). Inner row handles alignment; outer only scrolls on X.
@@ -369,15 +302,7 @@ function PlaylistTrack() {
         )
       : "";
 
-  const editCardClass = cn(
-    "flex flex-col gap-3 [@media(max-height:1080px)]:gap-2",
-    "neo-playlist-toolbar",
-    "rounded-[var(--wp-radius-lg)] border border-base-content/10 bg-base-100/60 p-3 shadow-sm backdrop-blur-[2px] [@media(max-height:1080px)]:p-2",
-  );
-
-  const dangerBtnClass = viewportCompact
-    ? "btn btn-xs btn-error rounded-[var(--wp-radius-md)] uppercase"
-    : "btn btn-sm btn-error rounded-[var(--wp-radius-md)] uppercase";
+  const editCardClass = "neo-playlist-toolbar @container";
 
   return (
     <div
@@ -389,22 +314,25 @@ function PlaylistTrack() {
       {isThisPlaylistActive && <PlaylistController />}
 
       <div className={editCardClass}>
-        <div className="flex w-full min-w-0 items-center justify-between gap-3 [@media(max-height:1080px)]:gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-[0.6rem] font-[family-name:var(--font-display)] font-semibold uppercase tracking-[0.18em] text-base-content/50">
-              Edit Track
-            </span>
+            {playlist.images.length === 0 && (
+              <span className="text-lg font-bold font-[family-name:var(--font-display)] tracking-tight">
+                Playlist
+              </span>
+            )}
             {playlist.images.length > 0 &&
               (rename.isRenaming ? (
                 <input
                   ref={rename.renameInputRef}
                   type="text"
                   aria-label="Playlist name"
-                  className="input input-sm min-w-0 font-bold font-[family-name:var(--font-display)] uppercase tracking-tight"
+                  className="input input-sm min-w-0 font-bold font-[family-name:var(--font-display)] tracking-tight"
                   value={rename.renameName}
                   onChange={(e) => rename.setRenameName(e.target.value)}
                   onBlur={() => void rename.submitRename()}
                   onKeyDown={(e) => {
+                    e.stopPropagation();
                     if (e.key === "Enter") rename.renameInputRef.current?.blur();
                     else if (e.key === "Escape") rename.cancelRename();
                   }}
@@ -414,7 +342,7 @@ function PlaylistTrack() {
                   type="button"
                   onClick={rename.startRename}
                   title="Click to rename"
-                  className="min-w-0 cursor-text truncate rounded-[var(--wp-radius-sm)] text-left text-lg font-bold font-[family-name:var(--font-display)] uppercase tracking-tight text-base-content hover:bg-base-content/10 lg:text-xl [@media(max-height:1080px)]:text-base [@media(max-height:1080px)]:lg:text-lg"
+                  className="min-w-0 cursor-text truncate rounded-[var(--wp-radius-sm)] text-left text-lg font-bold font-[family-name:var(--font-display)] tracking-tight text-base-content hover:bg-base-content/10 lg:text-xl [@media(max-height:1080px)]:text-base [@media(max-height:1080px)]:lg:text-lg"
                 >
                   {playlist.name?.trim() || "Unnamed Playlist"} ({playlist.images.length})
                 </button>
@@ -427,12 +355,11 @@ function PlaylistTrack() {
               />
             )}
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 [@media(max-height:1080px)]:gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
             <div className="dropdown dropdown-top">
-              <button type="button" tabIndex={0} className={btnClass}>
+              <button type="button" tabIndex={0} className={cn(btnBase, "btn-primary")}>
+                <ButtonIcon path="M12 5v14M5 12h14" />
                 Add images
               </button>
               <ul className="menu dropdown-content z-10 mb-1 w-52 bg-base-100 p-2 shadow-sm">
@@ -475,15 +402,18 @@ function PlaylistTrack() {
               </ul>
             </div>
             <button
+              title="Load playlist"
               type="button"
               onClick={() => {
                 useModalStore.getState().open("LoadPlaylistModal");
               }}
               className={btnClass}
             >
-              Load Playlist
+              <ButtonIcon path="M4 6h16M4 12h10M4 18h10M18 11v8l4-4z" />
+              <span className="@max-4xl:sr-only">Load Playlist</span>
             </button>
             <button
+              title="Random Image"
               type="button"
               onClick={() => {
                 const monitor =
@@ -494,45 +424,52 @@ function PlaylistTrack() {
               }}
               className={btnClass}
             >
-              Random Image
+              <ButtonIcon path="M4 7h3c5 0 5 10 10 10h3M4 17h3c1.7 0 2.8-1.1 3.7-2.5M13.3 9.5C14.2 8.1 15.3 7 17 7h3M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" />
+              <span className="@max-4xl:sr-only">Random Image</span>
             </button>
-          </div>
 
-          {playlist.images.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  useModalStore.getState().open("savePlaylistModal");
-                }}
-                className={isDirty ? `${btnClass} btn-warning animate-pulse` : btnClass}
-              >
-                {isDirty ? "Save*" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  useModalStore.getState().open("playlistConfigurationModal");
-                }}
-                className={btnClass}
-              >
-                Configure
-              </button>
-              <button
-                type="button"
-                className={dangerBtnClass}
-                onClick={async () => {
-                  if (playlist.id) {
-                    await stopPlaylistSilent(playlist.id);
-                  }
-                  clearPlaylist();
-                  useActivePlaylistStore.getState().clear();
-                }}
-              >
-                Clear
-              </button>
-            </div>
-          )}
+            {playlist.images.length > 1 && (
+              <>
+                <button
+                  title="Save"
+                  type="button"
+                  onClick={() => {
+                    useModalStore.getState().open("savePlaylistModal");
+                  }}
+                  className={isDirty ? cn(btnBase, "btn-primary") : btnClass}
+                >
+                  <ButtonIcon path="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" />
+                  <span className="@max-4xl:sr-only">Save</span>
+                </button>
+                <button
+                  title="Configure"
+                  type="button"
+                  onClick={() => {
+                    useModalStore.getState().open("playlistConfigurationModal");
+                  }}
+                  className={btnClass}
+                >
+                  <ButtonIcon path="M4 8h8M18 8h2M4 16h2M12 16h8M12 8a3 3 0 106 0 3 3 0 10-6 0M6 16a3 3 0 106 0 3 3 0 10-6 0" />
+                  <span className="@max-4xl:sr-only">Configure</span>
+                </button>
+                <button
+                  title="Clear"
+                  type="button"
+                  className={cn(btnClass, "[&>svg]:text-error")}
+                  onClick={async () => {
+                    if (playlist.id) {
+                      await stopPlaylistSilent(playlist.id);
+                    }
+                    clearPlaylist();
+                    useActivePlaylistStore.getState().clear();
+                  }}
+                >
+                  <ButtonIcon path="M6 6l12 12M18 6L6 18" />
+                  <span className="@max-4xl:sr-only">Clear</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -544,25 +481,69 @@ function PlaylistTrack() {
       >
         {showDropIndicator && playlist.images.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-sm font-medium text-primary">Drop to add to playlist</span>
+            <svg
+              className="size-7 text-primary"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
           </div>
         )}
-        <div
+        <m.div
+          layoutScroll
+          data-playlist-strip=""
           ref={trackScrollRef}
+          onClick={(e) => {
+            if (!(e.target as Element).closest("[data-playlist-image-id]")) clearGallerySelection();
+          }}
           style={playlist.images.length > 0 ? { scrollbarGutter: "stable" } : undefined}
-          className={cn("w-full min-w-0", trackScrollOuterClass)}
+          className={cn("relative w-full min-w-0", trackScrollOuterClass)}
         >
-          {playlist.images.length > 0 ? (
-            <div className="flex min-w-full items-end">
-              <LayoutGroup
-                id={playlist.id != null ? `playlist-strip-${playlist.id}` : "playlist-strip-local"}
-              >
-                <div className="flex min-w-min items-end">{playlistStripChildren}</div>
-              </LayoutGroup>
-              <PlaylistAppendTailDropZone insertIndex={playlist.images.length} />
-            </div>
-          ) : null}
-        </div>
+          <div className="flex min-w-full items-end">
+            <LayoutGroup
+              id={playlist.id != null ? `playlist-strip-${playlist.id}` : "playlist-strip-local"}
+            >
+              <div className="flex min-w-min items-end">
+                <AnimatePresence initial={false}>
+                  {cards.map(({ img, index, isLifted, slot }) => (
+                    <MiniPlaylistCard
+                      key={img.image_id}
+                      isLast={
+                        type === "time_of_day"
+                          ? lastAddedImageID === img.image_id
+                          : index === cards.length - 1
+                      }
+                      reorderSortingCriteria={reorderSortingCriteria}
+                      type={type}
+                      index={index}
+                      playlistImage={img}
+                      isCurrentTrack={
+                        isThisPlaylistActive && activePlaylist?.current_image_id === img.image_id
+                      }
+                      viewportCompact={viewportCompact}
+                      isLifted={isLifted}
+                      order={insertAt === null ? undefined : slot * 2 + 1}
+                      layoutKey={layoutKey}
+                    />
+                  ))}
+                </AnimatePresence>
+                {insertAt !== null && cards.length > 0 && (
+                  <InsertionGap
+                    viewportCompact={viewportCompact}
+                    hasCaption={type === "time_of_day" || type === "day_of_week"}
+                    order={insertAt * 2}
+                    layoutKey={layoutKey}
+                  />
+                )}
+              </div>
+            </LayoutGroup>
+          </div>
+        </m.div>
       </div>
     </div>
   );

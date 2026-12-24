@@ -152,7 +152,7 @@ export const DaemonStatusComponent: React.FC<DaemonStatusComponentProps> = ({ cl
         <div className="card-body">
           <div className="flex items-center justify-center">
             <div className="loading loading-spinner loading-sm"></div>
-            <span className="ml-2 text-sm text-base-content/60">Loading daemon status…</span>
+            <span className="ml-2 text-sm text-muted">Loading daemon status…</span>
           </div>
         </div>
       </div>
@@ -194,7 +194,7 @@ export const DaemonStatusComponent: React.FC<DaemonStatusComponentProps> = ({ cl
         {/* Status details */}
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-base-content/70">Last checked:</span>
+            <span className="text-muted">Last checked:</span>
             <span className="text-base-content">{formatLastChecked(status.lastChecked)}</span>
           </div>
 

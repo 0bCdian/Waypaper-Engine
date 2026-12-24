@@ -1,5 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useImagesStore } from "../stores/images";
+import { useFoldersStore } from "../stores/foldersStore";
+import { clearGallerySelection } from "../utils/folderNavigation";
 import { shouldBlockGalleryMarqueeStart } from "../utils/galleryMarqueeStart";
 
 type MarqueeBox = { x1: number; y1: number; x2: number; y2: number };
@@ -134,12 +136,17 @@ export function useGalleryMarquee() {
         const bottom = Math.max(origin.y, docY2);
         const w = right - left;
         const h = bottom - top;
-        if (w < 4 && h < 4) return;
+        if (w < 4 && h < 4) {
+          if (!shiftDuringMarqueeRef.current) clearGallerySelection();
+          return;
+        }
 
         const selRect = { left, top, right, bottom };
         const roots = gridRef.current.querySelectorAll<HTMLElement>("[data-gallery-image-root]");
+        const folderCards = gridRef.current.querySelectorAll<HTMLElement>("[data-folder-card]");
         const hitIds = new Set<number>();
-        for (const root of roots) {
+        const hitFolderIds = new Set<number>();
+        for (const root of [...roots, ...folderCards]) {
           const r = root.getBoundingClientRect();
           // Convert image viewport rect → document coordinates to match selRect
           const imgDoc = {
@@ -149,6 +156,7 @@ export function useGalleryMarquee() {
             bottom: r.bottom + scrollTop,
           };
           if (rectsIntersect(imgDoc as DOMRect, selRect)) {
+            if (root.dataset.folderId) hitFolderIds.add(Number(root.dataset.folderId));
             const id = Number(root.dataset.imageId);
             if (Number.isFinite(id)) hitIds.add(id);
           }
@@ -160,6 +168,11 @@ export function useGalleryMarquee() {
             ? new Set([...prevSel, ...hitIds])
             : hitIds;
         setSelectedImages(nextSel);
+        useFoldersStore.setState(({ selectedFolderIds }) => ({
+          selectedFolderIds: shiftDuringMarqueeRef.current
+            ? new Set([...selectedFolderIds, ...hitFolderIds])
+            : hitFolderIds,
+        }));
       };
 
       window.addEventListener("pointermove", onMove);

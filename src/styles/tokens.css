@@ -1,40 +1,39 @@
 /* Waypaper design token layer — sits on top of DaisyUI, below components */
+@property --wp-gallery-min-col {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 192px;
+}
+
 :root {
   /* UI Scale — set by designSystemStore; components opt-in via --wp-text-* tokens */
   --wp-font-scale: 1;
 
   /* Text role tokens (scaled) */
   --wp-text-xs: calc(0.75rem * var(--wp-font-scale));
-  --wp-text-sm: calc(0.875rem * var(--wp-font-scale));
-  --wp-text-base: calc(1rem * var(--wp-font-scale));
-  --wp-text-lg: calc(1.125rem * var(--wp-font-scale));
-  --wp-text-xl: calc(1.25rem * var(--wp-font-scale));
-  --wp-text-2xl: calc(1.5rem * var(--wp-font-scale));
 
   /* Muted text — semantic replacements for ad-hoc opacity-60/50 usage */
-  --wp-text-muted: oklch(from var(--color-base-content) l c h / 0.72);
-  --wp-text-faint: oklch(from var(--color-base-content) l c h / 0.55);
+  --wp-text-muted: oklch(from var(--color-base-content) l c h / var(--wp-muted-alpha, 0.85));
+  --wp-text-faint: oklch(from var(--color-base-content) l c h / var(--wp-faint-alpha, 0.75));
 
-  /* Spacing scale */
-  --wp-space-1: 4px;
   --wp-space-2: 8px;
-  --wp-space-3: 12px;
-  --wp-space-4: 16px;
-  --wp-space-5: 24px;
-  --wp-space-6: 32px;
-  --wp-space-7: 48px;
 
   /* Radius */
   --wp-radius-sm: 6px;
   --wp-radius-md: 10px;
   --wp-radius-lg: 14px;
-  --wp-radius-xl: 20px;
 
   /* Surfaces — derived from DaisyUI base tokens */
-  --wp-surface-1: color-mix(in oklch, var(--color-base-100) 100%, transparent);
   --wp-surface-2: color-mix(in oklch, var(--color-base-100) 92%, var(--color-base-content) 8%);
   --wp-surface-3: color-mix(in oklch, var(--color-base-100) 84%, var(--color-base-content) 16%);
   --wp-hairline: color-mix(in oklch, var(--color-base-content) 12%, transparent);
+  --wp-stage: color-mix(in oklab, var(--color-base-100) var(--wp-stage-keep, 86%), black);
+  --wp-chrome: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--color-base-100) 96%, var(--color-base-content)) 93%,
+    var(--color-primary)
+  );
+  --wp-control: color-mix(in oklab, var(--wp-chrome) 86%, var(--color-base-content));
 
   /* Elevation (layered, not flat) */
   --wp-elev-1: 0 1px 0 var(--wp-hairline), 0 1px 2px rgb(0 0 0 / 0.04);
@@ -46,9 +45,7 @@
   /* Motion */
   --wp-dur-fast: 120ms;
   --wp-dur-base: 200ms;
-  --wp-dur-slow: 320ms;
   --wp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --wp-ease-spring: cubic-bezier(0.34, 1.3, 0.64, 1);
 
   /* Mode tokens — modern (default) */
   --wp-border-w: 1px;
@@ -59,18 +56,15 @@
   --wp-display-tracking: -0.01em;
   --wp-display-weight: 700;
 
-  /* Paper grid (gallery, startup) */
-  --wp-paper-grid-size: 24px;
-  --wp-paper-grid-alpha: 0.07;
-
   /* Gallery (PaginatedGallery): column floor + scroll padding — tightened when vertical space is scarce */
-  --wp-gallery-min-col: 16vw;
+  --wp-gallery-min-col: calc(max(12rem, 16vw) * var(--wp-gallery-zoom, 1));
+  --wp-card-scale: clamp(0.6, var(--wp-gallery-min-col) / 12rem, 1);
   --wp-gallery-scroll-padding: 1rem;
 }
 
 @media (max-height: 1080px) {
   :root {
-    --wp-gallery-min-col: 12vw;
+    --wp-gallery-min-col: calc(max(12rem, 12vw) * var(--wp-gallery-zoom, 1));
     --wp-gallery-scroll-padding: 0.625rem;
   }
 }
@@ -82,7 +76,6 @@
   --wp-radius-sm: calc(var(--neo-radius, 0rem) * 0.6);
   --wp-radius-md: var(--neo-radius, 0rem);
   --wp-radius-lg: calc(var(--neo-radius, 0rem) * 1.4);
-  --wp-radius-xl: calc(var(--neo-radius, 0rem) * 2);
 
   /* Borders */
   --wp-border-w: var(--neo-border-width, 4px);
@@ -98,9 +91,6 @@
   --wp-display-case: uppercase;
   --wp-display-tracking: 0.02em;
   --wp-display-weight: 800;
-
-  /* Paper grid — slightly stronger */
-  --wp-paper-grid-alpha: 0.1;
 }
 
 /* Theme switch animation: `document.startViewTransition` in ThemeContext (root snapshot).
@@ -113,65 +103,15 @@
   }
 }
 
-/* Math-paper grid background — used by Gallery and StartupIntro.
-   Color comes from the active palette via --color-base-content;
-   density and intensity are mode-driven via --wp-paper-grid-*. */
-.wp-paper-grid {
-  background-image:
-    radial-gradient(
-      ellipse 80% 60% at 50% 40%,
-      transparent 40%,
-      oklch(from var(--color-base-content) l c h / calc(var(--wp-paper-grid-alpha) * 1.15)) 100%
-    ),
-    linear-gradient(
-      90deg,
-      oklch(from var(--color-base-content) l c h / var(--wp-paper-grid-alpha)) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      oklch(from var(--color-base-content) l c h / var(--wp-paper-grid-alpha)) 1px,
-      transparent 1px
-    );
-  background-size:
-    100% 100%,
-    var(--wp-paper-grid-size) var(--wp-paper-grid-size),
-    var(--wp-paper-grid-size) var(--wp-paper-grid-size);
-  background-repeat: no-repeat, repeat, repeat;
-}
-
-.wp-paper-grid--no-vignette {
-  background-image:
-    linear-gradient(
-      90deg,
-      oklch(from var(--color-base-content) l c h / var(--wp-paper-grid-alpha)) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      oklch(from var(--color-base-content) l c h / var(--wp-paper-grid-alpha)) 1px,
-      transparent 1px
-    );
-  background-size:
-    var(--wp-paper-grid-size) var(--wp-paper-grid-size),
-    var(--wp-paper-grid-size) var(--wp-paper-grid-size);
-  background-repeat: repeat, repeat;
-}
-
 /* ── Component primitives ──────────────────────────────────────── */
 
-.wp-surface {
-  background: var(--color-base-100);
-  color: var(--color-base-content);
-  border-radius: var(--wp-radius-md);
-  border: var(--wp-border-w) solid var(--wp-border-color);
+.card-scaled {
+  zoom: var(--wp-card-scale);
 }
-.wp-surface--elev-1 {
-  box-shadow: var(--wp-elev-1);
-}
-.wp-surface--elev-2 {
-  box-shadow: var(--wp-elev-2);
-}
-.wp-surface--elev-3 {
-  box-shadow: var(--wp-elev-3);
+
+.btn-control {
+  --btn-color: var(--wp-control);
+  --btn-fg: var(--color-base-content);
 }
 
 .wp-card {
@@ -191,36 +131,6 @@
   box-shadow: var(--wp-elev-3);
 }
 
-.wp-btn {
-  border-radius: var(--wp-radius-md);
-  font-family: var(--font-display);
-  font-weight: var(--wp-display-weight);
-  letter-spacing: var(--wp-display-tracking);
-  text-transform: var(--wp-display-case);
-}
-
-.wp-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  color: var(--color-base-content);
-  border: var(--wp-border-w) solid transparent;
-  border-radius: var(--wp-radius-md);
-  cursor: pointer;
-  padding: 6px;
-  transition: background var(--wp-dur-fast) var(--wp-ease-out);
-}
-.wp-icon-btn:hover {
-  background: oklch(from var(--color-base-content) l c h / 0.08);
-}
-.wp-icon-btn--sm {
-  padding: 4px;
-}
-.wp-icon-btn--lg {
-  padding: 8px;
-}
-
 .wp-close-btn {
   display: inline-flex;
   align-items: center;
@@ -233,44 +143,6 @@
   padding: 6px;
   width: 32px;
   height: 32px;
-}
-
-.wp-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: oklch(0 0 0 / 0.4);
-  backdrop-filter: blur(4px);
-  display: grid;
-  place-items: center;
-  z-index: 50;
-}
-.wp-modal {
-  background: var(--color-base-100);
-  color: var(--color-base-content);
-  border-radius: var(--wp-radius-lg);
-  border: var(--wp-border-w) solid var(--wp-border-color);
-  box-shadow: var(--wp-elev-3);
-  padding: 1.5rem;
-  max-width: min(90vw, 32rem);
-  max-height: 90vh;
-  overflow: auto;
-}
-.wp-modal--sm {
-  max-width: min(90vw, 24rem);
-}
-.wp-modal--lg {
-  max-width: min(90vw, 48rem);
-}
-.wp-modal--xl {
-  max-width: min(90vw, 72rem);
-}
-
-.wp-modal__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: -1.5rem -1.5rem 1rem;
-  padding: 1rem 1.5rem;
 }
 
 /* Modal title bar — solid surface; border separates header from body */
@@ -306,11 +178,6 @@
   box-shadow: 2px 2px 0 0 #000;
   font-weight: 700;
   letter-spacing: 0.02em;
-}
-
-/* Wallhaven toolbar: drop vertical hairline separators in neobrutalist — heavy borders carry enough structure */
-[data-design="neobrutalist"] .wp-toolbar-hairline {
-  display: none;
 }
 
 /* Containment: when inside a tinted alert, derive colors from currentColor

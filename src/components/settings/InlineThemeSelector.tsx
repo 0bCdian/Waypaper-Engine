@@ -5,7 +5,7 @@
 import type React from "react";
 import { useCallback, useId, useMemo, useState } from "react";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useUserThemesStore } from "@/stores/userThemesStore";
+import type { Theme } from "@/themes/types";
 import { cn } from "@/utils/cn";
 
 type ToneFilterId = "all" | "light" | "dark";
@@ -92,25 +92,18 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
   const searchId = `${idBase}-search`;
   const toneGroupLabelId = `${idBase}-tone-label`;
 
-  const { currentTheme, setTheme, getAvailableThemes } = useTheme();
-  const builtInThemes = useMemo(() => getAvailableThemes(), [getAvailableThemes]);
-  const userThemes = useUserThemesStore((s) => s.themes);
+  const { currentTheme, currentThemeMeta, setTheme, themes } = useTheme();
 
   const [query, setQuery] = useState("");
   const [tone, setTone] = useState<ToneFilterId>("all");
 
-  const filteredBuiltIn = useMemo(
-    () => filterThemesForPicker(builtInThemes, tone, query),
-    [builtInThemes, tone, query],
-  );
-  const filteredUser = useMemo(
-    () => filterThemesForPicker(userThemes, tone, query),
-    [userThemes, tone, query],
-  );
-  const filteredThemes = useMemo(
-    () => [...filteredBuiltIn, ...filteredUser],
-    [filteredBuiltIn, filteredUser],
-  );
+  const groups = useMemo(() => {
+    const shown = filterThemesForPicker(themes, tone, query) as Theme[];
+    return [
+      { label: "Custom", themes: shown.filter((t) => t.source === "user") },
+      { label: "Built-in", themes: shown.filter((t) => t.source === "builtin") },
+    ].filter((group) => group.themes.length > 0);
+  }, [themes, tone, query]);
 
   const handleThemeSelect = useCallback(
     (themeName: string) => {
@@ -122,14 +115,14 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="flex flex-col gap-3 @md:flex-row @md:items-start @md:justify-between @md:gap-4">
         <label
           htmlFor={searchId}
-          className="input input-sm input-bordered relative flex flex-1 min-w-0 items-center gap-2 rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] shadow-[var(--wp-elev-1,none)] sm:min-w-[min(100%,16rem)] sm:max-w-md"
+          className="input input-sm input-bordered relative flex flex-1 min-w-0 items-center gap-2 rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] shadow-[var(--wp-elev-1,none)] @md:min-w-[min(100%,16rem)] @md:max-w-md"
         >
           <span className="sr-only">Filter themes</span>
           <svg
-            className="size-4 shrink-0 text-base-content/45"
+            className="size-4 shrink-0 text-faint"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -147,7 +140,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="grow font-[family-name:var(--font-body)] placeholder:text-base-content/35"
+            className="grow font-[family-name:var(--font-body)] placeholder:text-faint"
           />
         </label>
 
@@ -159,7 +152,7 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
           <span id={toneGroupLabelId} className="sr-only">
             Filter themes by appearance
           </span>
-          <div className="grid w-full min-w-[12rem] grid-cols-3 gap-0 overflow-hidden rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/70 p-0.5 shadow-[var(--wp-elev-1,none)] sm:w-auto sm:min-w-fit">
+          <div className="grid w-full min-w-[12rem] grid-cols-3 gap-0 overflow-hidden rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/70 p-0.5 shadow-[var(--wp-elev-1,none)] @md:w-auto @md:min-w-fit">
             {TONE_OPTIONS.map((opt) => {
               const active = tone === opt.id;
               return (
@@ -171,10 +164,10 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
                   aria-label={opt.label}
                   title={opt.hint}
                   className={cn(
-                    "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-[10px] font-semibold uppercase tracking-wide sm:btn-sm sm:min-h-9 sm:px-3 sm:text-[11px]",
+                    "btn btn-xs btn-ghost h-auto min-h-8 flex-1 gap-1 border-0 px-2 py-1.5 font-[family-name:var(--font-display)] text-2xs font-semibold uppercase tracking-wide @md:btn-sm @md:min-h-9 @md:px-3 @md:text-2xs",
                     active
                       ? "bg-base-100 text-base-content shadow-sm"
-                      : "text-base-content/55 hover:bg-base-300/70 hover:text-base-content",
+                      : "text-faint hover:bg-base-300/70 hover:text-base-content",
                   )}
                   onClick={() => setTone(opt.id)}
                 >
@@ -187,24 +180,19 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-200/40 px-3 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
-          Active
-        </span>
+        <span className="text-2xs font-semibold uppercase tracking-wider text-faint">Active</span>
         <span className="badge badge-primary badge-sm rounded-[var(--wp-radius-sm)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] capitalize font-[family-name:var(--font-display)] font-semibold">
-          {currentTheme}
+          {currentThemeMeta?.displayName ?? currentTheme}
         </span>
       </div>
 
-      {filteredThemes.length === 0 ? (
+      {groups.length === 0 ? (
         <div
           className="rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-dashed border-[var(--wp-border-color)] bg-base-200/35 px-4 py-10 text-center shadow-[var(--wp-elev-1,none)]"
           role="status"
         >
           <p className="font-[family-name:var(--font-display)] text-sm font-semibold text-base-content">
             No themes match
-          </p>
-          <p className="mx-auto mt-2 max-w-sm text-xs text-base-content/65">
-            Clear the search or set brightness to &ldquo;All&rdquo;.
           </p>
         </div>
       ) : (
@@ -215,32 +203,13 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
               PILLS_SCROLL_CLASS,
             )}
           >
-            {filteredBuiltIn.length > 0 && (
-              <div className="flex flex-col gap-2">
-                {userThemes.length > 0 && (
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
-                    Built-in
-                  </span>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  {filteredBuiltIn.map((theme) => (
-                    <ThemePill
-                      key={theme.name}
-                      theme={theme}
-                      selected={theme.name === currentTheme}
-                      onSelect={handleThemeSelect}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {filteredUser.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-base-content/50">
-                  Yours
+            {groups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-2">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-faint">
+                  {group.label}
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {filteredUser.map((theme) => (
+                  {group.themes.map((theme) => (
                     <ThemePill
                       key={theme.name}
                       theme={theme}
@@ -250,11 +219,8 @@ export const InlineThemeSelector: React.FC<InlineThemeSelectorProps> = ({
                   ))}
                 </div>
               </div>
-            )}
+            ))}
           </div>
-          <p className="border-t border-base-content/10 pt-2 text-[10px] leading-snug text-base-content/45">
-            <span className="tabular-nums">{filteredThemes.length}</span> themes shown
-          </p>
         </>
       )}
     </div>

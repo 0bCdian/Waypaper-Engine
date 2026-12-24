@@ -157,6 +157,25 @@ func (h *FolderHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if raw := updates["parent_id"]; raw != nil {
+		parentID, ok := raw.(float64)
+		if !ok {
+			httpjson.WriteError(w, http.StatusBadRequest, "parent_id must be a number or null")
+			return
+		}
+		path, err := h.folderStore.GetPath(r.Context(), int(parentID))
+		if err != nil {
+			httpjson.WriteError(w, http.StatusBadRequest, "parent folder not found")
+			return
+		}
+		for _, ancestor := range path {
+			if ancestor.ID == id {
+				httpjson.WriteError(w, http.StatusBadRequest, "a folder cannot be moved inside itself")
+				return
+			}
+		}
+	}
+
 	folder, err := h.folderStore.Update(r.Context(), id, updates)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusNotFound, err.Error())

@@ -74,7 +74,7 @@ export function WallpaperPreview({ image, mode, monitor, monitors, loading, scal
   if (loading) {
     return (
       <div className="flex size-full items-center justify-center bg-base-200/50">
-        <div className="text-center text-base-content/70">
+        <div className="text-center text-muted">
           <div className="loading loading-spinner loading-md"></div>
           <p className="mt-2 text-sm font-medium">Loading…</p>
         </div>
@@ -85,7 +85,7 @@ export function WallpaperPreview({ image, mode, monitor, monitors, loading, scal
   if (!image || resolved.kind === "none") {
     return (
       <div className="flex size-full items-center justify-center border-2 border-dashed border-base-300 bg-base-200/50">
-        <div className="text-center text-base-content/70">
+        <div className="text-center text-muted">
           <div className="mx-auto mb-2 size-12 opacity-50">
             <SvgComponent />
           </div>
@@ -128,7 +128,7 @@ export function WallpaperPreview({ image, mode, monitor, monitors, loading, scal
   if (imgBroken) {
     return (
       <div className="flex size-full items-center justify-center border-2 border-dashed border-base-300 bg-base-200/50">
-        <p className="text-sm font-medium text-base-content/70">{monitor.name}</p>
+        <p className="text-sm font-medium text-muted">{monitor.name}</p>
       </div>
     );
   }

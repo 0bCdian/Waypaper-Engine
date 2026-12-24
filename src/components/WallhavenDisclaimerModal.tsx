@@ -26,26 +26,31 @@ export const WallhavenDisclaimerModal: React.FC<WallhavenDisclaimerModalProps> =
   }, [isOpen]);
 
   return (
-    <Modal ref={modalRef} onClose={onCancel} className="modal-box max-w-lg">
-      <h3 className="font-semibold text-lg flex items-center gap-2 text-warning">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="size-6 shrink-0"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          />
-        </svg>
-        Enable Wallhaven Integration
-      </h3>
-
-      <div className="py-4 space-y-3 text-sm text-base-content/80">
+    <Modal
+      ref={modalRef}
+      title={
+        <span className="flex items-center gap-2 text-warning">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="size-6 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+            />
+          </svg>
+          Enable Wallhaven
+        </span>
+      }
+      onClose={onCancel}
+      className="max-w-lg"
+    >
+      <div className="space-y-3 text-sm text-muted">
         <p>
           By enabling this feature you are connecting to <strong>wallhaven.cc</strong>, a
           third-party service that is not operated, controlled, or audited by the developer of this
@@ -74,7 +79,7 @@ export const WallhavenDisclaimerModal: React.FC<WallhavenDisclaimerModalProps> =
           </li>
         </ul>
 
-        <p className="font-semibold text-base-content/90 pt-1">
+        <p className="font-semibold text-muted pt-1">
           The developer of this application is not responsible for any damages, data exposure, or
           objectionable content encountered through this feature. Use at your own risk.
         </p>

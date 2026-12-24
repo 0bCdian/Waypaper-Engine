@@ -13,17 +13,24 @@ import {
   components as builtinSelectComponents,
   type InputProps,
   type MultiValue,
+  type MultiValueGenericProps,
   type SelectInstance,
 } from "react-select";
 import useDebounce from "../hooks/useDebounce";
 import { cn } from "../utils/cn";
+import { clearGallerySelection } from "../utils/folderNavigation";
+import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 import HueFilterStrip from "./HueFilterStrip";
 import ColorPickerButtons from "./ColorPickerButtons";
 import type { Filters as FiltersType } from "../types/rendererTypes";
 import { useImagesStore } from "../stores/images";
 import { useShallow } from "zustand/react/shallow";
 import { useModalStore } from "../stores/modalStore";
-import { mapFiltersToImageQueryParams, upsertNearToken } from "../utils/galleryFilterTokens";
+import {
+  mapFiltersToImageQueryParams,
+  replaceToken,
+  upsertNearToken,
+} from "../utils/galleryFilterTokens";
 import {
   clearGalleryFilterInputHistory,
   loadGalleryFilterInputHistory,
@@ -47,7 +54,7 @@ function partialFromStore(f: FiltersType): PartialFilters {
 }
 
 type TokenOption = { label: string; value: string };
-const TOKEN_PLACEHOLDER = "Search…  (press / to focus)";
+const TOKEN_PLACEHOLDER = "Search…";
 
 /** Slider bounds for palette similarity (CIE76 ΔE); daemon still accepts any ≥ 0 on the wire. */
 const PALETTE_SIMILAR_DELTA_MIN = 4;
@@ -83,18 +90,6 @@ const MEDIA_LABELS: Record<(typeof MEDIA_TYPES)[number], string> = {
   gif: "GIF",
 };
 
-function isKeyboardTargetInsideEditableField(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  )
-    return true;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  return target.closest("[contenteditable='true']") != null;
-}
-
 function galleryFilterInputHasFocus(reactSelectInputId: string): boolean {
   const a = document.activeElement;
   return a instanceof HTMLInputElement && a.id === reactSelectInputId;
@@ -115,6 +110,66 @@ function GalleryFilterInput(props: InputProps<TokenOption, true>) {
       data-1p-ignore="true"
       data-form-type="other"
     />
+  );
+}
+
+interface PillEditing {
+  token: string | null;
+  start: (token: string) => void;
+  save: (token: string, edited: string) => void;
+  focusSearch: () => void;
+}
+
+const PillEditingContext = createContext<PillEditing | null>(null);
+
+function PillInput({
+  token,
+  save,
+  focusSearch,
+}: { token: string } & Omit<PillEditing, "token" | "start">) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      aria-label="Edit filter"
+      autoComplete="off"
+      spellCheck={false}
+      defaultValue={token}
+      className="field-sizing-content min-w-4 max-w-full bg-transparent text-xs font-medium normal-case outline-none [font-family:inherit]! selection:bg-primary-content selection:text-primary"
+      onMouseDown={(e) => e.stopPropagation()}
+      onBlur={(e) => save(token, e.currentTarget.value)}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") e.currentTarget.value = token;
+        if (e.key === "Escape" || e.key === "Enter") focusSearch();
+      }}
+    />
+  );
+}
+
+function PillLabel(props: MultiValueGenericProps<TokenOption, true>) {
+  const { token: editedToken, start, save, focusSearch } = use(PillEditingContext)!;
+  const token = props.data.value as string;
+  if (editedToken === token) {
+    return <PillInput token={token} save={save} focusSearch={focusSearch} />;
+  }
+  return (
+    <button
+      {...props.innerProps}
+      type="button"
+      tabIndex={-1}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={() => start(token)}
+    >
+      {props.children}
+    </button>
   );
 }
 
@@ -204,6 +259,7 @@ function Filters() {
     [partialFilters.filterTokens],
   );
 
+  const [editedToken, setEditedToken] = useState<string | null>(null);
   const onTokensChange = (opts: MultiValue<TokenOption>) => {
     const next = (opts ?? []).map((o) => o.value);
     const prevSet = new Set(prevTokensRef.current);
@@ -211,7 +267,20 @@ function Filters() {
       if (!prevSet.has(t)) recordGalleryFilterInputHistoryEntry(t);
     }
     prevTokensRef.current = next;
+    if (editedToken && !next.includes(editedToken)) setEditedToken(null);
     setPartialFilters((p) => ({ ...p, filterTokens: next }));
+  };
+
+  const pillEditing: PillEditing = {
+    token: editedToken,
+    start: setEditedToken,
+    save: (token, edited) => {
+      setEditedToken(null);
+      const { filterTokens } = partialFilters;
+      const next = replaceToken(filterTokens, token, edited);
+      if (next !== filterTokens) onTokensChange(next.map((t) => ({ label: t, value: t })));
+    },
+    focusSearch: () => selectRef.current?.focus(),
   };
 
   const clearAll = useCallback(() => {
@@ -358,12 +427,16 @@ function Filters() {
           isFocused ? "neo-rs-control--focused" : "",
         ].join(" "),
       valueContainer: () => "flex flex-1 flex-wrap gap-1 py-0.5",
-      multiValue: () => "badge badge-primary gap-1 max-w-full",
-      multiValueLabel: () => "text-xs font-medium truncate",
+      multiValue: ({ isFocused }: { isFocused: boolean }) =>
+        cn(
+          "badge badge-primary max-w-full gap-1 -outline-offset-4 outline-primary-content",
+          isFocused && "outline-2",
+        ),
+      multiValueLabel: () => "cursor-text truncate text-xs font-medium",
       multiValueRemove: () =>
         "hover:bg-primary-focus rounded-[var(--wp-radius-sm)] px-0.5 text-base leading-none opacity-70 hover:opacity-100",
       input: () => "min-w-[8ch] flex-1 bg-transparent text-sm outline-none",
-      placeholder: () => "text-base-content/40 truncate text-sm",
+      placeholder: () => "text-faint truncate text-sm",
       menu: () =>
         "neo-rs-menu mt-1 w-full rounded-[var(--wp-radius-md)] border border-base-300 bg-base-100 shadow-xl p-0",
       menuList: () => "neo-rs-menuList max-h-[min(70vh,24rem)] overflow-y-auto py-1",
@@ -379,27 +452,30 @@ function Filters() {
   /* ── Shared button base ─────────────────────────────────────── */
   const pillBase = "btn btn-sm text-xs rounded-[var(--wp-radius-md)]";
   const pillActive = "btn-primary";
-  const pillIdle = "btn-ghost text-base-content/70 hover:text-base-content";
+  const pillIdle = "btn-ghost text-base-content";
+  const pillControl = "btn-control";
 
   return (
     <section data-prevent-gallery-marquee="true" className="px-4 pt-3 pb-2 neo-filters-strip">
-      <div className="mx-auto flex w-full max-w-[90rem] flex-col items-center justify-center gap-3 md:flex-row md:flex-wrap md:gap-x-4">
+      <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-center gap-x-3 gap-y-3">
         {/* Media / sort / advanced — grouped and centered with search */}
-        <div className="flex w-full flex-wrap items-center justify-center gap-1 md:w-auto md:shrink-0">
-          {MEDIA_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              className={`${pillBase} ${partialFilters.mediaType === type ? pillActive : pillIdle}`}
-              onClick={() => setPartialFilters((p) => ({ ...p, mediaType: type }))}
-            >
-              {MEDIA_LABELS[type]}
-            </button>
-          ))}
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-0.5 rounded-[var(--wp-radius-lg)] bg-stage p-1">
+            {MEDIA_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className={`${pillBase} ${partialFilters.mediaType === type ? pillActive : pillIdle}`}
+                onClick={() => setPartialFilters((p) => ({ ...p, mediaType: type }))}
+              >
+                {MEDIA_LABELS[type]}
+              </button>
+            ))}
+          </div>
 
           <button
             type="button"
-            className={`${pillBase} ${pillIdle}`}
+            className={`${pillBase} ${pillControl}`}
             onClick={handleSortCycle}
             title="Cycle sort: Name↑ → Name↓ → ID↑ → ID↓ → Rainbow"
           >
@@ -408,23 +484,24 @@ function Filters() {
 
           <button
             type="button"
-            className={`${pillBase} ${pillIdle}`}
+            className={`${pillBase} ${pillControl}`}
             onClick={() => useModalStore.getState().open("AdvancedFiltersModal")}
           >
             Filters
           </button>
+        </div>
 
+        <div className="flex items-center gap-2">
           <HueFilterStrip />
-
           <ColorPickerButtons activeNear={hasNearToken} onPickColor={handlePickColor} />
         </div>
 
-        <div className="w-full min-w-0 md:max-w-4xl md:flex-1">
+        <div className="min-w-0 max-w-4xl flex-[1_1_20rem]">
           {/* neo-rs-control-wrapper scoped to [data-design="neobrutalist"]; modern classes are the base */}
-          <div className="neo-rs-control-wrapper relative flex w-full items-center gap-0 overflow-visible rounded-[var(--wp-radius-lg)] bg-base-200 border border-base-content/10 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100">
+          <div className="neo-rs-control-wrapper relative flex w-full items-center gap-0 overflow-visible rounded-[var(--wp-radius-lg)] bg-stage border border-base-content/15 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100">
             {/* Search icon */}
             <svg
-              className="ml-3 size-4 shrink-0 neo-search-inline-icon text-base-content/40"
+              className="ml-3 size-4 shrink-0 neo-search-inline-icon text-faint"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -441,36 +518,49 @@ function Filters() {
             {/* react-select input */}
             <div className="min-w-0 flex-1">
               <FilterInputNameContext.Provider value={filterInputName}>
-                <CreatableSelect<TokenOption, true>
-                  key={`gf-select-${inputHistoryTick}`}
-                  ref={selectRef}
-                  inputId={reactSelectId}
-                  instanceId={reactSelectId}
-                  isMulti
-                  unstyled
-                  components={{
-                    Input: GalleryFilterInput,
-                    DropdownIndicator: () => null,
-                    IndicatorSeparator: () => null,
-                    IndicatorsContainer: () => null,
-                  }}
-                  menuPortalTarget={typeof document !== "undefined" ? document.body : undefined}
-                  menuPosition="fixed"
-                  styles={{
-                    menuPortal: (base) => ({ ...base, zIndex: 10000 }),
-                  }}
-                  classNames={filterSelectClassNames}
-                  formatCreateLabel={(inputValue) => `Add "${inputValue}"`}
-                  isValidNewOption={(inputValue) => inputValue.trim().length > 0}
-                  placeholder={TOKEN_PLACEHOLDER}
-                  options={selectOptions}
-                  value={tokenValue}
-                  onInputChange={(v) => setFilterInput(v)}
-                  onChange={(opts) => onTokensChange(opts as MultiValue<TokenOption>)}
-                  closeMenuOnSelect={false}
-                  filterOption={null}
-                  noOptionsMessage={() => null}
-                />
+                <PillEditingContext.Provider value={pillEditing}>
+                  <CreatableSelect<TokenOption, true>
+                    key={`gf-select-${inputHistoryTick}`}
+                    ref={selectRef}
+                    inputId={reactSelectId}
+                    instanceId={reactSelectId}
+                    isMulti
+                    unstyled
+                    components={{
+                      Input: GalleryFilterInput,
+                      MultiValueLabel: PillLabel,
+                      DropdownIndicator: () => null,
+                      IndicatorSeparator: () => null,
+                      IndicatorsContainer: () => null,
+                    }}
+                    menuPortalTarget={typeof document !== "undefined" ? document.body : undefined}
+                    menuPosition="fixed"
+                    styles={{
+                      menuPortal: (base) => ({ ...base, zIndex: 10000 }),
+                    }}
+                    classNames={filterSelectClassNames}
+                    formatCreateLabel={(inputValue) => `Add "${inputValue}"`}
+                    isValidNewOption={(inputValue) => inputValue.trim().length > 0}
+                    placeholder={TOKEN_PLACEHOLDER}
+                    options={selectOptions}
+                    value={tokenValue}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape" && !selectRef.current?.props.menuIsOpen) {
+                        clearGallerySelection();
+                      }
+                      const focusedPill = selectRef.current?.state.focusedValue;
+                      if (e.key === "Enter" && focusedPill) {
+                        e.preventDefault();
+                        setEditedToken(focusedPill.value);
+                      }
+                    }}
+                    onInputChange={(v) => setFilterInput(v)}
+                    onChange={(opts) => onTokensChange(opts as MultiValue<TokenOption>)}
+                    closeMenuOnSelect={false}
+                    filterOption={null}
+                    noOptionsMessage={() => null}
+                  />
+                </PillEditingContext.Provider>
               </FilterInputNameContext.Provider>
             </div>
 
@@ -485,14 +575,14 @@ function Filters() {
             {hasPaletteSimilar && (
               <div
                 className={cn(
-                  "animate-fade-in hidden min-h-0 shrink-0 items-center justify-center border-base-content/20 py-0 md:flex md:self-stretch",
+                  "animate-fade-in hidden min-h-0 shrink-0 items-center justify-center border-base-content/20 py-0 @2xl:flex @2xl:self-stretch",
                   "border-l-[length:var(--wp-border-w)] border-current/40 pl-2 pr-1",
                 )}
                 title={`Similar palette: ${paletteRefLabel}. Lower ΔE is stricter; higher includes more images.`}
               >
-                <div className="flex min-h-0 flex-1 items-center gap-1.5 lg:gap-2">
+                <div className="flex min-h-0 flex-1 items-center gap-1.5 @4xl:gap-2">
                   <span
-                    className="max-w-[4.25rem] truncate leading-none lg:max-w-[6rem] text-[11px] font-medium text-base-content/90"
+                    className="max-w-[4.25rem] truncate leading-none @4xl:max-w-[6rem] text-2xs font-medium text-muted"
                     title={paletteRefLabel}
                   >
                     {paletteRefLabel}
@@ -509,7 +599,7 @@ function Filters() {
                     aria-valuenow={paletteDeltaDraft}
                     aria-describedby={`${paletteDeltaSliderId}-hint`}
                     aria-label="Palette similarity closeness"
-                    className="range range-primary range-sm mx-0 h-4 min-w-[3.5rem] flex-1 lg:min-w-[5rem]"
+                    className="range range-primary range-sm mx-0 h-4 min-w-[3.5rem] flex-1 @4xl:min-w-[5rem]"
                     onChange={(e) => setPaletteDeltaDraft(Number(e.target.value))}
                     onPointerUp={(e) =>
                       commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value))
@@ -520,7 +610,7 @@ function Filters() {
                     }}
                   />
                   <span
-                    className="w-6 shrink-0 text-center tabular-nums leading-none lg:w-7 text-[10px] font-semibold opacity-90"
+                    className="w-6 shrink-0 text-center tabular-nums leading-none @4xl:w-7 text-2xs font-semibold opacity-90"
                     title={`ΔE ≤ ${paletteDeltaDraft}`}
                   >
                     {paletteDeltaDraft}
@@ -547,7 +637,7 @@ function Filters() {
                   type="button"
                   onClick={clearAll}
                   aria-label="Clear search and history"
-                  className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-base-content/40 hover:text-base-content hover:bg-base-content/8 transition-colors duration-100"
+                  className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-faint hover:text-base-content hover:bg-base-content/8 transition-colors duration-100"
                   title="Clear search tokens and history"
                 >
                   <svg
@@ -570,7 +660,7 @@ function Filters() {
                 type="button"
                 onClick={() => useModalStore.getState().open("GalleryFilterCheatsheetModal")}
                 aria-label="Filter syntax help"
-                className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-base-content/30 hover:text-base-content/70 hover:bg-base-content/8 transition-colors duration-100"
+                className="neo-search-action flex items-center justify-center size-7 rounded-[var(--wp-radius-sm)] text-faint hover:text-muted hover:bg-base-content/8 transition-colors duration-100"
                 title="Filter syntax help"
               >
                 <svg
@@ -594,7 +684,7 @@ function Filters() {
             {hasPaletteSimilar && (
               <div
                 className={cn(
-                  "animate-fade-in md:hidden absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[45]",
+                  "animate-fade-in @2xl:hidden absolute left-0 right-0 top-[calc(100%+0.35rem)] z-[45]",
                   "rounded-[var(--wp-radius-md)] border border-base-content/15 bg-base-100/95 p-2.5 shadow-lg backdrop-blur-sm",
                 )}
                 role="region"
@@ -622,7 +712,7 @@ function Filters() {
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2 opacity-80">
-                    <span className="text-[11px]">Closeness · ΔE ≤ {paletteDeltaDraft}</span>
+                    <span className="text-2xs">Closeness · ΔE ≤ {paletteDeltaDraft}</span>
                   </div>
                   <input
                     id={`${paletteDeltaSliderId}-touch`}
@@ -646,7 +736,7 @@ function Filters() {
                       commitPaletteDeltaE(Number((e.currentTarget as HTMLInputElement).value));
                     }}
                   />
-                  <div className="flex justify-between opacity-55 text-[11px]">
+                  <div className="flex justify-between opacity-55 text-2xs">
                     <span>Tighter</span>
                     <span>Looser</span>
                   </div>

@@ -1,26 +1,42 @@
-// Package themes manages user-provided palette CSS files from the
+// Package themes manages user-provided theme JSON files from the
 // XDG config directory (~/.config/waypaper-engine/themes/).
 package themes
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/fsnotify/fsnotify"
+
+	"waypaper-engine/daemon/internal/system"
 )
 
-// Theme is the metadata returned for a single user-provided palette.
+const (
+	extension   = ".json"
+	settleDelay = 100 * time.Millisecond
+)
+
+// Theme is a single user-provided theme.
 type Theme struct {
-	Name        string `json:"name"`
-	DisplayName string `json:"displayName"`
-	Source      string `json:"source"` // always "user" for this package
-	URL         string `json:"url"`    // /api/themes/{name}.css
+	Name        string            `json:"name"`
+	DisplayName string            `json:"displayName"`
+	Category    string            `json:"category" ts:"'light' | 'dark'"`
+	Source      string            `json:"source" ts:"'user'"`
+	SourceURL   string            `json:"sourceUrl,omitempty"`
+	Palette     map[string]string `json:"palette,omitempty"`
+	Tokens      map[string]string `json:"tokens,omitempty"`
 }
 
-// List enumerates *.css files in dir and returns their metadata sorted by
-// name. A missing directory is treated as "no themes" (empty slice, nil error).
+// List parses every *.json file in dir, sorted by name. A missing directory is
+// treated as "no themes"; unreadable or malformed files are logged and skipped.
 func List(dir string) ([]Theme, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -32,37 +48,76 @@ func List(dir string) ([]Theme, error) {
 
 	out := make([]Theme, 0, len(entries))
 	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".css") {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), extension) {
 			continue
 		}
-		name := strings.TrimSuffix(e.Name(), ".css")
-		out = append(out, Theme{
-			Name:        name,
-			DisplayName: name,
-			Source:      "user",
-			URL:         "/api/themes/" + name + ".css",
-		})
+		t, err := read(filepath.Join(dir, e.Name()))
+		if err != nil {
+			slog.Warn("themes: skipping file", "file", e.Name(), "error", err)
+			continue
+		}
+		out = append(out, t)
 	}
 	return out, nil
 }
 
-// Open returns a readable file for {name}.css inside dir. It rejects any path
-// that escapes dir (defense against path traversal like `../../etc/passwd`).
-func Open(dir, name string) (*os.File, error) {
-	if name == "" || strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
-		return nil, fs.ErrInvalid
-	}
-	full := filepath.Join(dir, name+".css")
-	resolved, err := filepath.EvalSymlinks(full)
+func read(path string) (Theme, error) {
+	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return Theme{}, err
 	}
-	resolvedDir, err := filepath.EvalSymlinks(dir)
+	var t Theme
+	if err := json.Unmarshal(raw, &t); err != nil {
+		return Theme{}, err
+	}
+	t.Name = strings.TrimSuffix(filepath.Base(path), extension)
+	t.Source = "user"
+	if t.DisplayName == "" {
+		t.DisplayName = t.Name
+	}
+	if t.Category != "light" && t.Category != "dark" {
+		return Theme{}, fmt.Errorf(`category must be "light" or "dark", got %q`, t.Category)
+	}
+	return t, nil
+}
+
+func Watch(ctx context.Context, dir string, onChange func()) error {
+	if err := system.EnsureDir(dir); err != nil {
+		return fmt.Errorf("ensure themes dir: %w", err)
+	}
+	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("create themes watcher: %w", err)
 	}
-	if !strings.HasPrefix(resolved, resolvedDir+string(filepath.Separator)) && resolved != resolvedDir {
-		return nil, fs.ErrPermission
+	if err := watcher.Add(dir); err != nil {
+		_ = watcher.Close()
+		return fmt.Errorf("watch themes dir: %w", err)
 	}
-	return os.Open(resolved)
+
+	go func() {
+		defer watcher.Close()
+		var settled <-chan time.Time
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case event, ok := <-watcher.Events:
+				if !ok {
+					return
+				}
+				if strings.HasSuffix(event.Name, extension) {
+					settled = time.After(settleDelay)
+				}
+			case err, ok := <-watcher.Errors:
+				if !ok {
+					return
+				}
+				slog.Warn("themes: watcher error", "error", err)
+			case <-settled:
+				settled = nil
+				onChange()
+			}
+		}
+	}()
+	return nil
 }

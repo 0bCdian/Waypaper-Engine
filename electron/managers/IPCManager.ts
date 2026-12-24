@@ -1,4 +1,15 @@
-import { ipcMain, BrowserWindow, dialog, app, shell } from "electron";
+import {
+  ipcMain,
+  BrowserWindow,
+  clipboard,
+  ClipboardItem,
+  dialog,
+  app,
+  nativeImage,
+  shell,
+} from "electron";
+import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -23,7 +34,6 @@ import {
   exportWallpapersToDirectory,
   type ExportWallpaperPayload,
 } from "../exportWallpapersToFolder";
-import { cancelYoutubeDownload, isYtDlpAvailable, startYoutubeDownload } from "../youtubeDownload";
 
 function toAtomUrl(path: string): string {
   return path.startsWith("atom:") ? path : `atom://${resolve(path).substring(1)}`;
@@ -39,6 +49,14 @@ function withAtomPaths(image: Image): Image {
     preview_path: image.preview_path && toAtomUrl(image.preview_path),
     thumbnails,
   };
+}
+
+export type FileDragPayload = { paths: string[]; icon: string; scaleFactor: number };
+
+function existingFiles(paths: string[]): string[] {
+  const files = paths.map(atomPathToFs).filter((path) => existsSync(path));
+  if (files.length === 0) throw new Error("No files found");
+  return files;
 }
 
 export interface IPCHandler {
@@ -380,6 +398,30 @@ export class IPCManager {
     });
 
     this.registerHandler({
+      channel: "copy-files",
+      handler: async (_event, ...args: unknown[]) => {
+        const files = existingFiles(args[0] as string[]);
+        const uris = files.map((file) => pathToFileURL(file).href).join("\r\n");
+        await clipboard.write([new ClipboardItem({ "text/uri-list": uris })]);
+      },
+    });
+
+    this.registerHandler({
+      channel: "start-file-drag",
+      handler: (event, ...args: unknown[]) => {
+        const { paths, icon, scaleFactor } = args[0] as FileDragPayload;
+        const files = existingFiles(paths);
+        event.sender.startDrag({
+          file: files[0]!,
+          files,
+          icon: nativeImage.createFromBuffer(Buffer.from(icon.split(",")[1]!, "base64"), {
+            scaleFactor,
+          }),
+        });
+      },
+    });
+
+    this.registerHandler({
       channel: "export-wallpapers-to-folder",
       handler: async (event, ...args: unknown[]) => {
         const items = args[0] as ExportWallpaperPayload[];
@@ -402,45 +444,11 @@ export class IPCManager {
         return { canceled: false, destination: dest, exported, failed };
       },
     });
-
-    this.registerHandler({
-      channel: "check-yt-dlp",
-      handler: async () => {
-        return { available: await isYtDlpAvailable() };
-      },
-    });
-
-    this.registerHandler({
-      channel: "youtube-download-start",
-      handler: async (_event, ...args: unknown[]) => {
-        const payload = args[0] as { url?: string };
-        const url = typeof payload?.url === "string" ? payload.url : "";
-        const r = await startYoutubeDownload(url, (downloadEvent) => {
-          this.broadcastToAllWindows("youtube-download-event", downloadEvent);
-        });
-        if (!r.ok) {
-          throw new Error(r.message);
-        }
-        return { jobId: r.jobId };
-      },
-    });
-
-    this.registerHandler({
-      channel: "youtube-download-cancel",
-      handler: async (_event, ...args: unknown[]) => {
-        const payload = args[0] as { jobId?: string };
-        const jobId = typeof payload?.jobId === "string" ? payload.jobId : "";
-        return { canceled: cancelYoutubeDownload(jobId) };
-      },
-    });
   }
 
   private async handleDaemonRequest(req: DaemonRequest): Promise<unknown> {
     try {
       switch (req.type) {
-        case "get_capabilities":
-          return await goDaemonClient.health.getCapabilities();
-
         case "get_images": {
           const result = await goDaemonClient.images.getImages(req.params);
           result.data = result.data.map(withAtomPaths);
@@ -453,18 +461,6 @@ export class IPCManager {
         case "ensure_browser_preview": {
           const image = await goDaemonClient.images.ensureBrowserPreview(req.id, req.force);
           return withAtomPaths(image);
-        }
-        case "video_loop_export": {
-          const r = await goDaemonClient.images.videoLoopExport(req.id, req.body);
-          return {
-            ...r,
-            path: r.path && toAtomUrl(r.path),
-          };
-        }
-        case "extract_video_palette": {
-          await goDaemonClient.images.extractVideoPalette(req.id, req.body);
-          const image = await goDaemonClient.images.getImage(req.id);
-          return { colors: image.colors ?? [], image_id: req.id, image: withAtomPaths(image) };
         }
         case "import_images":
           return await goDaemonClient.images.importImages(req.paths, req.folder_id ?? undefined);
@@ -525,6 +521,8 @@ export class IPCManager {
           return await goDaemonClient.playlists.resumePlaylist(req.id);
         case "next_playlist_image":
           return await goDaemonClient.playlists.nextPlaylistImage(req.id);
+        case "jump_to_playlist_image":
+          return await goDaemonClient.playlists.jumpToPlaylistImage(req.id, req.image_id);
         case "previous_playlist_image":
           return await goDaemonClient.playlists.previousPlaylistImage(req.id);
         case "get_active_playlists":
@@ -545,6 +543,9 @@ export class IPCManager {
 
         case "get_monitors":
           return await goDaemonClient.monitors.getMonitors();
+
+        case "get_themes":
+          return await goDaemonClient.control.getThemes();
 
         case "get_config":
           return await goDaemonClient.control.getConfig();
@@ -597,6 +598,7 @@ export class IPCManager {
       "monitor_connected",
       "monitor_disconnected",
       "config_changed",
+      "themes_changed",
       "gallery_changed",
       "backend_unavailable",
       "wallpaper_restore_failed",

@@ -59,14 +59,13 @@ function ConfirmDialog() {
   }, [isOpen]);
 
   const confirmClass = display?.danger ? "btn btn-error" : "btn btn-primary";
-  const cancelClass = "btn";
+  const cancelClass = "btn btn-ghost";
 
   return (
-    <Modal ref={modalRef} onClose={() => respond(false)} className="modal-box">
+    <Modal ref={modalRef} title={display?.title} onClose={() => respond(false)}>
       {display && (
         <>
-          <h3 className="text-lg font-semibold">{display.title}</h3>
-          <p className="py-4 text-base-content/80">{display.message}</p>
+          <p className="text-muted">{display.message}</p>
           <div className="modal-action">
             <button type="button" className={cancelClass} onClick={() => respond(false)}>
               {display.cancelLabel ?? "Cancel"}

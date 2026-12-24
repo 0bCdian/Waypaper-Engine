@@ -4,6 +4,12 @@ User-facing changes, newest first. Downloads are on [GitHub Releases](https://gi
 
 ## Unreleased
 
+- Search chips can be edited: click one, or reach it with `←` and press Enter.
+- Drag images out of the gallery or the playlist strip into other apps, or copy them with `Ctrl+C`.
+- The playlist strip works like the gallery: click and `Ctrl`+click to select, drag several at once, double-click to play from an image, hover for its name.
+- New endpoint `POST /playlists/{id}/jump` shows a given image of a running playlist.
+- Breaking for custom themes: CSS theme files no longer load. Themes in `~/.config/waypaper-engine/themes/` are now JSON and need a `category` of `light` or `dark`. See [Themes](/manual/themes).
+- Removed Loop Studio, including its YouTube downloads and video export, along with `POST /images/{id}/video-loop-export`, `POST /images/{id}/extract-video-palette` and `GET /capabilities`. Videos already in your gallery are unaffected.
 - Breaking for scripts: `waypaper-daemon playlist start` takes `--monitors` and `--extend` instead of `--monitor` and `--mode`, and `POST /playlists/{id}/start` takes `{monitors, extend}`. See the [CLI](/reference/cli) and [API](/reference/api) references.
 - Playlists remember the monitors you asked for, so booting once with a monitor asleep no longer pins the playlist to the rest.
 - Fixed a playlist timer bug that could briefly blank an output about 30 seconds after a change.

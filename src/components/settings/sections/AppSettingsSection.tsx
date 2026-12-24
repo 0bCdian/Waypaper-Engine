@@ -80,9 +80,6 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
     <div className={cn("space-y-0", className)}>
       {/* ── Section title ──────────────────────────────── */}
       <h2 className="text-lg font-semibold text-base-content mb-1">General</h2>
-      <p className="text-sm mb-4" style={{ color: "var(--wp-text-muted)" }}>
-        Application behavior, appearance, and UI preferences.
-      </p>
 
       {/* ── Theme & Appearance ─────────────────────────── */}
       <SettingSectionHeader title="Theme & Appearance" />
@@ -94,15 +91,9 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       >
         <div className="text-left">
           <div className="text-sm font-medium text-base-content">Application Theme</div>
-          <div className="text-xs mt-0.5" style={{ color: "var(--wp-text-muted)" }}>
-            Choose the visual theme for the application interface
-          </div>
         </div>
         <svg
-          className={cn(
-            "w-4 h-4 text-base-content/40 transition-transform",
-            themeOpen && "rotate-180",
-          )}
+          className={cn("w-4 h-4 text-faint transition-transform", themeOpen && "rotate-180")}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -124,15 +115,9 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       >
         <div className="text-left">
           <div className="text-sm font-medium text-base-content">Typography</div>
-          <div className="text-xs mt-0.5" style={{ color: "var(--wp-text-muted)" }}>
-            Bundled fonts, Google Sans, system UI stacks, or custom CSS family names
-          </div>
         </div>
         <svg
-          className={cn(
-            "w-4 h-4 text-base-content/40 transition-transform",
-            typographyOpen && "rotate-180",
-          )}
+          className={cn("w-4 h-4 text-faint transition-transform", typographyOpen && "rotate-180")}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -154,15 +139,9 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
       >
         <div className="text-left">
           <div className="text-sm font-medium text-base-content">UI Scale</div>
-          <div className="text-xs mt-0.5" style={{ color: "var(--wp-text-muted)" }}>
-            Adjust the size of text and UI elements
-          </div>
         </div>
         <svg
-          className={cn(
-            "w-4 h-4 text-base-content/40 transition-transform",
-            uiScaleOpen && "rotate-180",
-          )}
+          className={cn("w-4 h-4 text-faint transition-transform", uiScaleOpen && "rotate-180")}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -231,33 +210,11 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
   );
 };
 
-const FONT_PRESET_CHOICES: {
-  value: FontPreset;
-  title: string;
-  description: string;
-}[] = [
-  {
-    value: "bundled",
-    title: "Shipped (Kolision)",
-    description:
-      "Inter, Space Grotesk, and JetBrains Mono from the app bundle (self-hosted, CSP-safe).",
-  },
-  {
-    value: "google_sans",
-    title: "Google Sans",
-    description: "Bundled Google Sans Flex for UI text; JetBrains Mono for monospace.",
-  },
-  {
-    value: "system",
-    title: "Follow system",
-    description: "Use the operating system UI font stacks (no bundled UI faces).",
-  },
-  {
-    value: "custom",
-    title: "Custom",
-    description:
-      'CSS font-family stacks per role. Use installed font family names, e.g. "Fira Sans", sans-serif. Leave a field empty to keep the shipped default for that role.',
-  },
+const FONT_PRESET_CHOICES: { value: FontPreset; title: string; fontFamily?: string }[] = [
+  { value: "bundled", title: "Inter + Space Grotesk", fontFamily: '"Inter Variable", sans-serif' },
+  { value: "google_sans", title: "Google Sans", fontFamily: '"Google Sans Flex", sans-serif' },
+  { value: "system", title: "System", fontFamily: "system-ui, sans-serif" },
+  { value: "custom", title: "Custom" },
 ];
 
 const TypographySection: React.FC<{
@@ -351,11 +308,11 @@ const TypographySection: React.FC<{
               checked={preset === opt.value}
               onChange={() => setPreset(opt.value)}
             />
-            <span>
-              <span className="block text-sm font-medium text-base-content">{opt.title}</span>
-              <span className="mt-0.5 block text-xs" style={{ color: "var(--wp-text-muted)" }}>
-                {opt.description}
-              </span>
+            <span
+              className="text-sm font-medium text-base-content"
+              style={{ fontFamily: opt.fontFamily }}
+            >
+              {opt.title}
             </span>
           </label>
         ))}
@@ -461,7 +418,7 @@ const UiScaleSection: React.FC = () => {
           )}
         >
           <span className="font-medium">{opt.label}</span>
-          <span className="text-[11px]" style={{ color: "var(--wp-text-faint)" }}>
+          <span className="text-2xs" style={{ color: "var(--wp-text-faint)" }}>
             {opt.description}
           </span>
         </button>
@@ -521,7 +478,7 @@ const DesignSystemSection: React.FC = () => {
                 min={1}
                 max={6}
                 step={1}
-                className="range range-primary range-sm w-full lg:w-28"
+                className="range range-primary range-sm w-full @md:w-28"
                 value={neoConfig.shadowOffsetX}
                 onChange={(e) => {
                   const v = Number(e.target.value);
@@ -541,7 +498,7 @@ const DesignSystemSection: React.FC = () => {
                 min={1}
                 max={4}
                 step={1}
-                className="range range-primary range-sm w-full lg:w-28"
+                className="range range-primary range-sm w-full @md:w-28"
                 value={neoConfig.borderWidth}
                 onChange={(e) => updateNeoConfig({ borderWidth: Number(e.target.value) })}
               />
@@ -558,7 +515,7 @@ const DesignSystemSection: React.FC = () => {
                 min={0}
                 max={1}
                 step={0.125}
-                className="range range-primary range-sm w-full lg:w-28"
+                className="range range-primary range-sm w-full @md:w-28"
                 value={neoConfig.cornerRadius}
                 onChange={(e) =>
                   updateNeoConfig({

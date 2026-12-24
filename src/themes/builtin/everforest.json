@@ -1,0 +1,27 @@
+{
+  "displayName": "Everforest",
+  "category": "dark",
+  "sourceUrl": "https://github.com/sainnhe/everforest",
+  "tokens": {
+    "color-base-100": "#2d353b",
+    "color-base-200": "#232a2e",
+    "color-base-300": "#343f44",
+    "color-base-content": "#d3c6aa",
+    "color-primary": "#a7c080",
+    "color-primary-content": "#2d353b",
+    "color-secondary": "#7fbbb3",
+    "color-secondary-content": "#2d353b",
+    "color-accent": "#83c092",
+    "color-accent-content": "#2d353b",
+    "color-neutral": "#475258",
+    "color-neutral-content": "#d3c6aa",
+    "color-info": "#7fbbb3",
+    "color-info-content": "#2d353b",
+    "color-success": "#a7c080",
+    "color-success-content": "#2d353b",
+    "color-warning": "#dbbc7f",
+    "color-warning-content": "#2d353b",
+    "color-error": "#e67e80",
+    "color-error-content": "#d3c6aa"
+  }
+}

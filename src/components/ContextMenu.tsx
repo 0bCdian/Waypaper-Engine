@@ -24,6 +24,7 @@ function ContextMenu() {
     fadeIn: boolean;
   }>(() => ({ pos: position, flippedY: false, fadeIn: false }));
   const [focusIdx, setFocusIdx] = useState(-1);
+  const [submenuFocusIdx, setSubmenuFocusIdx] = useState(-1);
 
   const adjustedPos = placement.pos;
   const flippedY = placement.flippedY;
@@ -57,7 +58,11 @@ function ContextMenu() {
       }
       setPlacement({ pos: { x, y }, flippedY, fadeIn: true });
     });
-    return () => setPlacement((prev) => ({ ...prev, flippedY: false, fadeIn: false }));
+    return () => {
+      setPlacement((prev) => ({ ...prev, flippedY: false, fadeIn: false }));
+      setFocusIdx(-1);
+      setSubmenuFocusIdx(-1);
+    };
   }, [isOpen, position]);
 
   useEffect(() => {
@@ -73,27 +78,34 @@ function ContextMenu() {
     const handleScroll = () => close();
     const handleBlur = () => close();
     const handleKeyDown = (e: KeyboardEvent) => {
+      e.stopPropagation();
       if (e.key === "Escape") {
         close();
         return;
       }
       const actionItems = items.filter((i) => i.type !== "separator");
+      const focused = actionItems[focusIndex];
+      const submenu = focused?.type === "submenu" ? focused : undefined;
+      const isInSubmenu = submenu !== undefined && submenuFocusIdx >= 0;
+      const list = isInSubmenu
+        ? submenu.children.filter((i) => i.type !== "separator")
+        : actionItems;
+      const setIndex = isInSubmenu ? setSubmenuFocusIdx : setFocusIdx;
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setFocusIdx((prev) => {
-          const next = prev + 1;
-          return next >= actionItems.length ? 0 : next;
-        });
+        setIndex((prev) => (prev + 1) % list.length);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setFocusIdx((prev) => {
-          const next = prev - 1;
-          return next < 0 ? actionItems.length - 1 : next;
-        });
-      } else if (e.key === "Enter" && focusIndex >= 0) {
+        setIndex((prev) => (prev <= 0 ? list.length - 1 : prev - 1));
+      } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        const item = actionItems[focusIndex];
-        if (item?.type === "action" && !item.disabled) {
+        setSubmenuFocusIdx(-1);
+      } else if (e.key === "ArrowRight" || e.key === "Enter") {
+        e.preventDefault();
+        const item = isInSubmenu ? list[submenuFocusIdx] : focused;
+        if (item?.type === "submenu") {
+          setSubmenuFocusIdx(0);
+        } else if (e.key === "Enter" && item?.type === "action" && !item.disabled) {
           item.onClick();
           close();
         }
@@ -104,15 +116,15 @@ function ContextMenu() {
     document.addEventListener("pointerdown", handlePointerPrimaryDownOutside, true);
     document.addEventListener("scroll", handleScroll, true);
     window.addEventListener("blur", handleBlur);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", handlePointerPrimaryDownOutside, true);
       document.removeEventListener("pointerdown", handlePointerPrimaryDownOutside, true);
       document.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("blur", handleBlur);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown, true);
     };
-  }, [isOpen, items, focusIndex, close]);
+  }, [isOpen, items, focusIndex, submenuFocusIdx, close]);
 
   if (!isOpen) return null;
 
@@ -128,7 +140,13 @@ function ContextMenu() {
         transformOrigin: flippedY ? "bottom left" : "top left",
       }}
     >
-      <MenuItems items={items} close={close} focusIndex={focusIndex} depth={0} />
+      <MenuItems
+        items={items}
+        close={close}
+        focusIndex={focusIndex}
+        submenuFocusIndex={submenuFocusIdx}
+        depth={0}
+      />
     </div>,
     document.body,
   );
@@ -138,11 +156,13 @@ function MenuItems({
   items,
   close,
   focusIndex,
+  submenuFocusIndex = -1,
   depth,
 }: {
   items: MenuItem[];
   close: () => void;
   focusIndex: number;
+  submenuFocusIndex?: number;
   depth: number;
 }) {
   const rendered: React.ReactNode[] = [];
@@ -161,7 +181,7 @@ function MenuItems({
       );
       continue;
     }
-    const isFocused = depth === 0 && actionCount === focusIndex;
+    const isFocused = actionCount === focusIndex;
     actionCount++;
     lastActionLabel = item.label;
     if (item.type === "submenu") {
@@ -171,6 +191,7 @@ function MenuItems({
           item={item}
           close={close}
           isFocused={isFocused}
+          childFocusIndex={isFocused ? submenuFocusIndex : -1}
           depth={depth}
         />,
       );
@@ -214,6 +235,7 @@ function ActionItem({
     >
       {item.icon && <span className="context-menu-icon">{item.icon}</span>}
       <span className="context-menu-label">{item.label}</span>
+      {item.shortcut && <span className="context-menu-shortcut">{item.shortcut}</span>}
     </button>
   );
 }
@@ -222,14 +244,17 @@ function SubmenuItem({
   item,
   close,
   isFocused,
+  childFocusIndex,
   depth,
 }: {
   item: Extract<MenuItem, { type: "submenu" }>;
   close: () => void;
   isFocused: boolean;
+  childFocusIndex: number;
   depth: number;
 }) {
-  const [open, setOpen] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const open = isHovered || childFocusIndex >= 0;
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
@@ -240,12 +265,12 @@ function SubmenuItem({
 
   const handleEnter = useCallback(() => {
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setOpen(true), SUBMENU_DELAY);
+    timerRef.current = setTimeout(() => setIsHovered(true), SUBMENU_DELAY);
   }, []);
 
   const handleLeave = useCallback(() => {
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setOpen(false), SUBMENU_DELAY);
+    timerRef.current = setTimeout(() => setIsHovered(false), SUBMENU_DELAY);
   }, []);
 
   useEffect(() => {
@@ -306,7 +331,12 @@ function SubmenuItem({
           onMouseEnter={handleEnter}
           onMouseLeave={handleLeave}
         >
-          <MenuItems items={item.children} close={close} focusIndex={-1} depth={depth + 1} />
+          <MenuItems
+            items={item.children}
+            close={close}
+            focusIndex={childFocusIndex}
+            depth={depth + 1}
+          />
         </div>
       )}
     </div>

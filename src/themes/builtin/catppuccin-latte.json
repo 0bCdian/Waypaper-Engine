@@ -1,0 +1,27 @@
+{
+  "displayName": "Catppuccin Latte",
+  "category": "light",
+  "sourceUrl": "https://catppuccin.com/palette",
+  "tokens": {
+    "color-base-100": "#eff1f5",
+    "color-base-200": "#e6e9ef",
+    "color-base-300": "#ccd0da",
+    "color-base-content": "#4c4f69",
+    "color-primary": "#1e66f5",
+    "color-primary-content": "#eff1f5",
+    "color-secondary": "#8839ef",
+    "color-secondary-content": "#eff1f5",
+    "color-accent": "#179299",
+    "color-accent-content": "#eff1f5",
+    "color-neutral": "#9ca0b0",
+    "color-neutral-content": "#4c4f69",
+    "color-info": "#04a5e5",
+    "color-info-content": "#eff1f5",
+    "color-success": "#40a02b",
+    "color-success-content": "#eff1f5",
+    "color-warning": "#df8e1d",
+    "color-warning-content": "#eff1f5",
+    "color-error": "#d20f39",
+    "color-error-content": "#eff1f5"
+  }
+}

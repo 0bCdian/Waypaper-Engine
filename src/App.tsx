@@ -19,7 +19,6 @@ import { useSettingsModalStore } from "./stores/settingsModalStore";
 const Home = lazy(() => import("./routes/Home"));
 const Wallhaven = lazy(() => import("./routes/Wallhaven"));
 const History = lazy(() => import("./routes/History"));
-const LoopStudio = lazy(() => import("./routes/LoopStudio"));
 const ShaderStudio = lazy(() => import("./routes/ShaderStudio"));
 
 function SettingsShortcut() {
@@ -45,7 +44,7 @@ const App = () => {
   useRealTimeImageProcessing();
   useNotifications();
   return (
-    <ThemeProvider defaultTheme="kolision-raw" persist={true} syncWithSystem={true}>
+    <ThemeProvider defaultTheme="kolision-raw" persist={true}>
       <HashRouter>
         <SettingsShortcut />
         <ImageProcessingProgress />
@@ -58,7 +57,6 @@ const App = () => {
               <Route path="/" element={<Home />} />
               <Route path="/wallhaven" element={<Wallhaven />} />
               <Route path="/history" element={<History />} />
-              <Route path="/loop-studio" element={<LoopStudio />} />
               <Route path="/shader-studio" element={<ShaderStudio />} />
             </Routes>
           </Suspense>

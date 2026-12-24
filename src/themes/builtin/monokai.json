@@ -1,0 +1,27 @@
+{
+  "displayName": "Monokai",
+  "category": "dark",
+  "sourceUrl": "https://monokai.pro",
+  "tokens": {
+    "color-base-100": "#272822",
+    "color-base-200": "#3e3d32",
+    "color-base-300": "#49483e",
+    "color-base-content": "#f8f8f2",
+    "color-primary": "#f92672",
+    "color-primary-content": "#f8f8f2",
+    "color-secondary": "#ae81ff",
+    "color-secondary-content": "#272822",
+    "color-accent": "#a6e22e",
+    "color-accent-content": "#272822",
+    "color-neutral": "#75715e",
+    "color-neutral-content": "#f8f8f2",
+    "color-info": "#66d9ef",
+    "color-info-content": "#272822",
+    "color-success": "#a6e22e",
+    "color-success-content": "#272822",
+    "color-warning": "#fd971f",
+    "color-warning-content": "#272822",
+    "color-error": "#f92672",
+    "color-error-content": "#f8f8f2"
+  }
+}

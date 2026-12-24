@@ -28,7 +28,7 @@ Importing a directory scans it recursively and asks: **Create as folder** (new g
 
 ## Find
 
-Press `/` to jump into the search bar (`?` opens a cheatsheet). Type, press Enter, get a chip. Chips combine with AND.
+Press `/` to jump into the search bar (`?` opens a cheatsheet). Type, press Enter, get a chip. Click a chip to edit it, or reach it with `←` and press Enter. Chips combine with AND.
 
 | Token | Matches | Example |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Click the info button on a card's top-left corner, or right-click, **Edit detail
 - **Metadata**: ID, dimensions, format, file size.
 - **Palette**: click a swatch to copy its hex, double-click to edit, corner x to remove, `+` to add (max 12). Feeds the colour filters and [hook](/manual/scripting) payloads.
 - **Tags**.
-- Videos get **Open in Loop Studio**. Web wallpapers get their own settings, see [HTML wallpapers](/manual/html-wallpapers).
+- Web wallpapers get their own settings, see [HTML wallpapers](/manual/html-wallpapers).
 
 ## Colour tools
 

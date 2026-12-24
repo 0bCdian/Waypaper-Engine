@@ -134,9 +134,7 @@ function HistoryEntry({
           ))}
         </div>
       </div>
-      <span className="text-xs text-base-content/40 shrink-0">
-        {formatRelativeTime(entry.set_at)}
-      </span>
+      <span className="text-xs text-faint shrink-0">{formatRelativeTime(entry.set_at)}</span>
     </button>
   );
 }
@@ -232,7 +230,7 @@ const History = () => {
             <span className="loading loading-spinner loading-md" />
           </div>
         ) : entries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-base-content/40 gap-3">
+          <div className="flex flex-col items-center justify-center h-64 text-faint gap-3">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="48"

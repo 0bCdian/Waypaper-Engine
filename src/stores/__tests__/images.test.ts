@@ -180,26 +180,6 @@ describe("useImagesStore", () => {
     expect(useImagesStore.getState().selectedImages.size).toBe(0);
   });
 
-  it("clearSelectionOnCurrentPage removes only ids on imagesArray", async () => {
-    const useImagesStore = await getStore();
-    const onPage = [sampleRendererImage(1), sampleRendererImage(2)];
-
-    act(() => {
-      seed(useImagesStore, onPage);
-      useImagesStore.getState().setSelectedImages(new Set([1, 2, 99]));
-    });
-
-    act(() => {
-      useImagesStore.getState().clearSelectionOnCurrentPage();
-    });
-
-    const sel = useImagesStore.getState().selectedImages;
-    expect(sel.has(1)).toBe(false);
-    expect(sel.has(2)).toBe(false);
-    expect(sel.has(99)).toBe(true);
-    expect(sel.size).toBe(1);
-  });
-
   it("renameImage calls API and updates map", async () => {
     const renamed: rendererImage = {
       ...sampleRendererImage(1),

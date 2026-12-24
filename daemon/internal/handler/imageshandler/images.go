@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -34,6 +33,7 @@ type ImageHandler struct {
 	processor         *img.Processor
 	bus               events.Bus
 	registry          backend.Registry
+	reconcilePlaylist func(ctx context.Context, playlistID int) error
 }
 
 // NewImageHandler creates an ImageHandler.
@@ -45,6 +45,7 @@ func NewImageHandler(
 	processor *img.Processor,
 	bus events.Bus,
 	registry backend.Registry,
+	reconcilePlaylist func(ctx context.Context, playlistID int) error,
 ) *ImageHandler {
 	return &ImageHandler{
 		store:             store,
@@ -54,6 +55,7 @@ func NewImageHandler(
 		processor:         processor,
 		bus:               bus,
 		registry:          registry,
+		reconcilePlaylist: reconcilePlaylist,
 	}
 }
 
@@ -433,6 +435,7 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Collect file paths before deletion so we can clean up disk afterward.
 	// Also purge all DB references to each image before removing the image row.
 	var paths []string
+	affectedPlaylists := map[int]struct{}{}
 	for _, id := range req.IDs {
 		img, err := h.store.GetByID(r.Context(), id)
 		if err != nil {
@@ -448,9 +451,13 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 			paths = append(paths, img.WebMeta.PackageRoot)
 		}
 
-		if _, purgeErr := store.PurgeImageReferences(r.Context(), id,
-			h.monitorStateStore, h.historyStore, h.playlistStore); purgeErr != nil {
+		purged, purgeErr := store.PurgeImageReferences(r.Context(), id,
+			h.monitorStateStore, h.historyStore, h.playlistStore)
+		if purgeErr != nil {
 			slog.Warn("images: failed to purge references for image", "id", id, "error", purgeErr)
+		}
+		for _, playlistID := range purged.PlaylistsAffected {
+			affectedPlaylists[playlistID] = struct{}{}
 		}
 	}
 
@@ -466,8 +473,14 @@ func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	h.bus.Publish(events.Event{
 		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
+		Data: map[string]any{"domain": "images", "deleted_ids": req.IDs},
 	})
+
+	for playlistID := range affectedPlaylists {
+		if err := h.reconcilePlaylist(r.Context(), playlistID); err != nil {
+			slog.Warn("images: playlist reconcile after delete", "playlist_id", playlistID, "error", err)
+		}
+	}
 
 	httpjson.WriteJSON(w, http.StatusOK, DeleteImagesResponse{Deleted: count})
 }
@@ -548,100 +561,6 @@ func (h *ImageHandler) Thumbnail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"path": thumbPath})
-}
-
-type videoLoopExportRequest struct {
-	InSeconds   float64 `json:"in_seconds"`
-	OutSeconds  float64 `json:"out_seconds"`
-	Preset      string  `json:"preset"`
-	Action      string  `json:"action"`
-	FolderID    *int    `json:"folder_id,omitempty"`
-	BlendHalves bool    `json:"blend_halves"`
-}
-
-// VideoLoopExport handles POST /images/{id}/video-loop-export — FFmpeg trim/re-encode for seamless native loop playback.
-func (h *ImageHandler) VideoLoopExport(w http.ResponseWriter, r *http.Request) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	var req videoLoopExportRequest
-	if err := httpjson.ParseBody(r, &req); err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	defer cancel()
-	out, err := h.processor.VideoLoopExport(ctx, id, req.InSeconds, req.OutSeconds, req.Preset, req.Action, req.FolderID, req.BlendHalves)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpjson.WriteError(w, http.StatusNotFound, err.Error())
-			return
-		}
-		msg := err.Error()
-		switch {
-		case strings.Contains(msg, "not a video"),
-			strings.Contains(msg, "invalid trim"),
-			strings.Contains(msg, "invalid trim range"),
-			strings.Contains(msg, "invalid action"),
-			strings.Contains(msg, "unsupported preset"):
-			httpjson.WriteError(w, http.StatusBadRequest, msg)
-		case strings.Contains(msg, "ffmpeg not"),
-			strings.Contains(msg, "ffprobe not"):
-			httpjson.WriteError(w, http.StatusServiceUnavailable, msg)
-		default:
-			httpjson.WriteError(w, http.StatusInternalServerError, msg)
-		}
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, out)
-}
-
-type extractVideoPaletteRequest struct {
-	TimeSeconds float64 `json:"time_seconds"`
-}
-
-// ExtractVideoPalette handles POST /images/{id}/extract-video-palette — one-frame dominant palette (same path as still images).
-func (h *ImageHandler) ExtractVideoPalette(w http.ResponseWriter, r *http.Request) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	var req extractVideoPaletteRequest
-	if err := httpjson.ParseBody(r, &req); err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-	defer cancel()
-	colors, err := h.processor.ExtractVideoPalette(ctx, id, req.TimeSeconds)
-	if err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			httpjson.WriteError(w, http.StatusNotFound, err.Error())
-			return
-		}
-		msg := err.Error()
-		switch {
-		case strings.Contains(msg, "not a video"):
-			httpjson.WriteError(w, http.StatusBadRequest, msg)
-		case strings.Contains(msg, "ffmpeg not"),
-			strings.Contains(msg, "ffprobe not"):
-			httpjson.WriteError(w, http.StatusServiceUnavailable, msg)
-		default:
-			httpjson.WriteError(w, http.StatusInternalServerError, msg)
-		}
-		return
-	}
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
-	httpjson.WriteJSON(w, http.StatusOK, ExtractVideoPaletteResponse{
-		Colors:  colors,
-		ImageID: id,
-	})
 }
 
 // RawImage handles GET /images/{id}/raw — serves the actual image file.

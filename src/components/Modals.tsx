@@ -49,8 +49,8 @@ function Modals() {
 
   useEffect(() => {
     const dispose = daemonClient.on("gallery_changed", (data: unknown) => {
-      const payload = data as { domain?: string };
-      if (payload?.domain !== "playlists") return;
+      const payload = data as { domain?: string; deleted_ids?: number[] };
+      if (payload?.domain !== "playlists" && !payload?.deleted_ids) return;
       void daemonClient.getPlaylists().then((playlists) => {
         setPlaylistsInDB(playlists);
       });

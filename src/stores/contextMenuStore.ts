@@ -7,6 +7,7 @@ export type MenuItem =
       label: string;
       icon?: ReactNode;
       onClick: () => void;
+      shortcut?: string;
       disabled?: boolean;
       danger?: boolean;
     }

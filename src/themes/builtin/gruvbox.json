@@ -1,0 +1,27 @@
+{
+  "displayName": "Gruvbox",
+  "category": "dark",
+  "sourceUrl": "https://github.com/morhetz/gruvbox",
+  "tokens": {
+    "color-base-100": "#282828",
+    "color-base-200": "#3c3836",
+    "color-base-300": "#504945",
+    "color-base-content": "#ebdbb2",
+    "color-primary": "#fabd2f",
+    "color-primary-content": "#282828",
+    "color-secondary": "#d3869b",
+    "color-secondary-content": "#282828",
+    "color-accent": "#8ec07c",
+    "color-accent-content": "#282828",
+    "color-neutral": "#928374",
+    "color-neutral-content": "#ebdbb2",
+    "color-info": "#83a598",
+    "color-info-content": "#282828",
+    "color-success": "#b8bb26",
+    "color-success-content": "#282828",
+    "color-warning": "#d79921",
+    "color-warning-content": "#282828",
+    "color-error": "#fb4934",
+    "color-error-content": "#ebdbb2"
+  }
+}

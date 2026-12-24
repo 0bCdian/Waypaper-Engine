@@ -61,6 +61,55 @@ font_family_mono = "\"Fira Code\", monospace"
 
 ## Your own themes
 
-::: warning Not working yet
-User themes in `~/.config/waypaper-engine/themes/` don't load or switch in packaged builds yet.
-:::
+Save a JSON file in `~/.config/waypaper-engine/themes/`. It shows up under **Custom** in the picker, and edits apply while the app is open. The file name is the theme name, so `my-theme.json` is `my-theme`. A file named like a built-in theme replaces it.
+
+```json
+{
+  "displayName": "My Theme",
+  "category": "dark",
+  "palette": {
+    "background": "#2e3440",
+    "lighter_background": "#3b4252",
+    "selection": "#434c5e",
+    "foreground": "#d8dee9",
+    "muted": "#4c566a",
+    "accent": "#81a1c1",
+    "red": "#bf616a",
+    "yellow": "#ebcb8b",
+    "green": "#a3be8c",
+    "cyan": "#88c0d0",
+    "blue": "#81a1c1",
+    "magenta": "#b48ead"
+  }
+}
+```
+
+`category` is `dark` or `light`. The palette needs all twelve colours as `#rrggbb` values. Text on coloured buttons is picked for contrast.
+
+Add `tokens` to set any [DaisyUI theme variable](https://daisyui.com/docs/themes/) directly, without the leading `--`:
+
+```json
+"tokens": {
+  "color-primary": "#88c0d0",
+  "radius-box": "1rem",
+  "border": "2px"
+}
+```
+
+`tokens` win over `palette`. A theme can leave out `palette` if it sets every colour token.
+
+## Switch from a script
+
+Changing the theme setting repaints an open window at once, and a closed one uses it at the next start:
+
+```bash
+waypaper-daemon config set app '{"theme":"my-theme"}'
+```
+
+To follow another program's colours, have it overwrite one theme file and select that theme. Write to a temporary file and rename it, so a half-written file is never read:
+
+```bash
+themes=~/.config/waypaper-engine/themes
+cp generated.json "$themes/desktop.json.tmp" && mv "$themes/desktop.json.tmp" "$themes/desktop.json"
+waypaper-daemon config set app '{"theme":"desktop"}'
+```

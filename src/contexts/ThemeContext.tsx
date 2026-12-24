@@ -3,17 +3,18 @@ import React, {
   use,
   useCallback,
   useEffect,
-  useEffectEvent,
   useMemo,
   useReducer,
   useRef,
   type ReactNode,
 } from "react";
 import type { ThemeContextType } from "./types";
-import type { ThemeMeta } from "../themes/types";
-import { themes, findTheme } from "../themes/themes";
+import type { Theme } from "../themes/types";
+import { findTheme, mergeThemes } from "../themes/themes";
+import { isPainted, paintTheme } from "../themes/themeCss";
 import { logger } from "../utils/logger";
 import { useSettingsStore } from "../stores/settingsStore";
+import { useUserThemesStore } from "../stores/userThemesStore";
 
 type ViewTransitionLike = {
   ready: Promise<void>;
@@ -24,7 +25,7 @@ type ViewTransitionLike = {
 const DEFAULT_THEME_NAME = "kolision-raw";
 
 function hasThemeFn(name: string): boolean {
-  return themes.some((t) => t.name === name);
+  return findTheme(name) !== undefined;
 }
 
 function readStoredTheme(): string | null {
@@ -45,24 +46,15 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 type ThemeState = {
   currentTheme: string;
-  systemTheme: "light" | "dark" | "auto";
-  syncWithSystem: boolean;
   lastChanged: number | undefined;
 };
 
-type ThemeAction =
-  | { type: "set-theme"; theme: string; timestamp: number }
-  | { type: "set-system-theme"; mode: "light" | "dark" | "auto" }
-  | { type: "set-sync-with-system"; value: boolean };
+type ThemeAction = { type: "set-theme"; theme: string; timestamp: number };
 
 function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
   switch (action.type) {
     case "set-theme":
       return { ...state, currentTheme: action.theme, lastChanged: action.timestamp };
-    case "set-system-theme":
-      return { ...state, systemTheme: action.mode, syncWithSystem: action.mode === "auto" };
-    case "set-sync-with-system":
-      return { ...state, syncWithSystem: action.value };
   }
 }
 
@@ -70,39 +62,37 @@ interface ThemeProviderProps {
   children: ReactNode;
   defaultTheme?: string;
   persist?: boolean;
-  syncWithSystem?: boolean;
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   children,
   defaultTheme = DEFAULT_THEME_NAME,
   persist = true,
-  syncWithSystem: defaultSyncWithSystem = true,
 }) => {
   const [themeState, dispatchTheme] = useReducer(
     themeReducer,
-    { defaultTheme, persist, defaultSyncWithSystem },
-    ({ defaultTheme: dt, persist: p, defaultSyncWithSystem: sync }) => ({
+    { defaultTheme, persist },
+    ({ defaultTheme: dt, persist: p }) => ({
       currentTheme: resolveInitialTheme(dt, p),
-      systemTheme: "auto" as const,
-      syncWithSystem: sync,
       lastChanged: undefined,
     }),
   );
-  const { currentTheme, systemTheme, syncWithSystem, lastChanged } = themeState;
+  const { currentTheme, lastChanged } = themeState;
   const transitionInFlightRef = useRef(false);
 
-  const currentThemeMeta = findTheme(currentTheme);
+  const userThemes = useUserThemesStore((s) => s.themes);
+  const themes = useMemo(() => mergeThemes(userThemes), [userThemes]);
+  const currentThemeMeta = themes.find((t) => t.name === currentTheme);
 
   const isDarkMode = currentThemeMeta?.category === "dark";
   const isLightMode = currentThemeMeta?.category === "light";
 
-  const applyTheme = useCallback((themeName: string) => {
+  const applyTheme = useCallback((theme: Theme) => {
     const root = document.documentElement;
-    if (root.getAttribute("data-theme") === themeName) return;
+    if (isPainted(theme)) return;
 
     const swap = () => {
-      root.setAttribute("data-theme", themeName);
+      paintTheme(theme);
       document.body.removeAttribute("data-theme");
     };
 
@@ -147,7 +137,6 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
       }
 
       dispatchTheme({ type: "set-theme", theme: themeName, timestamp: Date.now() });
-      applyTheme(themeName);
 
       if (persist) {
         try {
@@ -157,7 +146,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
         }
       }
     },
-    [applyTheme, persist],
+    [persist],
   );
 
   const toggleTheme = useCallback(() => {
@@ -170,40 +159,13 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     if (oppositeTheme) {
       setTheme(oppositeTheme.name);
     }
-  }, [currentTheme, setTheme]);
-
-  const setSystemThemePreference = useCallback(
-    (mode: "light" | "dark" | "auto") => {
-      dispatchTheme({ type: "set-system-theme", mode });
-
-      if (persist) {
-        try {
-          localStorage.setItem("waypaper-system-theme", mode);
-        } catch (error) {
-          logger.warn("Failed to persist system theme preference:", error);
-        }
-      }
-
-      if (mode === "auto") {
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const themeName = prefersDark ? "dark" : "light";
-        setTheme(themeName);
-      } else {
-        setTheme(mode);
-      }
-    },
-    [persist, setTheme],
-  );
-
-  const setSyncWithSystem = useCallback((value: boolean) => {
-    dispatchTheme({ type: "set-sync-with-system", value });
-  }, []);
+  }, [currentTheme, setTheme, themes]);
 
   const resetTheme = useCallback(() => {
     setTheme(defaultTheme);
   }, [defaultTheme, setTheme]);
 
-  const getThemeByName = useCallback((name: string): ThemeMeta | undefined => {
+  const getThemeByName = useCallback((name: string): Theme | undefined => {
     return findTheme(name);
   }, []);
 
@@ -211,73 +173,43 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     return hasThemeFn(name);
   }, []);
 
-  const getAvailableThemes = useCallback((): readonly ThemeMeta[] => {
+  const getAvailableThemes = useCallback((): readonly Theme[] => {
     return themes;
-  }, []);
+  }, [themes]);
 
   useEffect(() => {
-    // main.tsx already set data-theme synchronously before React mounted.
-    // Re-running applyTheme on mount triggers a redundant startViewTransition
-    // that races StartupIntro's mount and causes a visible snap on the overlay.
-    if (document.documentElement.getAttribute("data-theme") === currentTheme) {
-      return;
-    }
-    applyTheme(currentTheme);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (currentThemeMeta) applyTheme(currentThemeMeta);
+  }, [currentThemeMeta, applyTheme]);
 
-  const onSystemThemeChange = useEffectEvent((e: MediaQueryListEvent) => {
-    const themeName = e.matches ? "dark" : "light";
-    setTheme(themeName);
-  });
+  const configTheme = useSettingsStore((s) =>
+    s.errors.some((e) => e.key === "load") ? undefined : s.config?.app?.theme,
+  );
 
   useEffect(() => {
-    if (!syncWithSystem || systemTheme !== "auto") return;
+    if (configTheme && hasThemeFn(configTheme)) setTheme(configTheme);
+  }, [configTheme, userThemes, setTheme]);
+
+  useEffect(() => {
+    if (configTheme !== "system") return;
 
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleSystemThemeChange = (e: MediaQueryListEvent) => onSystemThemeChange(e);
+    const follow = () => setTheme(mediaQuery.matches ? "dark" : "light");
 
-    mediaQuery.addEventListener("change", handleSystemThemeChange);
-    return () => {
-      mediaQuery.removeEventListener("change", handleSystemThemeChange);
-    };
-  }, [syncWithSystem, systemTheme]);
-
-  // Follow theme changes made elsewhere (settings in another view, the CLI, a config file edit).
-  // The first observed value is skipped: on startup the persisted theme is already applied, and a
-  // failed config load falls back to defaults that must not override it.
-  const configTheme = useSettingsStore((s) => s.config?.app?.theme);
-  const seenConfigThemeRef = useRef(false);
-  const onConfigTheme = useEffectEvent((theme: string) => {
-    if (theme === "system") {
-      if (!syncWithSystem) setSystemThemePreference("auto");
-    } else if (hasTheme(theme)) {
-      setTheme(theme);
-    }
-  });
-  useEffect(() => {
-    if (!configTheme) return;
-    if (!seenConfigThemeRef.current) {
-      seenConfigThemeRef.current = true;
-      return;
-    }
-    onConfigTheme(configTheme);
-  }, [configTheme]);
+    follow();
+    mediaQuery.addEventListener("change", follow);
+    return () => mediaQuery.removeEventListener("change", follow);
+  }, [configTheme, setTheme]);
 
   const contextValue: ThemeContextType = useMemo(
     () => ({
       currentTheme,
-      systemTheme,
       themes,
       lastChanged,
-      syncWithSystem,
       isDarkMode,
       isLightMode,
       currentThemeMeta,
       setTheme,
       toggleTheme,
-      setSystemThemePreference,
-      setSyncWithSystem,
       resetTheme,
       getTheme: getThemeByName,
       hasTheme,
@@ -285,16 +217,13 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     }),
     [
       currentTheme,
-      systemTheme,
+      themes,
       lastChanged,
-      syncWithSystem,
       isDarkMode,
       isLightMode,
       currentThemeMeta,
       setTheme,
       toggleTheme,
-      setSystemThemePreference,
-      setSyncWithSystem,
       resetTheme,
       getThemeByName,
       hasTheme,

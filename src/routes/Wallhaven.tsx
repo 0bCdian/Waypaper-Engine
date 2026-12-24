@@ -320,13 +320,16 @@ function WallhavenPage() {
         style={{ borderColor: "var(--wp-hairline)" }}
       >
         {/* Row A: search + scroll-mode toggle */}
-        <div className="px-3 py-2 flex items-center gap-2">
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="px-3 py-2 flex flex-wrap items-center gap-2">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex min-w-0 flex-[1_1_18rem] items-center gap-2"
+          >
             <input
               ref={searchInputRef}
               type="text"
               className="input input-bordered input-md flex-1 min-w-0"
-              placeholder="Search Wallhaven… (#tag, -#tag)"
+              placeholder="Search Wallhaven…"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
             />
@@ -334,6 +337,26 @@ function WallhavenPage() {
               Search
             </button>
           </form>
+          {hasSelection && (
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-sm font-medium tabular-nums">
+                {selectedWallpapers.size} selected
+              </span>
+              <button
+                type="button"
+                className="btn btn-xs btn-primary"
+                onClick={() => void downloadSelected()}
+                disabled={batchDownloadProgress !== null}
+              >
+                {batchDownloadProgress
+                  ? `Downloading ${batchDownloadProgress.current}/${batchDownloadProgress.total}`
+                  : "Download"}
+              </button>
+              <button type="button" className="btn btn-xs btn-ghost" onClick={clearSelection}>
+                Clear
+              </button>
+            </div>
+          )}
           {/* Scroll-mode two-segment toggle */}
           <div className="flex shrink-0 rounded-[var(--wp-radius-sm)] border border-base-300 overflow-hidden">
             <button
@@ -381,11 +404,11 @@ function WallhavenPage() {
 
         {/* Row B: filter groups with hairline separators */}
         <div
-          className="px-3 py-1.5 flex flex-wrap items-center gap-y-2 border-t"
+          className="px-3 py-1.5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t"
           style={{ borderColor: "var(--wp-hairline)" }}
         >
           {/* Category group */}
-          <div className="flex items-center gap-1.5 pr-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -397,14 +420,8 @@ function WallhavenPage() {
             {categoryBtn("people", "People")}
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Purity group */}
-          <div className="flex items-center gap-1.5 px-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -416,14 +433,8 @@ function WallhavenPage() {
             {hasApiKey && purityBtn("nsfw", "NSFW")}
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Sort group */}
-          <div className="flex items-center gap-1.5 pl-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -431,7 +442,7 @@ function WallhavenPage() {
               Sort
             </span>
             <select
-              className="select select-bordered select-sm shrink-0"
+              className="select select-bordered select-sm w-auto shrink-0"
               value={filters.sorting}
               onChange={(e) => {
                 setSorting(e.target.value as WallhavenSorting);
@@ -446,14 +457,8 @@ function WallhavenPage() {
             </select>
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Ratio group */}
-          <div className="flex items-center gap-1.5 px-3 wp-toolbar-group">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -478,14 +483,8 @@ function WallhavenPage() {
             ))}
           </div>
 
-          {/* Vertical hairline */}
-          <div
-            className="wp-toolbar-hairline self-stretch w-px mx-1 shrink-0"
-            style={{ background: "var(--wp-hairline)" }}
-          />
-
           {/* Color group */}
-          <div className="flex items-center gap-1.5 px-3 wp-toolbar-group relative">
+          <div className="flex flex-wrap items-center gap-1.5 relative">
             <span
               className="text-xs font-medium shrink-0"
               style={{ color: "var(--wp-text-faint)" }}
@@ -558,44 +557,6 @@ function WallhavenPage() {
         </div>
 
         {/* Row A end: hide-downloaded toggle */}
-      </div>
-
-      {/* Selection bar — always reserved height, hint when empty */}
-      <div
-        className={cn(
-          "shrink-0 px-4 py-2 border-b flex items-center gap-3 transition-colors duration-150",
-          hasSelection ? "border-l-4 border-primary" : "border-l-4 border-transparent",
-        )}
-        style={
-          hasSelection
-            ? { background: "var(--wp-surface-2)", borderBottomColor: "var(--wp-hairline)" }
-            : { background: "transparent", borderBottomColor: "transparent" }
-        }
-      >
-        {hasSelection ? (
-          <>
-            <span className="text-sm font-medium">
-              <strong>{selectedWallpapers.size}</strong> selected
-            </span>
-            <button
-              type="button"
-              className="btn btn-xs btn-primary"
-              onClick={() => void downloadSelected()}
-              disabled={batchDownloadProgress !== null}
-            >
-              {batchDownloadProgress
-                ? `Downloading ${batchDownloadProgress.current}/${batchDownloadProgress.total}...`
-                : `Download ${selectedWallpapers.size} to Gallery`}
-            </button>
-            <button type="button" className="btn btn-xs btn-ghost" onClick={clearSelection}>
-              Clear
-            </button>
-          </>
-        ) : (
-          <span className="text-xs" style={{ color: "var(--wp-text-faint)" }}>
-            Ctrl-click a wallpaper to start a selection, or Ctrl-A to select all.
-          </span>
-        )}
       </div>
 
       {/* Error banner (non-fatal, inline) */}
@@ -684,7 +645,7 @@ function WallhavenPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-[repeat(auto-fill,minmax(14vw,1fr))] gap-3">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(12rem,14vw),100%),1fr))] gap-3">
               {displayResults.map((wp) => (
                 <WallhavenCard
                   key={wp.id}

@@ -26,19 +26,20 @@ export const SettingRow: React.FC<SettingRowProps> = ({
   return (
     <div
       className={cn(
-        "flex gap-3 lg:gap-4 py-4 border-b border-base-content/5",
-        stacked ? "flex-col" : "flex-col lg:flex-row lg:items-center lg:justify-between",
+        "flex gap-3 @md:gap-4 py-4 border-b border-base-content/5",
+        stacked ? "flex-col" : "flex-col @md:flex-row @md:items-center @md:justify-between",
         className,
       )}
+      title={description}
     >
       <div className="min-w-0 flex-1">
         <div id={labelId} className="text-sm font-medium text-base-content">
           {label}
         </div>
         {description && (
-          <div id={descId} className="text-sm mt-0.5" style={{ color: "var(--wp-text-muted)" }}>
+          <span id={descId} className="sr-only">
             {description}
-          </div>
+          </span>
         )}
         {error && <div className="text-xs text-error mt-1">{error}</div>}
       </div>
@@ -46,7 +47,7 @@ export const SettingRow: React.FC<SettingRowProps> = ({
         role="group"
         aria-labelledby={labelId}
         aria-describedby={description ? descId : undefined}
-        className={cn("flex-shrink-0", stacked ? "w-full" : "w-full lg:w-auto")}
+        className={cn("flex-shrink-0", stacked ? "w-full" : "w-full @md:w-auto")}
       >
         {children}
       </div>
@@ -56,14 +57,12 @@ export const SettingRow: React.FC<SettingRowProps> = ({
 
 interface SettingSectionHeaderProps {
   title: string;
-  description?: string;
   children?: React.ReactNode;
   className?: string;
 }
 
 export const SettingSectionHeader: React.FC<SettingSectionHeaderProps> = ({
   title,
-  description,
   children,
   className,
 }) => (
@@ -76,11 +75,6 @@ export const SettingSectionHeader: React.FC<SettingSectionHeaderProps> = ({
         >
           {title}
         </h3>
-        {description && (
-          <p className="text-xs mt-0.5" style={{ color: "var(--wp-text-muted)" }}>
-            {description}
-          </p>
-        )}
       </div>
       {children}
     </div>

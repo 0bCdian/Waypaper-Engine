@@ -10,6 +10,11 @@ import { cn } from "../utils/cn";
 import { daemonClient } from "@/client";
 import { useLiveWallpapers } from "../hooks/useLiveWallpapers";
 
+const getPreviewBox = () => ({
+  width: Math.min(window.innerWidth * 0.7, 920),
+  height: Math.min(window.innerHeight * 0.55, 480),
+});
+
 function Monitors() {
   const { monitorSelection, monitorsList, setMonitorSelection, reQueryMonitors } = useMonitorStore(
     useShallow((s) => ({
@@ -28,6 +33,13 @@ function Monitors() {
   });
   const modalRef = useRef<ModalHandle>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [previewBox, setPreviewBox] = useState(getPreviewBox);
+  useEffect(() => {
+    const onResize = () => setPreviewBox(getPreviewBox());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const live = useLiveWallpapers(monitorsList, refreshKey);
 
@@ -118,10 +130,6 @@ function Monitors() {
     closeModal();
   };
 
-  const previewBox = {
-    width: Math.min(window.innerWidth * 0.7, 920),
-    height: Math.min(window.innerHeight * 0.55, 480),
-  };
   const layout = fitMonitorLayout(monitorsList, previewBox);
   const styles: React.CSSProperties = {
     width: layout.width,
@@ -129,7 +137,7 @@ function Monitors() {
   };
 
   const neoFieldset = cn(
-    "fieldset bg-base-200 p-4 xl:p-5 2xl:p-6",
+    "fieldset bg-base-200 p-4",
     "rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)]",
   );
 
@@ -138,81 +146,69 @@ function Monitors() {
       id="monitors"
       ref={modalRef}
       draggable={false}
-      stripedHeader={{
-        title: "Choose Display",
-        subtitle: "Pick which outputs get wallpapers and whether they mirror or stretch together.",
-        bleedInsetDefault: false,
-      }}
-      className="modal-box flex min-w-max flex-col max-h-[92vh] overflow-hidden p-0"
+      title="Choose display"
+      className="w-fit max-w-[92vw]"
     >
-      <div className="m-auto flex max-w-fit flex-col justify-center gap-6 xl:gap-7 2xl:gap-8 max-h-none min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-8 md:px-8 md:pt-10">
-        <fieldset className={neoFieldset}>
-          <legend className="fieldset-legend text-base 2xl:text-lg">Display Mode</legend>
-          <select
-            value={selectType}
-            onChange={(e) => {
-              setSelectType(e.currentTarget.value as monitorSelectType);
-            }}
-            className="select select-bordered w-full text-center text-lg xl:text-xl"
-          >
-            <option value="individual">Wallpaper per display</option>
-            <option value="extend" disabled={monitorsList.length < 2}>
-              Stretch single wallpaper
-            </option>
-            <option value="clone" disabled={monitorsList.length < 2}>
-              Clone single wallpaper
-            </option>
-          </select>
-          <p className="mt-2 text-xs text-base-content/70">
-            Extend spans static images only; video, GIF, and web wallpapers use the same image on
-            each monitor (clone).
-          </p>
-        </fieldset>
+      <fieldset className={neoFieldset}>
+        <legend className="fieldset-legend text-sm">Display Mode</legend>
+        <select
+          value={selectType}
+          onChange={(e) => {
+            setSelectType(e.currentTarget.value as monitorSelectType);
+          }}
+          className="select select-bordered w-full"
+        >
+          <option value="individual">Wallpaper per display</option>
+          <option value="extend" disabled={monitorsList.length < 2}>
+            Stretch single wallpaper
+          </option>
+          <option value="clone" disabled={monitorsList.length < 2}>
+            Clone single wallpaper
+          </option>
+        </select>
+      </fieldset>
 
-        <div style={styles} data-testid="monitor-layout" className="relative m-auto">
-          {monitorsList.map((monitor, index) => {
-            const left = (monitor.x - layout.origin.x) * layout.scale;
-            const top = (monitor.y - layout.origin.y) * layout.scale;
-            const key = `m-${index}-${monitor.x}-${monitor.y}-${monitor.width}x${monitor.height}-${monitor.refresh_rate}-${monitor.transform}`;
+      <div style={styles} data-testid="monitor-layout" className="relative m-auto">
+        {monitorsList.map((monitor, index) => {
+          const left = (monitor.x - layout.origin.x) * layout.scale;
+          const top = (monitor.y - layout.origin.y) * layout.scale;
+          const key = `m-${index}-${monitor.x}-${monitor.y}-${monitor.width}x${monitor.height}-${monitor.refresh_rate}-${monitor.transform}`;
 
-            return (
-              <div
-                draggable={false}
-                style={{
-                  position: "absolute",
-                  left,
-                  top,
-                }}
-                key={key}
-              >
-                <MonitorComponent
-                  monitorsList={monitorsList}
-                  monitor={monitor}
-                  selectType={selectType}
-                  scale={layout.scale * 0.99}
-                  live={live}
-                />
-              </div>
-            );
-          })}
-        </div>
+          return (
+            <div
+              draggable={false}
+              style={{
+                position: "absolute",
+                left,
+                top,
+              }}
+              key={key}
+            >
+              <MonitorComponent
+                monitorsList={monitorsList}
+                monitor={monitor}
+                selectType={selectType}
+                scale={layout.scale * 0.99}
+                live={live}
+              />
+            </div>
+          );
+        })}
+      </div>
 
-        <div className="flex flex-col items-center gap-3">
-          <span
-            data-error={error.state}
-            className="h-8 select-none text-center text-xl italic text-error opacity-0 transition-opacity duration-300 data-[error=true]:opacity-100 xl:text-2xl"
-          >
-            {error.message}
-          </span>
+      {error.state && (
+        <p role="alert" className="text-center text-sm text-error">
+          {error.message}
+        </p>
+      )}
 
-          <button
-            type="button"
-            onClick={onSubmit}
-            className="btn btn-primary btn-wide text-xl xl:btn-lg rounded-[var(--wp-radius-md)]"
-          >
-            Save
-          </button>
-        </div>
+      <div className="modal-action">
+        <button type="button" className="btn btn-ghost" onClick={() => modalRef.current?.close()}>
+          Cancel
+        </button>
+        <button type="button" className="btn btn-primary" onClick={onSubmit}>
+          Save
+        </button>
       </div>
     </Modal>
   );

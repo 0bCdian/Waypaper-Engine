@@ -1,12 +1,12 @@
-import { useCallback, useMemo, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import type { Folder } from "../../electron/daemon-go-types";
 import { useDraggable, useDroppable } from "@dnd-kit/react";
 import { useFoldersStore } from "../stores/foldersStore";
-import { useImagesStore } from "../stores/images";
 import { useContextMenuStore } from "../stores/contextMenuStore";
 import { useToastStore } from "../stores/toastStore";
 import { useInlineRename } from "../hooks/useInlineRename";
 import { buildFolderMenuItems } from "../utils/contextMenuItems";
+import { openFolder } from "../utils/folderNavigation";
 import type { DragSourceData, DropTargetData } from "../stores/dragStore";
 import { cn } from "@/utils/cn";
 import { Card } from "./ui/Card";
@@ -39,12 +39,12 @@ const FolderIconLarge = ({ className }: { className?: string }) => (
 
 const EMPTY_ICON = (
   <div className="flex size-full items-center justify-center">
-    <FolderIconLarge className="size-16 text-primary/60 transition-all duration-300 group-hover:text-primary group-hover:scale-110" />
+    <FolderIconLarge className="card-scaled size-16 text-primary transition-all duration-300 group-hover:scale-110" />
   </div>
 );
 
 function FolderCard({ folder }: FolderCardProps) {
-  const navigateToFolder = useFoldersStore((s) => s.navigateToFolder);
+  const isSelected = useFoldersStore((s) => s.selectedFolderIds.has(folder.id));
   const previews = useFoldersStore((s) => s.folderPreviews.get(folder.id));
   const openContextMenu = useContextMenuStore((s) => s.open);
   const addToast = useToastStore((s) => s.addToast);
@@ -92,12 +92,23 @@ function FolderCard({ folder }: FolderCardProps) {
     onSubmit: handleRenameSubmit,
   });
 
-  const openFolder = () => {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const shouldRename = useFoldersStore((s) => s.renamingFolderId === folder.id);
+  useEffect(() => {
+    if (!shouldRename) return;
+    useFoldersStore.setState({ renamingFolderId: null });
+    cardRef.current?.scrollIntoView({ block: "nearest" });
+    startRename();
+  }, [shouldRename, startRename]);
+
+  const open = () => {
     if (isRenaming) return;
-    navigateToFolder(folder.id);
-    useImagesStore.getState().fetchPage(1, {
-      folder_id: folder.id,
-    });
+    openFolder(folder.id);
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey) useFoldersStore.getState().toggleFolderSelection(folder.id);
+    else open();
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -110,12 +121,13 @@ function FolderCard({ folder }: FolderCardProps) {
       e.preventDefault();
       startRename();
     } else if (e.key === "Enter") {
-      openFolder();
+      open();
     }
   };
 
   const mergedRef = useCallback(
     (node: HTMLDivElement | null) => {
+      cardRef.current = node;
       dragRef(node);
       dropRef(node);
     },
@@ -172,40 +184,39 @@ function FolderCard({ folder }: FolderCardProps) {
       ref={mergedRef}
       elevation={0}
       data-folder-card=""
+      data-folder-id={folder.id}
+      aria-pressed={isSelected}
       onContextMenu={handleContextMenu}
       data-drop-target={isDropTarget || undefined}
       className={cn(
-        "neo-folder-card group relative w-full overflow-hidden cursor-pointer animate-fade-in transition-all duration-200 hover:border-primary/50 hover:shadow-lg",
+        "neo-folder-card group relative -outline-offset-2 w-full overflow-hidden cursor-pointer animate-fade-in transition-all duration-200 hover:border-primary/50 hover:shadow-lg",
         dropHighlight,
         dragFade,
       )}
-      onClick={openFolder}
+      onClick={handleClick}
       onKeyDown={handleKeyDown}
       role="button"
       tabIndex={0}
     >
       <div className="neo-folder-inner relative">
-        <div className="neo-folder-preview w-full aspect-[3/2] bg-base-200 overflow-hidden">
+        <div className="neo-folder-preview w-full aspect-[3/2] bg-primary/15 overflow-hidden">
           {previewGrid ?? EMPTY_ICON}
         </div>
-        <div className="neo-folder-caption absolute bottom-0 w-full bg-base-content/75 p-2 opacity-0 transition-all duration-300 group-hover:opacity-100 text-base-100">
+        <div className="neo-folder-caption card-scaled absolute bottom-0 w-full bg-base-100/90 px-2 py-1.5 text-base-content">
           {isRenaming ? (
             renameInput
           ) : (
-            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- stopPropagation guard so click on the name doesn't activate the card
-            <p
-              className="neo-folder-name w-full overflow-hidden truncate text-ellipsis text-lg font-medium flex items-center gap-2"
-              onClick={(e) => e.stopPropagation()}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                startRename();
-              }}
-            >
-              <FolderIcon className="size-4 shrink-0" />
-              {folder.name}
+            <p className="neo-folder-name w-full overflow-hidden truncate text-ellipsis text-sm font-semibold flex items-center gap-2">
+              <FolderIcon className="size-4 shrink-0 text-primary" />
+              <span className="truncate">{folder.name}</span>
             </p>
           )}
         </div>
+        <div
+          data-selected={isSelected}
+          className="absolute inset-0 z-10 bg-primary opacity-0 transition-opacity data-[selected=true]:opacity-45 pointer-events-none"
+          aria-hidden="true"
+        />
       </div>
     </Card>
   );

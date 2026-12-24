@@ -1,0 +1,27 @@
+{
+  "displayName": "Gruvbox Material",
+  "category": "dark",
+  "sourceUrl": "https://github.com/sainnhe/gruvbox-material",
+  "tokens": {
+    "color-base-100": "#282828",
+    "color-base-200": "#3c3836",
+    "color-base-300": "#504945",
+    "color-base-content": "#d4be98",
+    "color-primary": "#a9b665",
+    "color-primary-content": "#282828",
+    "color-secondary": "#7daea3",
+    "color-secondary-content": "#282828",
+    "color-accent": "#d8a657",
+    "color-accent-content": "#282828",
+    "color-neutral": "#504945",
+    "color-neutral-content": "#d4be98",
+    "color-info": "#89b482",
+    "color-info-content": "#282828",
+    "color-success": "#a9b665",
+    "color-success-content": "#282828",
+    "color-warning": "#d8a657",
+    "color-warning-content": "#282828",
+    "color-error": "#ea6962",
+    "color-error-content": "#d4be98"
+  }
+}

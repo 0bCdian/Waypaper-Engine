@@ -54,21 +54,21 @@ const AdvancedFiltersModal = () => {
   ]);
 
   const neoFieldset = cn(
-    "fieldset bg-base-200 p-4 xl:p-5 2xl:p-6",
+    "fieldset bg-base-200 p-4",
     "rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)]",
   );
 
   const innerForm = (
     <form
       method="dialog"
-      className="flex flex-col gap-4 xl:gap-5 2xl:gap-6"
+      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void form.handleSubmit();
       }}
     >
       <fieldset className={neoFieldset}>
-        <legend className="fieldset-legend text-base 2xl:text-lg">Resolution</legend>
+        <legend className="fieldset-legend text-sm">Resolution</legend>
 
         <form.Field name="resolutionConstraint">
           {(field) => (
@@ -82,7 +82,7 @@ const AdvancedFiltersModal = () => {
                 ] as const
               ).map(([val, label]) => (
                 <label key={val} className="label cursor-pointer justify-between">
-                  <span className="text-sm xl:text-base 2xl:text-lg">{label}</span>
+                  <span className="text-sm">{label}</span>
                   <input
                     type="radio"
                     value={val}
@@ -96,13 +96,9 @@ const AdvancedFiltersModal = () => {
           )}
         </form.Field>
 
-        <p className="label mt-2 text-xs text-base-content/60 italic xl:text-sm">
-          A value of zero means all resolutions
-        </p>
-
         <div className="mt-1 grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="width" className="label text-sm font-medium xl:text-base">
+            <label htmlFor="width" className="label text-sm font-medium">
               Width
             </label>
             <form.Field name="width">
@@ -112,16 +108,17 @@ const AdvancedFiltersModal = () => {
                   min={0}
                   step={1}
                   id="width"
-                  value={field.state.value}
+                  value={Number(field.state.value) === 0 ? "" : field.state.value}
+                  placeholder="Any"
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
-                  className="input input-bordered w-full xl:input-lg"
+                  className="input input-bordered w-full"
                 />
               )}
             </form.Field>
           </div>
           <div>
-            <label htmlFor="height" className="label text-sm font-medium xl:text-base">
+            <label htmlFor="height" className="label text-sm font-medium">
               Height
             </label>
             <form.Field name="height">
@@ -131,10 +128,11 @@ const AdvancedFiltersModal = () => {
                   id="height"
                   step={1}
                   min={0}
-                  value={field.state.value}
+                  value={Number(field.state.value) === 0 ? "" : field.state.value}
+                  placeholder="Any"
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
-                  className="input input-bordered w-full xl:input-lg"
+                  className="input input-bordered w-full"
                 />
               )}
             </form.Field>
@@ -142,36 +140,24 @@ const AdvancedFiltersModal = () => {
         </div>
       </fieldset>
 
-      <p className="text-sm text-base-content/70">
-        Use the gallery token bar for tags, media type, file extension, exact color, near color
-        (CIE76), and text search (<code className="text-xs">tag:</code>,{" "}
-        <code className="text-xs">type:</code>, <code className="text-xs">ext:</code>,{" "}
-        <code className="text-xs">color:</code>, <code className="text-xs">near:</code>,{" "}
-        <code className="text-xs">q:</code>
-        ). Open the <strong>?</strong> button next to the bar for a full cheatsheet.
-      </p>
-
-      <button type="submit" className="btn btn-primary btn-block mt-2 xl:btn-lg">
-        Save Filters
-      </button>
+      <div className="modal-action">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => containerRef.current?.close()}
+        >
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-primary">
+          Save
+        </button>
+      </div>
     </form>
   );
 
   return (
-    <Modal
-      id="AdvancedFiltersModal"
-      ref={containerRef}
-      stripedHeader={{
-        title: "Advanced Filters",
-        subtitle:
-          "Constrain resolutions here; combine with tokens in the gallery bar for tags, extensions, colours, and text search.",
-        bleedInsetDefault: false,
-      }}
-      className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"
-    >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-8 pt-8">
-        {innerForm}
-      </div>
+    <Modal id="AdvancedFiltersModal" ref={containerRef} title="Advanced filters">
+      {innerForm}
     </Modal>
   );
 };

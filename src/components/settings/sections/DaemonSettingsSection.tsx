@@ -137,7 +137,7 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
         >
           <select
             className={cn(
-              "select select-bordered select-sm w-full lg:w-44",
+              "select select-bordered select-sm w-full @md:w-44",
               fieldError(field.key) && "select-error",
             )}
             value={(raw as string) ?? ""}
@@ -164,7 +164,7 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
           <input
             type="number"
             className={cn(
-              "input input-bordered input-sm w-full lg:w-28",
+              "input input-bordered input-sm w-full @md:w-28",
               fieldError(field.key) && "input-error",
             )}
             value={(raw as number) ?? 0}
@@ -187,7 +187,7 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
         <input
           type="text"
           className={cn(
-            "input input-bordered input-sm w-full lg:w-64",
+            "input input-bordered input-sm w-full @md:w-64",
             fieldError(field.key) && "input-error",
           )}
           value={(raw as string) ?? ""}
@@ -201,9 +201,6 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
   return (
     <div className={cn("space-y-0", className)}>
       <h2 className="text-lg font-semibold text-base-content mb-1">Daemon</h2>
-      <p className="text-sm text-base-content/50 mb-4">
-        Background daemon configuration and logging.
-      </p>
 
       <DaemonStatusComponent />
 

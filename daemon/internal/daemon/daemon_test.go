@@ -111,6 +111,7 @@ func startTestDaemonWith(t *testing.T, setup testDaemonSetup) (*http.Client, str
 	t.Helper()
 
 	tmp := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "config"))
 	dbDir := filepath.Join(tmp, "db")
 	imagesDir := filepath.Join(tmp, "images")
 	thumbnailsDir := filepath.Join(tmp, "thumbnails")

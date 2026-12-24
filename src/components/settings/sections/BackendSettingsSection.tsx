@@ -800,7 +800,7 @@ function WalQtEnvEditor({
                 onChange={(e) => updateRow(i, { key: e.target.value })}
                 onBlur={() => commit(rows)}
               />
-              <span className="text-base-content/40">=</span>
+              <span className="text-faint">=</span>
               <input
                 type="text"
                 className="input input-bordered input-sm flex-1 font-mono"
@@ -834,11 +834,6 @@ function WalQtEnvEditor({
         + Add variable
       </button>
       {error && <p className="text-xs text-error">{error}</p>}
-      <p className="text-xs text-base-content/50">
-        Applies after the next wal-qt restart. Useful for GPU/rendering knobs on systems without a
-        usable GPU — e.g. <code>QTWEBENGINE_CHROMIUM_FLAGS</code>, <code>QSG_RHI_BACKEND</code>,{" "}
-        <code>LIBGL_ALWAYS_SOFTWARE</code>.
-      </p>
     </div>
   );
 }
@@ -964,7 +959,7 @@ function PriorityList({
 
   return (
     <div className="space-y-1">
-      <div className="text-xs font-medium text-base-content/60">{CATEGORY_LABELS[category]}</div>
+      <div className="text-xs font-medium text-muted">{CATEGORY_LABELS[category]}</div>
       <div className="flex flex-col gap-0.5">
         {normalized.map((name, i) => {
           const isAvailable = eligible.find((b) => b.name === name)?.available ?? false;
@@ -973,15 +968,8 @@ function PriorityList({
               key={name}
               className="flex items-center gap-1.5 rounded px-2 py-1 bg-base-200/60 text-sm"
             >
-              <span className="tabular-nums text-xs text-base-content/40 w-4 text-right">
-                {i + 1}
-              </span>
-              <span
-                className={cn(
-                  "flex-1 truncate",
-                  !isAvailable && "text-base-content/40 line-through",
-                )}
-              >
+              <span className="tabular-nums text-xs text-faint w-4 text-right">{i + 1}</span>
+              <span className={cn("flex-1 truncate", !isAvailable && "text-faint line-through")}>
                 {name}
                 {!isAvailable && " (unavailable)"}
               </span>
@@ -1110,7 +1098,10 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
       return (
         <SettingRow key={field.key} label={field.label} description={field.description} error={err}>
           <select
-            className={cn("select select-bordered select-sm w-full lg:w-44", err && "select-error")}
+            className={cn(
+              "select select-bordered select-sm w-full @md:w-44",
+              err && "select-error",
+            )}
             value={(raw as string) ?? ""}
             onChange={(e) => void commit(e.target.value)}
           >
@@ -1144,7 +1135,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
       return (
         <SettingRow key={field.key} label={field.label} description={field.description} error={err}>
           <Input
-            className={cn("input input-bordered input-sm w-full lg:w-28", err && "input-error")}
+            className={cn("input input-bordered input-sm w-full @md:w-28", err && "input-error")}
             value={numValue}
             onCommit={(v) => void commit(v)}
             min={field.min}
@@ -1158,7 +1149,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
     return (
       <SettingRow key={field.key} label={field.label} description={field.description} error={err}>
         <DebouncedTextInput
-          className={cn("input input-bordered input-sm w-full lg:w-48", err && "input-error")}
+          className={cn("input input-bordered input-sm w-full @md:w-48", err && "input-error")}
           value={(raw as string) ?? ""}
           onCommit={(v) => void commit(v)}
           placeholder={field.placeholder}
@@ -1213,12 +1204,11 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
     <div className={cn("space-y-0", className)}>
       <div className="mb-4">
         <h2 className="text-lg font-semibold text-base-content mb-1">Backend</h2>
-        <p className="text-sm text-base-content/50">Wallpaper backend and transition settings.</p>
       </div>
 
       <div className="mb-4 flex flex-col gap-2">
-        <label className="form-control w-full max-w-xs lg:hidden">
-          <span className="label-text text-xs text-base-content/60">Panel</span>
+        <label className="form-control w-full max-w-xs @xl:hidden">
+          <span className="label-text text-xs text-muted">Panel</span>
           <select
             className="select select-bordered select-sm w-full"
             value={activeSettingsTab}
@@ -1235,7 +1225,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
         </label>
         <div
           role="tablist"
-          className="tabs tabs-boxed w-full overflow-x-auto hidden lg:flex flex-nowrap"
+          className="tabs tabs-boxed w-full overflow-x-auto hidden @xl:flex flex-nowrap"
         >
           <button
             type="button"
@@ -1323,22 +1313,19 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
                 )}
               </select>
             ) : (
-              <span className="text-xs text-base-content/40">Loading…</span>
+              <span className="text-xs text-faint">Loading…</span>
             )}
           </SettingRow>
 
           {selectionMode === "auto" && (
             <>
-              <SettingSectionHeader
-                title="Auto Backend Priorities"
-                description="For each media type, backends are tried in order. The first available and compatible backend is used. Switching backends mid-session has a small overhead."
-              />
+              <SettingSectionHeader title="Auto Backend Priorities" />
               <SettingRow
                 label="Priority Lists"
                 description="Reorder backends per media type. Higher priority backends are tried first."
                 stacked
               >
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-2">
+                <div className="grid grid-cols-1 @md:grid-cols-3 gap-4 mt-2">
                   {MEDIA_CATEGORIES.map((cat) => (
                     <PriorityList
                       key={cat}
@@ -1364,7 +1351,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
             </div>
           )}
           {backendGroups.length === 0 ? (
-            <p className="text-sm text-base-content/60">
+            <p className="text-sm text-muted">
               No settings are defined for “{activeSettingsTab}” in the UI yet.
             </p>
           ) : (
@@ -1380,7 +1367,7 @@ export const BackendSettingsSection: React.FC<BackendSettingsSectionProps> = ({
               <SettingSectionHeader title="Environment variables" />
               <SettingRow
                 label="Process environment"
-                description="Extra variables exported to the wal-qt process at launch. The daemon rejects variables it manages itself (WAYLAND_DISPLAY, PATH, …)."
+                description="Extra variables exported to the wal-qt process at its next start. The daemon rejects variables it manages itself (WAYLAND_DISPLAY, PATH, …)."
                 stacked
               >
                 <WalQtEnvEditor

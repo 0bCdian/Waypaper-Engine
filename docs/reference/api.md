@@ -9,7 +9,7 @@ curl -sS --unix-socket "$SOCK" -X POST http://localhost/wallpaper/random \
   -H 'Content-Type: application/json' -d '{"monitor":"*"}'
 ```
 
-Bodies are JSON except thumbnails, raw files, theme CSS and the event stream. Lists take `page` (from 1) and `per_page` (default 50, max 200). Response fields: [`daemon-go-types.generated.ts`](https://github.com/0bCdian/Waypaper-Engine/blob/main/electron/daemon-go-types.generated.ts).
+Bodies are JSON except thumbnails, raw files and the event stream. Lists take `page` (from 1) and `per_page` (default 50, max 200). Response fields: [`daemon-go-types.generated.ts`](https://github.com/0bCdian/Waypaper-Engine/blob/main/electron/daemon-go-types.generated.ts).
 
 ## Errors
 
@@ -31,7 +31,6 @@ Failures return a non-2xx status and:
 | ------ | ---- | ----- |
 | GET | `/healthz` | `status: "ok"`, `backend_ready`. |
 | GET | `/info` | `version`, `pid`, `hostname`, `uptime`, `go_version`, `os`, `arch`. |
-| GET | `/capabilities` | `ffmpeg_available`. |
 | POST | `/shutdown` | Replies `{"status":"shutting_down"}`, then stops. |
 | GET | `/events` | SSE stream; `?types=a,b` filters. See [Events](/reference/events). |
 
@@ -53,8 +52,6 @@ Failures return a non-2xx status and:
 | GET | `/images/{id}/thumbnail` | Returns `path` to the WebP file. Query: `resolution` (`default`, `720p`, `1080p`, `1440p`, `4k`). |
 | GET | `/images/{id}/raw` | The original file. |
 | POST | `/images/{id}/ensure-browser-preview` | Build an H.264 preview for a video if missing; `?force=1` rebuilds. Needs ffmpeg. |
-| POST | `/images/{id}/video-loop-export` | Body: `in_seconds`, `out_seconds`, `preset`, `action`, optional `folder_id`, `blend_halves`. |
-| POST | `/images/{id}/extract-video-palette` | Body: `time_seconds`. Stores and returns `colors`. |
 
 ### Wallpaper
 
@@ -80,6 +77,7 @@ Failures return a non-2xx status and:
 | POST | `/playlists/{id}/resume` | |
 | POST | `/playlists/{id}/next` | |
 | POST | `/playlists/{id}/previous` | |
+| POST | `/playlists/{id}/jump` | Body: `image_id`. Shows that image; the playlist continues from it. `404` if it is not in the playlist. |
 | GET | `/playlists/active` | Running playlists. |
 | GET | `/playlists/active/{monitor}` | Running playlist on one monitor. |
 | POST | `/playlists/active/stop` | Stop all. Returns `stopped` count. |
@@ -108,7 +106,7 @@ For `time_of_day`, give each image a `time` in minutes since midnight: `{ "image
 | POST | `/folders` | Body: `name`, `parent_id`. Returns `201`. |
 | POST | `/folders/move-images` | Body: `image_ids`, `folder_id`. |
 | GET | `/folders/{id}` | One folder. |
-| PATCH | `/folders/{id}` | Rename or move. |
+| PATCH | `/folders/{id}` | Rename or move. Moving a folder inside itself returns `400`. |
 | DELETE | `/folders/{id}` | Query: `mode` = `keep_contents` (default) or `delete_all`. |
 | GET | `/folders/{id}/path` | Breadcrumb path. |
 
@@ -141,4 +139,3 @@ Keys: [config.toml](/reference/config).
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/api/themes` | User palettes ([Themes](/manual/themes)). |
-| GET | `/api/themes/{name}.css` | The CSS file. |

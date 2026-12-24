@@ -31,6 +31,7 @@ const (
 
 const (
 	ConfigChanged EventType = "config_changed"
+	ThemesChanged EventType = "themes_changed"
 )
 
 const (

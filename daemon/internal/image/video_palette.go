@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strings"
 	"sync"
 
 	"golang.org/x/sync/errgroup"
@@ -126,65 +125,4 @@ func extractVideoPaletteColors(ctx context.Context, videoPath string, duration f
 	}
 	pooled = subsamplePixelsForVideoPalette(pooled)
 	return paletteHexFromPixels(pooled, defaultNumColors)
-}
-
-// ExtractVideoPalette captures the frame at timeSeconds at gallery resolution (capped), subsamples, then k-means.
-func (p *Processor) ExtractVideoPalette(ctx context.Context, imageID int, timeSeconds float64) ([]string, error) {
-	if resolveFFmpeg() == "" {
-		return nil, fmt.Errorf("ffmpeg not available")
-	}
-	imgRow, err := p.imageStore.GetByID(ctx, imageID)
-	if err != nil {
-		return nil, err
-	}
-	if !strings.EqualFold(strings.TrimSpace(imgRow.MediaType), "video") {
-		return nil, fmt.Errorf("not a video")
-	}
-	meta, err := probeVideo(imgRow.Path)
-	if err != nil {
-		return nil, fmt.Errorf("probe video: %w", err)
-	}
-	seek := clampVideoSeekSeconds(timeSeconds, meta.Duration)
-
-	framePath, cleanup, err := FFmpegExtractFrameAt(ctx, imgRow.Path, seek)
-	if err != nil {
-		return nil, err
-	}
-	if cleanup != nil {
-		defer cleanup()
-	}
-
-	maxEdge := videoPaletteLongEdgeCap(meta.Width, meta.Height)
-	pixels, err := decodeVideoFramePixelsForPalette(framePath, maxEdge)
-	if err != nil {
-		return nil, fmt.Errorf("palette: decode frame: %w", err)
-	}
-	pixels = subsamplePixelsForVideoPalette(pixels)
-	colors, err := paletteHexFromPixels(pixels, defaultNumColors)
-	if err != nil {
-		return nil, fmt.Errorf("palette: %w", err)
-	}
-
-	if _, err := p.imageStore.Update(ctx, imageID, map[string]any{"colors": colors}); err != nil {
-		return nil, err
-	}
-
-	return colors, nil
-}
-
-// PersistPaletteFromVideoSample extracts dominant colors after loop export (same multi-frame path as import).
-func (p *Processor) PersistPaletteFromVideoSample(ctx context.Context, imageID int, videoPath string) error {
-	if resolveFFmpeg() == "" {
-		return nil
-	}
-	meta, err := probeVideo(videoPath)
-	if err != nil {
-		return err
-	}
-	colors, err := extractVideoPaletteColors(ctx, videoPath, meta.Duration, meta.Width, meta.Height)
-	if err != nil {
-		return err
-	}
-	_, err = p.imageStore.Update(ctx, imageID, map[string]any{"colors": colors})
-	return err
 }

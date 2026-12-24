@@ -13,12 +13,9 @@ export function buildWallpaperSubmenu(
   monitors: Monitor[],
   onSet: (monitor: string, mode: MonitorMode) => void,
   prefixItems?: MenuItem[],
-  options?: { allowExtend?: boolean; extendLabel?: string },
+  options?: { allowExtend?: boolean },
 ): MenuItem[] {
   const allowExtend = options?.allowExtend ?? true;
-  const extendLabel =
-    options?.extendLabel ??
-    "Extend across monitors (static images span; GIF/video/web clone per display)";
   const items: MenuItem[] = [];
 
   if (prefixItems?.length) {
@@ -28,12 +25,12 @@ export function buildWallpaperSubmenu(
   items.push(
     {
       type: "action",
-      label: "Duplicate across all monitors",
+      label: "Clone to all displays",
       onClick: () => onSet("*", "clone"),
     },
     {
       type: "action",
-      label: allowExtend ? extendLabel : `${extendLabel} (not available)`,
+      label: "Stretch across displays",
       disabled: !allowExtend,
       onClick: () => onSet("*", "extend"),
     },
@@ -44,7 +41,7 @@ export function buildWallpaperSubmenu(
     for (const monitor of monitors) {
       items.push({
         type: "action",
-        label: `On ${monitor.name}`,
+        label: monitor.name,
         onClick: () => onSet(monitor.name, "individual"),
       });
     }

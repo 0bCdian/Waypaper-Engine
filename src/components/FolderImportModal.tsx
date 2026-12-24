@@ -38,11 +38,10 @@ function FolderImportModal() {
   const pending = pendingFolderImport;
 
   return (
-    <Modal ref={modalRef} onClose={handleCancel} className="modal-box max-w-md neo-card">
+    <Modal ref={modalRef} title="Import folder" onClose={handleCancel} className="max-w-md">
       {pending && (
         <>
-          <h3 className="text-lg font-semibold">Import Folder</h3>
-          <p className="py-2 text-base-content/70">
+          <p className="text-muted">
             Found <span className="font-semibold text-base-content">{pending.files.length}</span>{" "}
             image
             {pending.files.length === 1 ? "" : "s"} and{" "}
@@ -51,7 +50,7 @@ function FolderImportModal() {
             <span className="font-semibold text-base-content">"{pending.folderName}"</span>
           </p>
 
-          <div className="flex flex-col gap-3 py-3">
+          <div className="flex flex-col gap-3">
             <label
               htmlFor="folder-import-create"
               className={`flex items-start gap-3 rounded-lg border-2 p-3 cursor-pointer transition-all ${
@@ -71,7 +70,7 @@ function FolderImportModal() {
               />
               <div>
                 <p className="font-medium">Create as folder</p>
-                <p className="text-sm text-base-content/60">
+                <p className="text-sm text-muted">
                   Creates a "{pending.folderName}" folder in the gallery and imports images into it
                 </p>
               </div>
@@ -96,7 +95,7 @@ function FolderImportModal() {
               />
               <div>
                 <p className="font-medium">Import individually</p>
-                <p className="text-sm text-base-content/60">
+                <p className="text-sm text-muted">
                   Imports all images to the current gallery level without creating a folder
                 </p>
               </div>
@@ -104,10 +103,10 @@ function FolderImportModal() {
           </div>
 
           <div className="modal-action">
-            <button type="button" className="btn uppercase" onClick={handleCancel}>
+            <button type="button" className="btn btn-ghost" onClick={handleCancel}>
               Cancel
             </button>
-            <button type="button" className="btn btn-primary uppercase" onClick={handleConfirm}>
+            <button type="button" className="btn btn-primary" onClick={handleConfirm}>
               Import
             </button>
           </div>

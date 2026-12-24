@@ -191,9 +191,6 @@ importers:
       '@dnd-kit/dom':
         specifier: 0.5.4
         version: 0.5.4
-      '@dnd-kit/helpers':
-        specifier: 0.5.4
-        version: 0.5.4
       '@dnd-kit/react':
         specifier: 0.5.4
         version: 0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -582,9 +579,6 @@ packages:
 
   '@dnd-kit/geometry@0.5.4':
     resolution: {integrity: sha512-nGRKETydN5FdbgEDakMf0SpVf79bb5zECR/iLXd7D0D9kdJPs7rUe/XLqn6I8J1j3YneZkV2P9bhtQH6Ny+FZw==}
-
-  '@dnd-kit/helpers@0.5.4':
-    resolution: {integrity: sha512-0HSM7sb+rC5WQfNeob7i/p4KUguLV8hP2NHmP7/FI6BdJ4N4GUkiGP8BtMMFznAXnMyPmuSYXV33NMtLi01UEw==}
 
   '@dnd-kit/react@0.5.4':
     resolution: {integrity: sha512-0HtjmqZ7EHJTgO2658/+SXuaB+2eXHmD03g6MOcsSAEuXFpXfRD4kQRLcZDpd0b3bXYU2OZmuGCeeKglY95egg==}
@@ -4385,11 +4379,6 @@ snapshots:
   '@dnd-kit/geometry@0.5.4':
     dependencies:
       '@dnd-kit/state': 0.5.4
-      tslib: 2.9.1
-
-  '@dnd-kit/helpers@0.5.4':
-    dependencies:
-      '@dnd-kit/abstract': 0.5.4
       tslib: 2.9.1
 
   '@dnd-kit/react@0.5.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':

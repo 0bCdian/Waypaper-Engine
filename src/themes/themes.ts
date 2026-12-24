@@ -1,25 +1,26 @@
-import type { ThemeMeta } from "../styles/themes/types";
-import { builtInThemes } from "../styles/themes/_index";
-import { daisyStockThemeMetas } from "./daisyStockThemes";
+import { useUserThemesStore } from "../stores/userThemesStore";
+import type { Theme, ThemeFile } from "./types";
 
-export type { ThemeMeta };
-export { daisyStockThemeMetas };
+const files = import.meta.glob<ThemeFile>("./builtin/*.json", { eager: true, import: "default" });
 
-const auditedThemeNames = new Set(builtInThemes.map((t) => t.name));
+const byDisplayName = (a: Theme, b: Theme) => a.displayName.localeCompare(b.displayName);
 
-/**
- * Stock Daisy themes from `index.css` that are not replaced by an audited palette
- * with the same `data-theme` / `name:` (e.g. audited `nord.css` wins over Daisy stock).
- */
-const daisyThemesNotAudited = daisyStockThemeMetas.filter((t) => !auditedThemeNames.has(t.name));
+export const builtInThemes: readonly Theme[] = Object.entries(files)
+  .map(([path, file]): Theme => ({
+    ...file,
+    name: path.slice(path.lastIndexOf("/") + 1, -".json".length),
+    source: "builtin",
+  }))
+  .sort(byDisplayName);
 
-/**
- * The full theme list as known *at startup*. User themes register at runtime
- * via `userThemesStore` (Phase 7) and aren't included here.
- */
-export const themes: readonly ThemeMeta[] = [...builtInThemes, ...daisyThemesNotAudited];
+export function mergeThemes(userThemes: readonly Theme[]): readonly Theme[] {
+  const replaced = new Set(userThemes.map((t) => t.name));
+  return [
+    ...builtInThemes.filter((t) => !replaced.has(t.name)),
+    ...userThemes.toSorted(byDisplayName),
+  ];
+}
 
-/** Lookup by name (handy for settings UI). */
-export function findTheme(name: string): ThemeMeta | undefined {
-  return themes.find((t) => t.name === name);
+export function findTheme(name: string): Theme | undefined {
+  return mergeThemes(useUserThemesStore.getState().themes).find((t) => t.name === name);
 }

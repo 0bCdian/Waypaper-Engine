@@ -44,6 +44,7 @@ interface State {
   isDirty: boolean;
   playlistImagesSet: Set<number>;
   playlistImagesTimeSet: Set<number>;
+  selectedIds: Set<number>;
   lastAddedImageID: number;
   /** One-shot: scroll the strip to this image (set only from addImagesToPlaylist). */
   stripScrollToImageIdOnce: number | null;
@@ -55,6 +56,7 @@ interface Actions {
   setName: (newName: string) => void;
   movePlaylistArrayOrder: (newlyOrderedArray: PlaylistImage[]) => void;
   removeImagesFromPlaylist: (imageIds: Set<number>) => void;
+  dropDeletedImages: (imageIds: number[]) => void;
   clearPlaylist: () => void;
   readPlaylist: () => rendererPlaylist;
   setPlaylist: (newPlaylist: rendererPlaylist) => void;
@@ -83,6 +85,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
   isDirty: false,
   playlistImagesSet: _initial.imagesSet,
   playlistImagesTimeSet: _initial.timesSet,
+  selectedIds: new Set<number>(),
   lastAddedImageID: -1,
   stripScrollToImageIdOnce: null,
 
@@ -239,8 +242,16 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
         isDirty: true,
         playlistImagesSet: newImagesSet,
         playlistImagesTimeSet: newTimesSet,
+        selectedIds: state.selectedIds.difference(imageIds),
       };
     });
+  },
+
+  dropDeletedImages: (imageIds) => {
+    const { isDirty, playlistImagesSet, removeImagesFromPlaylist } = get();
+    if (!imageIds.some((id) => playlistImagesSet.has(id))) return;
+    removeImagesFromPlaylist(new Set(imageIds));
+    set({ isDirty });
   },
 
   clearPlaylist: () => {
@@ -251,6 +262,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       isDirty: false,
       playlistImagesSet: new Set<number>(),
       playlistImagesTimeSet: new Set<number>(),
+      selectedIds: new Set<number>(),
       lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));
@@ -309,6 +321,7 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
       isDirty: false,
       playlistImagesSet: new Set<number>(),
       playlistImagesTimeSet: new Set<number>(),
+      selectedIds: new Set<number>(),
       lastAddedImageID: -1,
       stripScrollToImageIdOnce: null,
     }));

@@ -47,10 +47,10 @@ vi.mock("../../stores/modalStore", () => ({
 vi.mock("../Modal", () => ({
   default: function Modal({
     children,
-    stripedHeader,
+    title,
     ref,
   }: React.PropsWithChildren<{
-    stripedHeader?: { title?: React.ReactNode };
+    title?: React.ReactNode;
     ref?: React.Ref<unknown>;
   }>) {
     React.useImperativeHandle(ref, () => ({
@@ -59,9 +59,9 @@ vi.mock("../Modal", () => ({
     }));
     return (
       <div>
-        {stripedHeader?.title != null ? (
+        {title != null ? (
           // Title can be ReactNode in other modals; coerced for tests that assert text content
-          <h2>{stripedHeader.title}</h2>
+          <h2>{title}</h2>
         ) : null}
         {children}
       </div>
@@ -106,10 +106,10 @@ beforeEach(() => {
 });
 
 describe("LoadPlaylistModal", () => {
-  it("renders title 'Load Playlist'", () => {
+  it("renders title 'Load playlist'", () => {
     render(<LoadPlaylistModal {...defaultProps} />);
 
-    expect(screen.getByText("Load Playlist")).toBeInTheDocument();
+    expect(screen.getByText("Load playlist")).toBeInTheDocument();
   });
 
   it("shows empty-library copy when no playlists passed", () => {

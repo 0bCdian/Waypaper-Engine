@@ -9,18 +9,11 @@ function gd(): GoDaemon {
 }
 
 export const daemonClient = {
-  // HEALTH & SYSTEM
-  getCapabilities: () => gd().getCapabilities(),
-
   // IMAGES
   getImages: (...args: Parameters<GoDaemon["getImages"]>) => gd().getImages(...args),
   getImage: (id: number) => gd().getImage(id),
   ensureBrowserPreview: (...args: Parameters<GoDaemon["ensureBrowserPreview"]>) =>
     gd().ensureBrowserPreview(...args),
-  videoLoopExport: (...args: Parameters<GoDaemon["videoLoopExport"]>) =>
-    gd().videoLoopExport(...args),
-  extractVideoPalette: (...args: Parameters<GoDaemon["extractVideoPalette"]>) =>
-    gd().extractVideoPalette(...args),
   importImages: (...args: Parameters<GoDaemon["importImages"]>) => gd().importImages(...args),
   importWebWallpaper: (...args: Parameters<GoDaemon["importWebWallpaper"]>) =>
     gd().importWebWallpaper(...args),
@@ -49,6 +42,7 @@ export const daemonClient = {
   pausePlaylist: (id: number) => gd().pausePlaylist(id),
   resumePlaylist: (id: number) => gd().resumePlaylist(id),
   nextPlaylistImage: (id: number) => gd().nextPlaylistImage(id),
+  jumpToPlaylistImage: (id: number, imageId: number) => gd().jumpToPlaylistImage(id, imageId),
   previousPlaylistImage: (id: number) => gd().previousPlaylistImage(id),
   getActivePlaylists: () => gd().getActivePlaylists(),
 
@@ -63,6 +57,9 @@ export const daemonClient = {
 
   // MONITORS
   getMonitors: () => gd().getMonitors(),
+
+  // THEMES
+  getThemes: () => gd().getThemes(),
 
   // CONFIG
   getConfig: () => gd().getConfig(),

@@ -1,0 +1,27 @@
+{
+  "displayName": "Solarized",
+  "category": "dark",
+  "sourceUrl": "https://ethanschoonover.com/solarized",
+  "tokens": {
+    "color-base-100": "#002b36",
+    "color-base-200": "#073642",
+    "color-base-300": "#586e75",
+    "color-base-content": "#93a1a1",
+    "color-primary": "#268bd2",
+    "color-primary-content": "#002b36",
+    "color-secondary": "#d33682",
+    "color-secondary-content": "#002b36",
+    "color-accent": "#2aa198",
+    "color-accent-content": "#002b36",
+    "color-neutral": "#657b83",
+    "color-neutral-content": "#93a1a1",
+    "color-info": "#268bd2",
+    "color-info-content": "#002b36",
+    "color-success": "#859900",
+    "color-success-content": "#002b36",
+    "color-warning": "#b58900",
+    "color-warning-content": "#002b36",
+    "color-error": "#dc322f",
+    "color-error-content": "#93a1a1"
+  }
+}

@@ -50,8 +50,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
 
   return {
     goDaemon: {
-      getCapabilities: vi.fn().mockResolvedValue({ ffmpeg_available: true }),
-
       getImages: vi.fn().mockResolvedValue({
         data: [],
         pagination: {
@@ -63,16 +61,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
       }),
       getImage: vi.fn().mockResolvedValue(null),
       ensureBrowserPreview: vi.fn().mockResolvedValue(null),
-      videoLoopExport: vi.fn().mockResolvedValue({
-        action: "import_new",
-        image_id: 1,
-        path: "atom://tmp/x.webm",
-      }),
-      extractVideoPalette: vi.fn().mockResolvedValue({
-        colors: ["#112233", "#445566"],
-        image_id: 1,
-        image: { id: 1, name: "mock", path: "/tmp/x.mp4", colors: ["#112233", "#445566"] },
-      }),
       importImages: vi.fn().mockResolvedValue({ status: "processing", total: 0 }),
       importWebWallpaper: vi.fn().mockResolvedValue(null),
       cancelImport: vi.fn().mockResolvedValue({ status: "cancelled", batch_id: "" }),
@@ -113,6 +101,7 @@ export function createMockAPI(): Window["API_RENDERER"] {
       pausePlaylist: vi.fn().mockResolvedValue(undefined),
       resumePlaylist: vi.fn().mockResolvedValue(undefined),
       nextPlaylistImage: vi.fn().mockResolvedValue(undefined),
+      jumpToPlaylistImage: vi.fn().mockResolvedValue(undefined),
       previousPlaylistImage: vi.fn().mockResolvedValue(undefined),
       getActivePlaylists: vi.fn().mockResolvedValue([]),
 
@@ -124,6 +113,8 @@ export function createMockAPI(): Window["API_RENDERER"] {
       moveImagesToFolder: vi.fn().mockResolvedValue({ moved: 0 }),
 
       getMonitors: vi.fn().mockResolvedValue([]),
+
+      getThemes: vi.fn().mockResolvedValue([]),
 
       getConfig: vi.fn().mockImplementation(async () => cloneConfig(liveUnifiedConfig)),
       updateConfig: vi.fn().mockResolvedValue(null),
@@ -196,10 +187,9 @@ export function createMockAPI(): Window["API_RENDERER"] {
       exported: 1,
       failed: 0,
     }),
-    checkYtDlp: vi.fn().mockResolvedValue({ available: true }),
-    startYoutubeDownload: vi.fn().mockResolvedValue({ jobId: "test-job" }),
-    cancelYoutubeDownload: vi.fn().mockResolvedValue({ canceled: true }),
-    onYoutubeDownloadEvent: vi.fn().mockReturnValue(() => {}),
+
+    copyFiles: vi.fn().mockResolvedValue(undefined),
+    startFileDrag: vi.fn().mockResolvedValue(undefined),
 
     logToMain: vi.fn(),
   };

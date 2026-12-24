@@ -5,10 +5,10 @@ Where Waypaper Engine keeps things. Defaults follow the XDG spec (typically `~/.
 | What | Default | Override |
 | ---- | ------- | -------- |
 | Config file | `$XDG_CONFIG_HOME/waypaper-engine/config.toml` | `--config` / `-c` flag |
-| User themes | `$XDG_CONFIG_HOME/waypaper-engine/themes/*.css` ([Themes](/manual/themes)) | |
+| User themes | `$XDG_CONFIG_HOME/waypaper-engine/themes/*.json` ([Themes](/manual/themes)) | |
 | API socket | `$XDG_RUNTIME_DIR/waypaper-engine.sock` | `daemon.socket_path` |
 | PID lock | `$XDG_RUNTIME_DIR/waypaper-engine.pid` | `--lock-path` flag |
-| Image library (imports, HTML wallpaper folders, video loop exports) | `$XDG_DATA_HOME/waypaper-engine/images` | `daemon.images_dir` |
+| Image library (imports, HTML wallpaper folders) | `$XDG_DATA_HOME/waypaper-engine/images` | `daemon.images_dir` |
 | Split-image cache (`extend` mode) | `<images_dir>/processed` | |
 | Database (CloverDB) | `$XDG_DATA_HOME/waypaper-engine/db` | `daemon.database_dir` |
 | Thumbnails (`<size>/<id>.webp`, video previews in `video_preview/`) | `$XDG_CACHE_HOME/waypaper-engine/thumbnails` | `daemon.thumbnails_dir` |

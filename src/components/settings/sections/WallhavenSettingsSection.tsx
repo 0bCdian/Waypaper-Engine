@@ -68,10 +68,7 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
 
   return (
     <div className={cn("space-y-1", className)}>
-      <SettingSectionHeader
-        title="Wallhaven"
-        description="Browse and download wallpapers from wallhaven.cc"
-      />
+      <SettingSectionHeader title="Wallhaven" />
 
       <SettingRow
         label="Enable Wallhaven"

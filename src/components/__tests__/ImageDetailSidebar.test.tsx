@@ -53,6 +53,14 @@ describe("ImageDetailSidebar", () => {
     expect(confirmDialog).not.toHaveBeenCalled();
   });
 
+  it("closes on Escape wherever the focus is, but not while typing", async () => {
+    setup();
+    fireEvent.keyDown(screen.getByPlaceholderText(/tag/i), { key: "Escape" });
+    expect(useImageDetailStore.getState().isOpen).toBe(true);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(useImageDetailStore.getState().isOpen).toBe(false));
+  });
+
   it("confirms before discarding unsaved edits", async () => {
     confirmDialog.mockResolvedValue(false);
     setup();

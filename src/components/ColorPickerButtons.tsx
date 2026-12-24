@@ -9,7 +9,7 @@ function ColorPickerButtons({ activeNear, onPickColor }: Props) {
     <div className="flex items-center gap-1 border-l border-base-content/10 pl-1.5">
       <label
         title={activeNear ? "Change color match filter" : "Filter by a specific color"}
-        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-base-content/20 text-base-content/60 transition-transform duration-100 hover:scale-125 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+        className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-base-content/20 text-muted transition-transform duration-100 hover:scale-125 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
       >
         <svg
           viewBox="0 0 24 24"

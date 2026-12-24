@@ -57,6 +57,7 @@ Emitted during a batch import from `POST /images`; all carry the `batch_id` that
 | Event | Payload |
 | ----- | ------- |
 | `config_changed` | `sections` (list: `app`, `daemon`, `backend`, `backend.<name>`, `monitors`, `wallhaven`); `source` (`file`, `api_reset_all`, `api_reset_backend`) on file edits and resets |
+| `themes_changed` | A user theme file was added, edited or removed. Re-fetch `/api/themes`. |
 
 ## Gallery
 

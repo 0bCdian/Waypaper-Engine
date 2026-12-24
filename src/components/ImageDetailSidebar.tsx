@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { HexColorPicker } from "react-colorful";
 import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useImagesStore } from "../stores/images";
@@ -17,6 +17,7 @@ import { useShallow } from "zustand/react/shallow";
 import { confirmDialog } from "./ConfirmDialog";
 import { useToastStore } from "../stores/toastStore";
 import { webPreviewPlaybackKind } from "../utils/webPreviewPlayback";
+import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 import { playMutedVideoWhenReady } from "../utils/videoPreview";
 import type {
   Image as DaemonImage,
@@ -415,12 +416,6 @@ function WebWallpaperConfigForm({
       >
         Web wallpaper
       </h4>
-      <p className="text-xs" style={{ color: "var(--wp-text-muted)" }}>
-        Saves to <code className="text-xs">waypaper.json</code> on disk when you click Save. Merged
-        values are pushed to the desktop as <code className="text-xs">waypaper:config</code>{" "}
-        (capabilities update the host immediately after save).
-      </p>
-
       <div className="space-y-2">
         <h5
           className="text-xs font-semibold uppercase tracking-wide"
@@ -943,7 +938,6 @@ function PaletteSwatchChip({
 }
 
 function ImageDetailSidebar() {
-  const navigate = useNavigate();
   const { selectedImage, isOpen, close } = useImageDetailStore(
     useShallow((s) => ({
       selectedImage: s.selectedImage,
@@ -1093,6 +1087,7 @@ function ImageDetailSidebar() {
       } else if (e.key === "Backspace" && tagInput === "" && tags.length > 0) {
         setTags((prev) => prev.slice(0, -1));
       } else if (e.key === "Escape") {
+        e.stopPropagation();
         setShowSuggestions(false);
       }
     },
@@ -1278,18 +1273,34 @@ function ImageDetailSidebar() {
     return true;
   }, [hasChanges, close]);
 
+  const onEscape = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (e.key !== "Escape" || palettePopoverLayoutKey !== null) return;
+    if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+    if (isKeyboardTargetInsideEditableField(e.target)) return;
+    void requestClose();
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [isOpen]);
+
+  const { pathname } = useLocation();
+  const closeOnNavigation = useEffectEvent(() => {
+    if (useImageDetailStore.getState().isOpen) void requestClose();
+  });
+  useEffect(() => closeOnNavigation(), [pathname]);
+
   return (
     <>
       {/* Overlay backdrop — click to close, same as left drawer */}
-      <div
+      <button
+        type="button"
         className={`fixed inset-0 z-40 bg-black/20 transition-opacity duration-300 ${
           isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={requestClose}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") requestClose();
-        }}
-        role="button"
         tabIndex={isOpen ? 0 : -1}
         aria-label="close sidebar"
       />
@@ -1366,21 +1377,6 @@ function ImageDetailSidebar() {
                 return null;
               })()}
 
-              {selectedImage.media_type === "video" && (
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm w-full"
-                  onClick={async () => {
-                    if (!(await requestClose())) return;
-                    navigate("/loop-studio", {
-                      state: { imageId: selectedImage.id },
-                    });
-                  }}
-                >
-                  Open in Loop Studio
-                </button>
-              )}
-
               {/* Editable name */}
               <div className="space-y-1">
                 <label
@@ -1404,6 +1400,7 @@ function ImageDetailSidebar() {
                       e.preventDefault();
                       nameInputRef.current?.blur();
                     } else if (e.key === "Escape") {
+                      e.stopPropagation();
                       setEditName(selectedImage.name);
                       nameInputRef.current?.blur();
                     }
@@ -1453,12 +1450,6 @@ function ImageDetailSidebar() {
                 >
                   Palette
                 </div>
-                <p className="text-xs leading-snug" style={{ color: "var(--wp-text-faint)" }}>
-                  Hex swatches stored on the gallery row and included in{" "}
-                  <code className="text-xs">wallpaper_changed</code> when non-empty (useful for
-                  hooks / ricing). Click a swatch to copy; double-click to edit color; hover for
-                  remove.
-                </p>
                 <div ref={paletteRowAnchorRef} className="flex flex-wrap items-center gap-2">
                   {editColors.map((c, i) => (
                     <PaletteSwatchChip

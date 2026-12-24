@@ -38,7 +38,7 @@ function HueFilterStrip() {
 
   return (
     <div
-      className="flex items-center gap-1 px-1"
+      className="flex items-center gap-1 px-1 @max-xs:gap-0.5"
       role="group"
       aria-label="Filter by dominant color"
     >

@@ -9,6 +9,7 @@ import type React from "react";
 import { useState, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { LazyMotion, m, AnimatePresence, domAnimation } from "framer-motion";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { confirmDialog } from "../ConfirmDialog";
 import { cn } from "../../utils/cn";
 import { useSettingsModalStore } from "../../stores/settingsModalStore";
@@ -79,25 +80,6 @@ const NAV_ITEMS = [
     ),
   },
   {
-    to: "/loop-studio",
-    label: "Loop Studio",
-    icon: (
-      <svg
-        className="size-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <title>Loop Studio</title>
-        <polygon points="5 3 19 12 5 21 5 3" />
-      </svg>
-    ),
-  },
-  {
     to: "/shader-studio",
     label: "Shader Studio",
     icon: (
@@ -160,7 +142,8 @@ export const IconRailSidebar: React.FC = () => {
     }
   });
 
-  const expanded = pinned || (hoverRevealEnabled && hovered);
+  const isNarrow = useMediaQuery("(max-width: 1023px)");
+  const expanded = (pinned && !isNarrow) || (hoverRevealEnabled && hovered);
 
   const handlePinToggle = useCallback(() => {
     setPinned((p) => {
@@ -214,7 +197,7 @@ export const IconRailSidebar: React.FC = () => {
     <LazyMotion features={domAnimation}>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover only widens the rail; its links work without it */}
       <aside
-        className="neo-sidebar relative bg-base-100 border-r flex flex-col shrink-0 overflow-hidden"
+        className="neo-sidebar relative bg-chrome border-r flex flex-col shrink-0 overflow-hidden"
         style={{
           width: expanded ? "15rem" : "3.5rem",
           transition: `width ${railEaseTransition}`,
@@ -270,12 +253,13 @@ export const IconRailSidebar: React.FC = () => {
                   key={item.to}
                   type="button"
                   onClick={() => openSettings()}
+                  aria-label={item.label}
                   aria-pressed={settingsOpen}
                   className={cn(
                     "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden w-full neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",
                     active
                       ? "bg-primary/12 text-primary"
-                      : "text-base-content/70 hover:text-base-content hover:bg-base-content/8",
+                      : "text-muted hover:text-base-content hover:bg-base-content/8",
                   )}
                   style={navItemStyle}
                 >
@@ -309,12 +293,13 @@ export const IconRailSidebar: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
+                aria-label={item.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",
                   active
                     ? "bg-primary/12 text-primary"
-                    : "text-base-content/70 hover:text-base-content hover:bg-base-content/8",
+                    : "text-muted hover:text-base-content hover:bg-base-content/8",
                 )}
                 style={navItemStyle}
               >
@@ -362,8 +347,8 @@ export const IconRailSidebar: React.FC = () => {
             className={cn(
               "flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-footer-btn rounded-[var(--wp-radius-sm)]",
               hoverRevealEnabled
-                ? "text-base-content/70 hover:text-base-content hover:bg-base-content/8"
-                : "text-base-content/40 hover:text-base-content/70 hover:bg-base-content/5",
+                ? "text-muted hover:text-base-content hover:bg-base-content/8"
+                : "text-faint hover:text-muted hover:bg-base-content/5",
             )}
             style={footerBtnStyle}
           >
@@ -412,7 +397,7 @@ export const IconRailSidebar: React.FC = () => {
             onClick={handlePinToggle}
             aria-label={pinned ? "Unpin sidebar" : "Pin sidebar"}
             className={cn(
-              "flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-footer-btn neo-sidebar-footer-btn--pin rounded-[var(--wp-radius-sm)] text-base-content/50 hover:text-base-content hover:bg-base-content/8",
+              "flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-footer-btn neo-sidebar-footer-btn--pin rounded-[var(--wp-radius-sm)] text-faint hover:text-base-content hover:bg-base-content/8",
             )}
             style={footerBtnStyle}
           >
@@ -450,14 +435,14 @@ export const IconRailSidebar: React.FC = () => {
             type="button"
             onClick={async () => {
               const quit = await confirmDialog({
-                title: "Quit Application",
+                title: "Quit application",
                 message: "Are you sure you want to quit?",
                 confirmLabel: "Quit",
                 danger: true,
               });
               if (quit) window.API_RENDERER.exitApp();
             }}
-            className="flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-footer-btn neo-sidebar-footer-btn--quit rounded-[var(--wp-radius-sm)] text-base-content/50 hover:text-error hover:bg-error/10"
+            className="flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-footer-btn neo-sidebar-footer-btn--quit rounded-[var(--wp-radius-sm)] text-faint hover:text-error hover:bg-error/10"
             style={footerBtnStyle}
           >
             <svg

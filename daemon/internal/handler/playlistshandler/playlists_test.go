@@ -232,3 +232,14 @@ func TestPlaylistHandler_Get_BadID(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
+
+func TestPlaylistHandler_Jump_requiresImageID(t *testing.T) {
+	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, &testutil.MockStateStore{}, nil, &testutil.MockBus{}, &testutil.MockMonitorManager{})
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/playlists/1/jump", testutil.JSONBody(t, map[string]any{}))
+	r = testutil.WithChiURLParams(r, map[string]string{"id": "1"})
+	h.Jump(w, r)
+
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}

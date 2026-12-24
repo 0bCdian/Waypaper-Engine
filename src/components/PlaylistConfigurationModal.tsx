@@ -142,173 +142,166 @@ const PlaylistConfigurationModal = () => {
     playlistType !== PLAYLIST_TYPES.TIME_OF_DAY && playlistType !== PLAYLIST_TYPES.DAY_OF_WEEK;
 
   const neoFieldset = cn(
-    "fieldset bg-base-200 p-4 xl:p-5 2xl:p-6",
+    "fieldset bg-base-200 p-4",
     "rounded-[var(--wp-radius-md)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)]",
   );
 
   return (
-    <Modal
-      id="playlistConfigurationModal"
-      ref={containerRef}
-      stripedHeader={{
-        title: "Playlist Settings",
-        subtitle: "Control how wallpapers advance — timer, shuffle, and weekly layouts.",
-        titleDefaultExtra: "xl:text-4xl",
-        bleedInsetDefault: false,
-      }}
-      className="modal-box flex max-w-lg flex-col xl:max-w-xl 2xl:max-w-2xl max-h-[90vh] overflow-hidden p-0"
-    >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-8 pt-6">
-        <div
-          data-visible={showError}
-          className="alert alert-error m-0 shadow-none opacity-0 transition-opacity duration-300 data-[visible=true]:opacity-100"
-          style={{ display: showError ? undefined : "none" }}
+    <Modal id="playlistConfigurationModal" ref={containerRef} title="Playlist settings">
+      <div
+        data-visible={showError}
+        className="alert alert-error m-0 shadow-none opacity-0 transition-opacity duration-300 data-[visible=true]:opacity-100"
+        style={{ display: showError ? undefined : "none" }}
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="size-6 shrink-0 stroke-current"
+          fill="none"
+          viewBox="0 0 24 24"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="size-6 shrink-0 stroke-current"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-          <span className="text-left font-[family-name:var(--font-body)] text-sm font-semibold md:text-base">
-            Weekly playlists cannot have more than 7 images.
-          </span>
-        </div>
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+        <span className="text-sm">Weekly playlists cannot have more than 7 images.</span>
+      </div>
 
-        <form
-          className="flex flex-col gap-4 xl:gap-5 2xl:gap-6"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <fieldset className={neoFieldset}>
+          <legend className="fieldset-legend text-sm">Change Wallpaper</legend>
+
+          <form.Field name="type">
+            {(field) => (
+              <select
+                id="type"
+                className="select select-bordered w-full"
+                value={field.state.value}
+                onChange={(e) => field.handleChange(e.target.value as PLAYLIST_TYPES_TYPE)}
+                onBlur={field.handleBlur}
+              >
+                <option value={PLAYLIST_TYPES.TIMER}>On a timer</option>
+                <option value={PLAYLIST_TYPES.TIME_OF_DAY}>Time of day</option>
+                <option
+                  disabled={playlist.images.length > 7}
+                  className={classNameDisabled}
+                  value={PLAYLIST_TYPES.DAY_OF_WEEK}
+                >
+                  Day of week
+                </option>
+                <option value={PLAYLIST_TYPES.MANUAL}>Manual</option>
+              </select>
+            )}
+          </form.Field>
+
+          {showTimerFields && (
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="hours" className="label text-sm font-medium">
+                  Hours
+                </label>
+                <form.Field name="hours">
+                  {(field) => (
+                    <input
+                      id="hours"
+                      min="0"
+                      type="number"
+                      value={field.state.value ?? "1"}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      onBlur={field.handleBlur}
+                      className="input input-bordered w-full"
+                    />
+                  )}
+                </form.Field>
+              </div>
+              <div>
+                <label htmlFor="minutes" className="label text-sm font-medium">
+                  Minutes
+                </label>
+                <form.Field name="minutes">
+                  {(field) => (
+                    <input
+                      id="minutes"
+                      min="0"
+                      max="60"
+                      type="number"
+                      step={1}
+                      value={field.state.value ?? "0"}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      onBlur={field.handleBlur}
+                      className="input input-bordered w-full"
+                    />
+                  )}
+                </form.Field>
+              </div>
+            </div>
+          )}
+        </fieldset>
+
+        {showOrderField && (
           <fieldset className={neoFieldset}>
-            <legend className="fieldset-legend text-base 2xl:text-lg">Change Wallpaper</legend>
-
-            <form.Field name="type">
+            <legend className="fieldset-legend text-sm">Order</legend>
+            <form.Field name="order">
               {(field) => (
                 <select
-                  id="type"
-                  className="select select-bordered w-full text-base xl:text-lg"
-                  value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value as PLAYLIST_TYPES_TYPE)}
+                  className="select select-bordered w-full"
+                  value={field.state.value ?? PLAYLIST_ORDER.ordered}
+                  onChange={(e) => field.handleChange(e.target.value as PLAYLIST_ORDER_TYPES)}
                   onBlur={field.handleBlur}
+                  id="order"
                 >
-                  <option value={PLAYLIST_TYPES.TIMER}>On a timer</option>
-                  <option value={PLAYLIST_TYPES.TIME_OF_DAY}>Time of day</option>
-                  <option
-                    disabled={playlist.images.length > 7}
-                    className={classNameDisabled}
-                    value={PLAYLIST_TYPES.DAY_OF_WEEK}
-                  >
-                    Day of week
-                  </option>
-                  <option value={PLAYLIST_TYPES.MANUAL}>Manual</option>
+                  <option value={PLAYLIST_ORDER.random}>Random</option>
+                  <option value={PLAYLIST_ORDER.ordered}>Ordered</option>
                 </select>
               )}
             </form.Field>
-
-            {showTimerFields && (
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="hours" className="label text-sm xl:text-base font-medium">
-                    Hours
-                  </label>
-                  <form.Field name="hours">
-                    {(field) => (
-                      <input
-                        id="hours"
-                        min="0"
-                        type="number"
-                        value={field.state.value ?? "1"}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                        onBlur={field.handleBlur}
-                        className="input input-bordered xl:input-lg w-full"
-                      />
-                    )}
-                  </form.Field>
-                </div>
-                <div>
-                  <label htmlFor="minutes" className="label text-sm xl:text-base font-medium">
-                    Minutes
-                  </label>
-                  <form.Field name="minutes">
-                    {(field) => (
-                      <input
-                        id="minutes"
-                        min="0"
-                        max="60"
-                        type="number"
-                        step={1}
-                        value={field.state.value ?? "0"}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                        onBlur={field.handleBlur}
-                        className="input input-bordered xl:input-lg w-full"
-                      />
-                    )}
-                  </form.Field>
-                </div>
-              </div>
-            )}
           </fieldset>
+        )}
 
-          {showOrderField && (
-            <fieldset className={neoFieldset}>
-              <legend className="fieldset-legend text-base 2xl:text-lg">Order</legend>
-              <form.Field name="order">
-                {(field) => (
-                  <select
-                    className="select select-bordered w-full text-base xl:text-lg"
-                    value={field.state.value ?? PLAYLIST_ORDER.ordered}
-                    onChange={(e) => field.handleChange(e.target.value as PLAYLIST_ORDER_TYPES)}
-                    onBlur={field.handleBlur}
-                    id="order"
-                  >
-                    <option value={PLAYLIST_ORDER.random}>Random</option>
-                    <option value={PLAYLIST_ORDER.ordered}>Ordered</option>
-                  </select>
-                )}
-              </form.Field>
-            </fieldset>
-          )}
+        {showOrderField && (
+          <fieldset className={neoFieldset}>
+            <legend className="fieldset-legend text-sm">Options</legend>
+            <form.Field name="alwaysStartOnFirstImage">
+              {(field) => (
+                <label
+                  htmlFor="alwaysStartOnFirstImage"
+                  className="label cursor-pointer justify-between whitespace-normal"
+                >
+                  <span className="text-sm font-medium">Always start on the first image</span>
+                  <input
+                    type="checkbox"
+                    className="toggle toggle-primary"
+                    id="alwaysStartOnFirstImage"
+                    checked={field.state.value}
+                    onChange={(e) => field.handleChange(e.target.checked)}
+                  />
+                </label>
+              )}
+            </form.Field>
+          </fieldset>
+        )}
 
-          {showOrderField && (
-            <fieldset className={neoFieldset}>
-              <legend className="fieldset-legend text-base 2xl:text-lg">Options</legend>
-              <form.Field name="alwaysStartOnFirstImage">
-                {(field) => (
-                  <label
-                    htmlFor="alwaysStartOnFirstImage"
-                    className="label cursor-pointer justify-between"
-                  >
-                    <span className="text-sm xl:text-base 2xl:text-lg font-medium">
-                      Always start on the first image
-                    </span>
-                    <input
-                      type="checkbox"
-                      className="toggle toggle-primary"
-                      id="alwaysStartOnFirstImage"
-                      checked={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.checked)}
-                    />
-                  </label>
-                )}
-              </form.Field>
-            </fieldset>
-          )}
-
-          <button type="submit" className="btn btn-primary btn-block mt-2 xl:btn-lg">
+        <div className="modal-action">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => containerRef.current?.close()}
+          >
+            Cancel
+          </button>
+          <button type="submit" className="btn btn-primary">
             Save
           </button>
-        </form>
-      </div>
+        </div>
+      </form>
     </Modal>
   );
 };

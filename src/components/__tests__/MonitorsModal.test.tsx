@@ -90,7 +90,7 @@ describe("MonitorsModal", () => {
 
     render(<Monitors />);
 
-    expect(screen.getByText("Choose Display")).toBeInTheDocument();
+    expect(screen.getByText("Choose display")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { hidden: true })).toBeInTheDocument();
     expect(screen.getByText("Wallpaper per display")).toBeInTheDocument();
     expect(screen.getByText("Stretch single wallpaper")).toBeInTheDocument();
