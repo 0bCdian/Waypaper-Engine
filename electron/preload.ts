@@ -71,8 +71,7 @@ const electronAPI = {
     previousPlaylistImage: (id: number) => invoke({ type: "previous_playlist_image", id }),
     getActivePlaylists: () => invoke({ type: "get_active_playlists" }),
 
-    getFolders: (parentId?: number | null, search?: string) =>
-      invoke({ type: "get_folders", parent_id: parentId, search }),
+    getFolders: (parentId?: number | null) => invoke({ type: "get_folders", parent_id: parentId }),
     getFolderPath: (id: number) => invoke({ type: "get_folder_path", id }),
     createFolder: (name: string, parentId?: number | null) =>
       invoke({ type: "create_folder", name, parent_id: parentId }),

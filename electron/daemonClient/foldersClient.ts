@@ -9,12 +9,11 @@ import type { HttpTransport } from "./httpTransport";
 export class FoldersClient {
   constructor(private readonly t: HttpTransport) {}
 
-  async getFolders(parentId?: number | null, search?: string): Promise<{ data: Folder[] }> {
+  async getFolders(parentId?: number | null): Promise<{ data: Folder[] }> {
     const query = new URLSearchParams();
     if (parentId !== undefined && parentId !== null) {
       query.set("parent_id", String(parentId));
     }
-    if (search) query.set("search", search);
     const qs = query.toString();
     const path = qs ? `/folders?${qs}` : "/folders";
     return this.t.request<{ data: Folder[] }>("GET", path);

@@ -1,34 +1,6 @@
 import type { Filters, advancedFilters } from "../types/rendererTypes";
-import type { Formats } from "../../shared/types/image";
-
-function parseSearchInput(text: string): {
-  search: string;
-  hashTags: string[];
-} {
-  const hashTags: string[] = [];
-  const search = text
-    .replace(/#(\S+)/g, (_, tag: string) => {
-      hashTags.push(tag);
-      return "";
-    })
-    .trim();
-  return { search, hashTags };
-}
 
 const GALLERY_FILTERS_STORAGE_KEY = "waypaper-gallery-filters";
-
-const ALL_FORMATS: Formats[] = [
-  "jpeg",
-  "jpg",
-  "webp",
-  "gif",
-  "png",
-  "bmp",
-  "tiff",
-  "tga",
-  "pnm",
-  "farbfeld",
-];
 
 function defaultAdvancedFilters(): advancedFilters {
   return {
@@ -51,75 +23,6 @@ export function defaultGalleryFilters(): Filters {
     paletteSimilarMaxDeltaE: 18,
     hueGroup: null,
   };
-}
-
-/** Legacy shape before filterTokens (v1). */
-interface LegacyFiltersV1 {
-  order?: "asc" | "desc";
-  type?: "name" | "id";
-  mediaType?: "all" | "image" | "video" | "web" | "gif";
-  searchString?: string;
-  tags?: string[];
-  advancedFilters?: {
-    formats?: string[];
-    resolution?: advancedFilters["resolution"];
-    colors?: string[];
-  };
-}
-
-function migrateFromLegacyV1(raw: LegacyFiltersV1): Filters {
-  const tokens: string[] = [];
-
-  const search = raw.searchString?.trim() ?? "";
-  if (search) {
-    const { search: plain, hashTags } = parseSearchInput(search);
-    for (const t of hashTags) {
-      tokens.push(`tag:${t}`);
-    }
-    if (plain.trim()) {
-      tokens.push(`q:${plain.trim()}`);
-    }
-  }
-
-  for (const t of raw.tags ?? []) {
-    if (t) tokens.push(`tag:${t}`);
-  }
-
-  for (const c of raw.advancedFilters?.colors ?? []) {
-    if (c) tokens.push(`color:${c}`);
-  }
-
-  const formats = raw.advancedFilters?.formats ?? ALL_FORMATS;
-  if (formats.length > 0 && formats.length < ALL_FORMATS.length) {
-    for (const f of formats) {
-      tokens.push(`ext:${f}`);
-    }
-  }
-
-  const resolution = raw.advancedFilters?.resolution ?? {
-    constraint: "all" as const,
-    width: 0,
-    height: 0,
-  };
-
-  return {
-    order: raw.order ?? "desc",
-    type: raw.type ?? "id",
-    mediaType: raw.mediaType ?? "all",
-    filterTokens: [...new Set(tokens)],
-    advancedFilters: { resolution },
-    paletteSimilarToId: null,
-    paletteSimilarMaxDeltaE: 18,
-    hueGroup: null,
-  };
-}
-
-function isPersistedV2(o: Record<string, unknown>): boolean {
-  return Array.isArray(o.filterTokens);
-}
-
-function isLegacyV1(o: Record<string, unknown>): boolean {
-  return "searchString" in o || "tags" in o;
 }
 
 function normalizeV2(o: Record<string, unknown>): Filters {
@@ -176,17 +79,7 @@ export function loadGalleryFiltersFromStorage(): Filters {
     if (!raw) return defaultGalleryFilters();
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object") return defaultGalleryFilters();
-    const o = parsed as Record<string, unknown>;
-
-    if (isPersistedV2(o)) {
-      return normalizeV2(o);
-    }
-    if (isLegacyV1(o)) {
-      const migrated = migrateFromLegacyV1(o as LegacyFiltersV1);
-      persistGalleryFilters(migrated);
-      return migrated;
-    }
-    return normalizeV2(o);
+    return normalizeV2(parsed as Record<string, unknown>);
   } catch {
     return defaultGalleryFilters();
   }

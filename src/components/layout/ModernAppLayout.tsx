@@ -8,7 +8,6 @@
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
-import { cn } from "../../utils/cn";
 import { IconRailSidebar } from "./ModernSidebar";
 import { StartupIntro } from "../StartupIntro";
 import NoBackendBanner from "../NoBackendBanner";
@@ -18,7 +17,6 @@ import { useStartupIntroGateStore } from "../../stores/startupIntroGateStore";
 
 export interface ModernAppLayoutProps {
   children: ReactNode;
-  className?: string;
 }
 
 const INTRO_PLAYED_KEY = "waypaper-intro-played";
@@ -31,7 +29,7 @@ function introAlreadyPlayed(): boolean {
   }
 }
 
-export const ModernAppLayout: React.FC<ModernAppLayoutProps> = ({ children, className }) => {
+export const ModernAppLayout: React.FC<ModernAppLayoutProps> = ({ children }) => {
   // `startup_intro` defaults to on; it only allows the one-time first-launch intro.
   const introAllowed = useSettingsStore((s) => s.config?.app?.startup_intro) !== false;
   const syncToDOM = useDesignSystemStore((s) => s.syncToDOM);
@@ -60,7 +58,7 @@ export const ModernAppLayout: React.FC<ModernAppLayoutProps> = ({ children, clas
 
   return (
     <>
-      <div className={cn("h-screen flex", className)}>
+      <div className="h-screen flex">
         <IconRailSidebar />
         <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-base-100">
           <NoBackendBanner />

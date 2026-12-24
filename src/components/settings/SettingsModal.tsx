@@ -115,7 +115,7 @@ export function SettingsModal() {
 
               {/* Body */}
               <div className="flex-1 min-h-0 overflow-hidden neo-settings-content @container">
-                <SettingsTabs className="h-full" isModal />
+                <SettingsTabs className="h-full" />
               </div>
             </m.div>
           </m.div>

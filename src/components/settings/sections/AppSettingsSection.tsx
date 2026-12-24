@@ -13,11 +13,7 @@ import { confirmDialog } from "../../ConfirmDialog";
 import type { ConfigSection, UnifiedConfig } from "@/shared/types/unifiedConfig";
 import { normalizeFontPreset, type FontPreset } from "@/utils/appTypography";
 
-interface AppSettingsSectionProps {
-  className?: string;
-}
-
-export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ className = "" }) => {
+export const AppSettingsSection: React.FC = () => {
   const { config, saveConfigSection, errors, resetAllSettingsToDaemonDefaults, isLoading } =
     useSettingsStore(
       useShallow((s) => ({
@@ -41,7 +37,7 @@ export const AppSettingsSection: React.FC<AppSettingsSectionProps> = ({ classNam
     errors.find((e) => e.section === section && e.key === key)?.message;
 
   return (
-    <div className={cn("space-y-0", className)}>
+    <div className="space-y-0">
       {/* ── Section title ──────────────────────────────── */}
       <h2 className="text-lg font-semibold text-base-content mb-1">General</h2>
 

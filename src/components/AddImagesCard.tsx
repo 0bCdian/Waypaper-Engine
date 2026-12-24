@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import SvgComponent from "./AddImagesIcon";
 import SvgComponentFolder from "./AddFoldersIcon";
 import AddVideosIcon from "./AddVideosIcon";
@@ -23,21 +23,11 @@ function AddActionCard(props: {
 }) {
   const { action, label, ariaLabel, isActive, onOpen, children } = props;
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      if (!isActive) {
-        onOpen(action);
-      }
-    }
-  };
-
   return (
     <button
       type="button"
       className={cardClass}
       onClick={isActive ? undefined : () => onOpen(action)}
-      onKeyDown={onKeyDown}
       disabled={isActive}
       aria-label={ariaLabel}
     >

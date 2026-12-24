@@ -145,7 +145,6 @@ function ContextMenu() {
         close={close}
         focusIndex={focusIndex}
         submenuFocusIndex={submenuFocusIdx}
-        depth={0}
       />
     </div>,
     document.body,
@@ -157,13 +156,11 @@ function MenuItems({
   close,
   focusIndex,
   submenuFocusIndex = -1,
-  depth,
 }: {
   items: MenuItem[];
   close: () => void;
   focusIndex: number;
   submenuFocusIndex?: number;
-  depth: number;
 }) {
   const rendered: React.ReactNode[] = [];
   let actionCount = 0;
@@ -192,7 +189,6 @@ function MenuItems({
           close={close}
           isFocused={isFocused}
           childFocusIndex={isFocused ? submenuFocusIndex : -1}
-          depth={depth}
         />,
       );
     } else {
@@ -245,13 +241,11 @@ function SubmenuItem({
   close,
   isFocused,
   childFocusIndex,
-  depth,
 }: {
   item: Extract<MenuItem, { type: "submenu" }>;
   close: () => void;
   isFocused: boolean;
   childFocusIndex: number;
-  depth: number;
 }) {
   const [isHovered, setIsHovered] = useState(false);
   const open = isHovered || childFocusIndex >= 0;
@@ -331,12 +325,7 @@ function SubmenuItem({
           onMouseEnter={handleEnter}
           onMouseLeave={handleLeave}
         >
-          <MenuItems
-            items={item.children}
-            close={close}
-            focusIndex={childFocusIndex}
-            depth={depth + 1}
-          />
+          <MenuItems items={item.children} close={close} focusIndex={childFocusIndex} />
         </div>
       )}
     </div>

@@ -13,7 +13,6 @@ interface ModalProps {
   children: ReactNode;
   className?: string;
   onClose?: () => void;
-  draggable?: boolean;
 }
 
 function Modal({
@@ -22,7 +21,6 @@ function Modal({
   children,
   className = "max-w-lg",
   onClose,
-  draggable,
   ref,
 }: ModalProps & { ref?: Ref<ModalHandle> }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -49,7 +47,6 @@ function Modal({
 
   return (
     <dialog
-      draggable={draggable}
       id={id}
       className="modal"
       ref={dialogRef}

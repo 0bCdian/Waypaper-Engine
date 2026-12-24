@@ -9,7 +9,6 @@ interface SettingRowProps {
   description?: string;
   children: React.ReactNode;
   error?: string;
-  className?: string;
   /** When true the control is rendered below the label instead of beside it */
   stacked?: boolean;
 }
@@ -20,7 +19,6 @@ export const SettingRow: React.FC<SettingRowProps> = ({
   description,
   children,
   error,
-  className,
   stacked = false,
 }) => {
   const id = useId();
@@ -33,7 +31,6 @@ export const SettingRow: React.FC<SettingRowProps> = ({
       className={cn(
         "flex gap-3 @md:gap-4 py-4 border-b border-base-content/5",
         stacked ? "flex-col" : "flex-col @md:flex-row @md:items-center @md:justify-between",
-        className,
       )}
       title={description}
     >
@@ -60,28 +57,13 @@ export const SettingRow: React.FC<SettingRowProps> = ({
   );
 };
 
-interface SettingSectionHeaderProps {
-  title: string;
-  children?: React.ReactNode;
-  className?: string;
-}
-
-export const SettingSectionHeader: React.FC<SettingSectionHeaderProps> = ({
-  title,
-  children,
-  className,
-}) => (
-  <div className={cn("pt-6 pb-2 first:pt-0", className)}>
-    <div className="flex items-center justify-between">
-      <div>
-        <h3
-          className="text-xs font-semibold uppercase tracking-wider"
-          style={{ color: "var(--wp-text-muted)" }}
-        >
-          {title}
-        </h3>
-      </div>
-      {children}
-    </div>
+export const SettingSectionHeader: React.FC<{ title: string }> = ({ title }) => (
+  <div className="pt-6 pb-2 first:pt-0">
+    <h3
+      className="text-xs font-semibold uppercase tracking-wider"
+      style={{ color: "var(--wp-text-muted)" }}
+    >
+      {title}
+    </h3>
   </div>
 );

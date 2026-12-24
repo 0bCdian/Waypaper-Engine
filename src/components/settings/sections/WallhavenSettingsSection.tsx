@@ -6,11 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import { SettingRow } from "../SettingRow";
 import { WallhavenDisclaimerModal } from "@/components/WallhavenDisclaimerModal";
 
-interface WallhavenSettingsSectionProps {
-  className?: string;
-}
-
-const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ className }) => {
+const WallhavenSettingsSection: React.FC = () => {
   const { config, saveConfigSection } = useSettingsStore(
     useShallow((s) => ({
       config: s.config,
@@ -67,7 +63,7 @@ const WallhavenSettingsSection: React.FC<WallhavenSettingsSectionProps> = ({ cla
   };
 
   return (
-    <div className={cn("space-y-0", className)}>
+    <div className="space-y-0">
       <h2 className="text-lg font-semibold text-base-content mb-1">Wallhaven</h2>
 
       <SettingRow

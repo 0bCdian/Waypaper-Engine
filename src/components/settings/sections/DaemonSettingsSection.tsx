@@ -8,10 +8,6 @@ import { SettingRow, SettingSectionHeader } from "../SettingRow";
 import { DAEMON_FIELD_GROUPS, type SettingField } from "@/utils/settingsFields";
 import type { ConfigSection } from "@/shared/types/unifiedConfig";
 
-interface DaemonSettingsSectionProps {
-  className?: string;
-}
-
 type DraftInputProps = Omit<React.ComponentProps<"input">, "value" | "onChange"> & {
   value: string | number;
   onCommit: (value: string) => void;
@@ -42,7 +38,7 @@ function DraftInput({ value, onCommit, ...props }: DraftInputProps) {
   );
 }
 
-export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ className = "" }) => {
+export const DaemonSettingsSection: React.FC = () => {
   const { config, saveConfigSection, errors } = useSettingsStore(
     useShallow((s) => ({
       config: s.config,
@@ -138,7 +134,7 @@ export const DaemonSettingsSection: React.FC<DaemonSettingsSectionProps> = ({ cl
   };
 
   return (
-    <div className={cn("space-y-0", className)}>
+    <div className="space-y-0">
       <h2 className="text-lg font-semibold text-base-content mb-1">Daemon</h2>
 
       <DaemonStatusComponent />
