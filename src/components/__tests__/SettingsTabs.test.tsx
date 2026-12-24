@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SETTINGS_ACTIVE_SECTION_STORAGE_KEY } from "@/utils/settingsNavStorage";
 
@@ -154,15 +154,12 @@ describe("SettingsTabs", () => {
     expect(screen.getByTestId("app-settings")).toBeInTheDocument();
   });
 
-  it("clamps active section when filteredSections excludes persisted section", async () => {
+  it.each([[[]], [["app"]]])("keeps the open section while a search matches %j", (sections) => {
     lsStore[SETTINGS_ACTIVE_SECTION_STORAGE_KEY] = "backend";
-    mockFilteredSections = ["app", "daemon"];
+    mockFilteredSections = sections;
 
     renderWithRouter(<SettingsTabs />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("app-settings")).toBeInTheDocument();
-    });
-    expect(localStorage.setItem).toHaveBeenCalledWith(SETTINGS_ACTIVE_SECTION_STORAGE_KEY, "app");
+    expect(screen.getByTestId("backend-settings")).toBeInTheDocument();
   });
 });

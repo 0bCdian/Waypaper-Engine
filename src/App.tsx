@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Routes, Route, HashRouter } from "react-router-dom";
 import Modals from "./components/Modals";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -35,6 +35,15 @@ function SettingsShortcut() {
   return null;
 }
 
+function InertBehindSettings({ children }: { children: ReactNode }) {
+  const settingsOpen = useSettingsModalStore((s) => s.open);
+  return (
+    <div className="contents" inert={settingsOpen}>
+      {children}
+    </div>
+  );
+}
+
 const App = () => {
   useLoadAppConfig()();
   useSyncAppTypography();
@@ -49,18 +58,20 @@ const App = () => {
         <ToastContainer />
         <ContextMenu />
         <ConfirmDialog />
-        <ModernAppLayout>
-          <Suspense fallback={<div className="skeleton w-full h-full" />}>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/wallhaven" element={<Wallhaven />} />
-              <Route path="/history" element={<History />} />
-              <Route path="/shader-studio" element={<ShaderStudio />} />
-            </Routes>
-          </Suspense>
-        </ModernAppLayout>
+        <InertBehindSettings>
+          <ModernAppLayout>
+            <Suspense fallback={<div className="skeleton w-full h-full" />}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/wallhaven" element={<Wallhaven />} />
+                <Route path="/history" element={<History />} />
+                <Route path="/shader-studio" element={<ShaderStudio />} />
+              </Routes>
+            </Suspense>
+          </ModernAppLayout>
+          <ImageDetailSidebar />
+        </InertBehindSettings>
         <Modals />
-        <ImageDetailSidebar />
       </HashRouter>
     </ThemeProvider>
   );

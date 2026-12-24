@@ -1,10 +1,11 @@
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { LazyMotion, m, AnimatePresence, domAnimation } from "framer-motion";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
 import { SettingsTabs } from "./SettingsTabs";
 
 export function SettingsModal() {
   const { open, closeModal } = useSettingsModalStore();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const handleOverlayClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -15,8 +16,17 @@ export function SettingsModal() {
 
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => opener?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeModal();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      closeModal();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -40,11 +50,13 @@ export function SettingsModal() {
           >
             <m.div
               key="settings-panel"
+              ref={panelRef}
+              tabIndex={-1}
               initial={{ opacity: 0, scale: 0.97, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 8 }}
               transition={{ duration: 0.18, ease: "easeOut" }}
-              className="relative flex flex-col overflow-hidden neo-settings-panel rounded-xl shadow-2xl bg-base-100 border border-base-content/10"
+              className="relative flex flex-col overflow-hidden outline-none neo-settings-panel rounded-xl shadow-2xl bg-base-100 border border-base-content/10"
               style={{
                 width: "min(1100px, 92vw)",
                 height: "min(720px, 86vh)",
