@@ -393,19 +393,6 @@ function setupAppEvents(): void {
   });
 }
 
-function setupDevTools(): void {
-  if (process.env.NODE_ENV === "development") {
-    try {
-      require("electron-reload")(__dirname, {
-        electron: join(__dirname, "../node_modules/.bin/electron"),
-        hardResetMethod: "exit",
-      });
-    } catch (error) {
-      logger.warn({ err: error }, "Live reload not available");
-    }
-  }
-}
-
 function main(): void {
   // `--daemon`: spawn bundled waypaper-daemon detached, exit on spawn — do not
   // touch `app` / windows or Electron will fork helpers and race `process.exit`.
@@ -419,7 +406,6 @@ function main(): void {
     return;
   }
 
-  setupDevTools();
   setupAppEvents();
 }
 
