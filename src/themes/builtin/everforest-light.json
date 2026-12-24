@@ -22,6 +22,6 @@
     "color-warning": "oklch(80.8% 0.086 83.7)",
     "color-warning-content": "oklch(29.6% 0.013 239.1)",
     "color-error": "oklch(70.9% 0.128 19.6)",
-    "color-error-content": "oklch(93.8% 0.032 89.2)"
+    "color-error-content": "oklch(29.6% 0.013 239.1)"
   }
 }

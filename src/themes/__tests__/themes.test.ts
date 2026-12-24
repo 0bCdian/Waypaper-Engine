@@ -9,6 +9,14 @@ describe("built-in themes", () => {
     expect(builtInThemes.length).toBe(44);
     for (const theme of builtInThemes) expect(() => themeTokens(theme), theme.name).not.toThrow();
   });
+
+  it("keep text on error buttons legible", () => {
+    for (const theme of builtInThemes) {
+      const tokens = themeTokens(theme);
+      const ratio = contrast(tokens["color-error"]!, tokens["color-error-content"]!);
+      expect(ratio, theme.name).toBeGreaterThanOrEqual(3);
+    }
+  });
 });
 
 describe("faded text", () => {
