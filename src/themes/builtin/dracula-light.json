@@ -22,6 +22,6 @@
     "color-warning": "#f1fa8c",
     "color-warning-content": "#282a36",
     "color-error": "#ff5555",
-    "color-error-content": "#f8f8f2"
+    "color-error-content": "#282a36"
   }
 }
