@@ -1,3 +1,6 @@
+export const GALLERY_GRID_CLASS =
+  "w-full grid grid-cols-[repeat(auto-fit,minmax(min(var(--wp-gallery-min-col),100%),1fr))] gap-3 xl:gap-4 2xl:gap-5 [@media(max-height:1080px)]:gap-2 [@media(max-height:1080px)]:xl:gap-3 [@media(max-height:1080px)]:2xl:gap-4 [&>:only-child]:max-w-[400px] [&>:only-child]:justify-self-center [@media(max-height:1080px)]:[&>:only-child]:max-w-[320px]";
+
 export function columnsAfterZoom(
   grid: { width: number; gap: number; columns: number; minCardWidth: number },
   direction: 1 | -1,

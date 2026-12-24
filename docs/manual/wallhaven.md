@@ -25,19 +25,23 @@ Optional. Without one you browse SFW and Sketchy; with one, the **NSFW** purity 
 
 ## Search
 
-Type what you'd type on Wallhaven and press Enter or **Search**. `#tag` becomes a required tag (`+tag`), so `#nature #night` means both; everything else passes through, so Wallhaven's own syntax works.
+Type what you'd type on Wallhaven and press Enter. `#tag` becomes a required tag (`+tag`), so `#nature #night` means both; everything else passes through, so Wallhaven's own syntax works.
 
 | Filter | Options |
 | --- | --- |
 | Category | General, Anime, People (all on by default) |
 | Purity | SFW (default), Sketchy, NSFW (needs an API key) |
-| Sort | Date Added, Relevance, Random, Views, Favorites, Top List |
+| Sort | Date Added, Relevance, Random, Views, Favorites, Top List, Hot |
+| Direction | Descending or ascending, for Date Added, Relevance, Views and Favorites |
+| Period | Last day to last year, for Top List |
 | Ratio | Wide (16x9, 16x10), Ultrawide (21x9, 32x9, 48x9), Portrait (9x16, 10x16), Square (1x1, 3x2, 4x3, 5x4); any combination |
 | Color | One of Wallhaven's fixed swatches; the x clears it |
 
-Results come in **Pages** or **Infinite** scroll; the toggle next to the search bar is remembered. **Hide saved** drops images you've already downloaded.
+Results come in **Pages** or **Infinite** scroll; the choice is remembered. **Hide saved** drops images you've already downloaded.
 
-Each card shows resolution, category and a badge for how the image fits your largest monitor:
+`Ctrl`+wheel (or `Ctrl` with `+`, `-` or `0`) zooms the cards, and the zoom is shared with the gallery. In **Pages**, right-click the background for **Images per page**; Wallhaven sends 24 at a time, so the choices are multiples of that.
+
+Hover a card for its resolution and a badge for how the image fits your largest monitor:
 
 | Badge | Meaning |
 | --- | --- |
@@ -46,7 +50,7 @@ Each card shows resolution, category and a badge for how the image fits your lar
 | Upscale 1.5× | Smaller than the monitor; the scale-up needed |
 | Crop | Aspect ratio over 25% off, expect heavy cropping |
 
-An **In gallery** chip means you've already downloaded it. That's tracked by a list of Wallhaven IDs in the app's browser storage, so clearing app data or deleting the image from the gallery can make it wrong.
+A check mark means you've already downloaded it. That's tracked by a list of Wallhaven IDs in the app's browser storage, so clearing app data or deleting the image from the gallery can make it wrong.
 
 ## Download
 
@@ -54,11 +58,10 @@ Hover a card:
 
 - **Set** downloads, imports and sets it as your wallpaper. With several monitors and none selected, a popover asks which.
 - **Download** (arrow icon) only adds it to the gallery.
+- **Details** (info icon) opens the large preview with size, tags and colours; clicking a tag appends `#tag` to your search. `Escape` closes it.
 
 Double-click does the same as **Set**, using your display selection ([Displays](/manual/displays)). Right-click adds *Add to current playlist*, *Open on Wallhaven* and *Copy Wallhaven URL*.
 
-Click a card for the detail view (resolution, size, tags, colours); clicking a tag appends `#tag` to your search. `Escape` closes it.
-
-To grab many: `Ctrl`-click cards (or `Ctrl+A` for everything on screen), then **Download N to Gallery**. Three downloads run at once; `Escape` clears the selection.
+Cards select like in the gallery: click for one, `Ctrl`+click for more, `Ctrl+A` for everything loaded. Then hit **Download**. Three downloads run at once; `Escape` clears the selection.
 
 Downloads go through the normal [import](/manual/gallery#import) into the top level of the gallery, with Wallhaven's tags and palette attached, so `tag:` and the colour filters work right away.
