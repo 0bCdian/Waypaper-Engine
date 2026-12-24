@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import SvgComponent from "./AddImagesIcon";
-import SvgComponentFolder from "./AddFoldersIcon";
-import AddVideosIcon from "./AddVideosIcon";
-import AddWebWallpaperIcon from "./AddWebWallpaperIcon";
+import {
+  AddFoldersIcon,
+  AddImagesIcon,
+  AddVideosIcon,
+  AddWebWallpaperIcon,
+} from "@/components/ui/icons";
 import openImagesStore from "../hooks/useOpenImages";
 import type { openFileAction } from "../../shared/types";
 import { useShallow } from "zustand/react/shallow";
@@ -58,7 +60,7 @@ function AddImagesCard() {
         isActive={isActive}
         onOpen={onOpen}
       >
-        <SvgComponent />
+        <AddImagesIcon />
       </AddActionCard>
       <AddActionCard
         action="folder"
@@ -67,7 +69,7 @@ function AddImagesCard() {
         isActive={isActive}
         onOpen={onOpen}
       >
-        <SvgComponentFolder />
+        <AddFoldersIcon />
       </AddActionCard>
       <AddActionCard
         action="video"

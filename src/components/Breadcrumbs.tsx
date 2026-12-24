@@ -12,31 +12,11 @@ import { openFolder, stepBack, stepForward } from "../utils/folderNavigation";
 import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 import { cn } from "../utils/cn";
 import { MonitorButton } from "./MonitorButton";
-import { FolderIcon } from "./FolderCard";
+import { ChevronIcon, FolderIcon, HomeIcon } from "@/components/ui/icons";
 
-const HOME_ICON = (
-  <svg viewBox="0 0 20 20" fill="currentColor" className="size-4 shrink-0" aria-hidden>
-    <path
-      fillRule="evenodd"
-      d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z"
-      clipRule="evenodd"
-    />
-  </svg>
-);
+const HOME_ICON = <HomeIcon className="size-4 shrink-0" />;
 
-function Chevron({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" className={className} aria-hidden>
-      <path
-        fillRule="evenodd"
-        d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
-
-const SEPARATOR = <Chevron className="size-3 shrink-0 text-faint" />;
+const SEPARATOR = <ChevronIcon className="size-3 shrink-0 text-faint" />;
 
 function DroppableBreadcrumb({
   folderId,
@@ -108,7 +88,7 @@ function HistoryButtons() {
         onClick={stepBack}
         className="btn btn-ghost btn-sm btn-square disabled:bg-transparent"
       >
-        <Chevron className="size-5 rotate-180" />
+        <ChevronIcon className="size-5 rotate-180" />
       </button>
       <button
         type="button"
@@ -117,7 +97,7 @@ function HistoryButtons() {
         onClick={stepForward}
         className="btn btn-ghost btn-sm btn-square disabled:bg-transparent"
       >
-        <Chevron className="size-5" />
+        <ChevronIcon className="size-5" />
       </button>
     </div>
   );

@@ -3,7 +3,7 @@ import type { Image, Monitor, MonitorMode } from "../../electron/daemon-go-types
 import { computeExtendCrop } from "../utils/extendCrop";
 import { getThumbnailSrc } from "../utils/utilities";
 import { webPreviewPlaybackKind } from "../utils/webPreviewPlayback";
-import SvgComponent from "./AddImagesIcon";
+import { AddImagesIcon } from "@/components/ui/icons";
 
 interface Props {
   /** The image currently displayed on this monitor, or `null` when none. */
@@ -87,7 +87,7 @@ export function WallpaperPreview({ image, mode, monitor, monitors, loading, scal
       <div className="flex size-full items-center justify-center border-2 border-dashed border-base-300 bg-base-200/50">
         <div className="text-center text-muted">
           <div className="mx-auto mb-2 size-12 opacity-50">
-            <SvgComponent />
+            <AddImagesIcon />
           </div>
           <p className="text-sm font-medium">{monitor.name}</p>
           <p className="text-xs opacity-75">

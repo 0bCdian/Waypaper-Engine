@@ -1,8 +1,7 @@
 /**
  * Sidebar / Icon Rail Component for Waypaper Engine
  *
- * Desktop (≥800px): persistent icon rail — 56px collapsed, 240px expanded.
- * Mobile (<800px): the DaisyUI drawer overlay is used instead (see ModernAppLayout).
+ * Persistent icon rail — 56px collapsed, 240px expanded.
  */
 
 import type React from "react";
@@ -13,6 +12,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { confirmDialog } from "../ConfirmDialog";
 import { cn } from "../../utils/cn";
 import { useSettingsModalStore } from "../../stores/settingsModalStore";
+import { GearIcon, PictureIcon } from "@/components/ui/icons";
 
 const PINNED_KEY = "waypaper-sidebar-pinned";
 const HOVER_REVEAL_KEY = "waypaper-sidebar-hover-reveal";
@@ -44,19 +44,9 @@ const NAV_ITEMS = [
     to: "/wallhaven",
     label: "Wallhaven",
     icon: (
-      <svg
-        className="size-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
+      <PictureIcon className="size-5">
         <title>Wallhaven</title>
-        <path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-      </svg>
+      </PictureIcon>
     ),
   },
   {
@@ -103,23 +93,74 @@ const NAV_ITEMS = [
     to: "/settings",
     label: "Settings",
     icon: (
-      <svg
-        className="size-5"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-      >
+      <GearIcon className="size-5">
         <title>Settings</title>
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
+      </GearIcon>
     ),
   },
 ] as const;
+
+function RailLabel({
+  expanded,
+  className,
+  children,
+}: {
+  expanded: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <AnimatePresence>
+      {expanded && (
+        <m.span
+          key="label"
+          initial={{ opacity: 0, maxWidth: 0 }}
+          animate={{ opacity: 1, maxWidth: "10rem" }}
+          exit={{ opacity: 0, maxWidth: 0 }}
+          transition={{ duration: 0.12 }}
+          className={cn("text-sm whitespace-nowrap overflow-hidden min-w-0", className)}
+        >
+          {children}
+        </m.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function navItemClass(active: boolean) {
+  return cn(
+    "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",
+    active
+      ? "bg-primary/12 text-primary"
+      : "text-muted hover:text-base-content hover:bg-base-content/8",
+  );
+}
+
+function NavItemContent({
+  item,
+  active,
+  expanded,
+}: {
+  item: (typeof NAV_ITEMS)[number];
+  active: boolean;
+  expanded: boolean;
+}) {
+  return (
+    <>
+      {/* Active indicator — modern mode (neo uses structural rail in CSS) */}
+      {active && (
+        <m.div
+          layoutId="sidebar-active"
+          className="absolute left-0 top-1 bottom-1 w-0.5 rounded-full bg-primary"
+        />
+      )}
+      <span className="shrink-0">{item.icon}</span>
+      <RailLabel expanded={expanded} className="font-medium">
+        {item.label}
+      </RailLabel>
+    </>
+  );
+}
 
 /** Desktop icon rail — always visible, collapses to icons, expands on hover or pin */
 export const IconRailSidebar: React.FC = () => {
@@ -247,7 +288,6 @@ export const IconRailSidebar: React.FC = () => {
           {NAV_ITEMS.map((item) => {
             if (item.to === "/settings") {
               // Settings opens the modal instead of navigating
-              const active = settingsOpen;
               return (
                 <button
                   key={item.to}
@@ -255,35 +295,10 @@ export const IconRailSidebar: React.FC = () => {
                   onClick={() => openSettings()}
                   aria-label={item.label}
                   aria-pressed={settingsOpen}
-                  className={cn(
-                    "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden w-full neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",
-                    active
-                      ? "bg-primary/12 text-primary"
-                      : "text-muted hover:text-base-content hover:bg-base-content/8",
-                  )}
+                  className={cn(navItemClass(settingsOpen), "w-full")}
                   style={navItemStyle}
                 >
-                  {active && (
-                    <m.div
-                      layoutId="sidebar-active"
-                      className="absolute left-0 top-1 bottom-1 w-0.5 rounded-full bg-primary"
-                    />
-                  )}
-                  <span className="shrink-0">{item.icon}</span>
-                  <AnimatePresence>
-                    {expanded && (
-                      <m.span
-                        key={`label-${item.to}`}
-                        initial={{ opacity: 0, maxWidth: 0 }}
-                        animate={{ opacity: 1, maxWidth: "10rem" }}
-                        exit={{ opacity: 0, maxWidth: 0 }}
-                        transition={{ duration: 0.12 }}
-                        className="text-sm font-medium whitespace-nowrap overflow-hidden min-w-0"
-                      >
-                        {item.label}
-                      </m.span>
-                    )}
-                  </AnimatePresence>
+                  <NavItemContent item={item} active={settingsOpen} expanded={expanded} />
                 </button>
               );
             }
@@ -295,36 +310,10 @@ export const IconRailSidebar: React.FC = () => {
                 to={item.to}
                 aria-label={item.label}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative flex items-center gap-3 min-h-10 py-2 transition-colors duration-100 overflow-hidden neo-sidebar-nav-link rounded-[var(--wp-radius-sm)]",
-                  active
-                    ? "bg-primary/12 text-primary"
-                    : "text-muted hover:text-base-content hover:bg-base-content/8",
-                )}
+                className={navItemClass(active)}
                 style={navItemStyle}
               >
-                {/* Active indicator — modern mode (neo uses structural rail in CSS) */}
-                {active && (
-                  <m.div
-                    layoutId="sidebar-active"
-                    className="absolute left-0 top-1 bottom-1 w-0.5 rounded-full bg-primary"
-                  />
-                )}
-                <span className="shrink-0">{item.icon}</span>
-                <AnimatePresence>
-                  {expanded && (
-                    <m.span
-                      key={`label-${item.to}`}
-                      initial={{ opacity: 0, maxWidth: 0 }}
-                      animate={{ opacity: 1, maxWidth: "10rem" }}
-                      exit={{ opacity: 0, maxWidth: 0 }}
-                      transition={{ duration: 0.12 }}
-                      className="text-sm font-medium whitespace-nowrap overflow-hidden min-w-0"
-                    >
-                      {item.label}
-                    </m.span>
-                  )}
-                </AnimatePresence>
+                <NavItemContent item={item} active={active} expanded={expanded} />
               </Link>
             );
           })}
@@ -375,20 +364,9 @@ export const IconRailSidebar: React.FC = () => {
                 </>
               )}
             </svg>
-            <AnimatePresence>
-              {expanded && (
-                <m.span
-                  key="hover-reveal-label"
-                  initial={{ opacity: 0, maxWidth: 0 }}
-                  animate={{ opacity: 1, maxWidth: "10rem" }}
-                  exit={{ opacity: 0, maxWidth: 0 }}
-                  transition={{ duration: 0.12 }}
-                  className="text-sm whitespace-nowrap overflow-hidden min-w-0"
-                >
-                  {hoverRevealEnabled ? "Auto-reveal: On" : "Auto-reveal: Off"}
-                </m.span>
-              )}
-            </AnimatePresence>
+            <RailLabel expanded={expanded}>
+              {hoverRevealEnabled ? "Auto-reveal: On" : "Auto-reveal: Off"}
+            </RailLabel>
           </button>
 
           {/* Pin toggle */}
@@ -414,20 +392,7 @@ export const IconRailSidebar: React.FC = () => {
               <line x1="12" y1="17" x2="12" y2="22" />
               <path d="M5 17h14v-1.76a2 2 0 00-1.11-1.79l-1.78-.9A2 2 0 0115 10.76V6h1a2 2 0 000-4H8a2 2 0 000 4h1v4.76a2 2 0 01-1.11 1.79l-1.78.9A2 2 0 005 15.24z" />
             </svg>
-            <AnimatePresence>
-              {expanded && (
-                <m.span
-                  key="pin-label"
-                  initial={{ opacity: 0, maxWidth: 0 }}
-                  animate={{ opacity: 1, maxWidth: "10rem" }}
-                  exit={{ opacity: 0, maxWidth: 0 }}
-                  transition={{ duration: 0.12 }}
-                  className="text-sm whitespace-nowrap overflow-hidden min-w-0"
-                >
-                  {pinned ? "Unpin sidebar" : "Pin sidebar"}
-                </m.span>
-              )}
-            </AnimatePresence>
+            <RailLabel expanded={expanded}>{pinned ? "Unpin sidebar" : "Pin sidebar"}</RailLabel>
           </button>
 
           {/* Quit */}
@@ -460,20 +425,7 @@ export const IconRailSidebar: React.FC = () => {
               <polyline points="16,17 21,12 16,7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            <AnimatePresence>
-              {expanded && (
-                <m.span
-                  key="quit-label"
-                  initial={{ opacity: 0, maxWidth: 0 }}
-                  animate={{ opacity: 1, maxWidth: "10rem" }}
-                  exit={{ opacity: 0, maxWidth: 0 }}
-                  transition={{ duration: 0.12 }}
-                  className="text-sm whitespace-nowrap overflow-hidden min-w-0"
-                >
-                  Quit
-                </m.span>
-              )}
-            </AnimatePresence>
+            <RailLabel expanded={expanded}>Quit</RailLabel>
           </button>
         </div>
       </aside>

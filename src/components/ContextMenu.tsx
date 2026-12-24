@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useContextMenuStore, type MenuItem } from "../stores/contextMenuStore";
 import { useShallow } from "zustand/react/shallow";
+import { ChevronIcon } from "@/components/ui/icons";
 
 const MENU_MIN_WIDTH = 200;
 const SUBMENU_DELAY = 150;
@@ -298,18 +299,7 @@ function SubmenuItem({
       {item.icon && <span className="context-menu-icon">{item.icon}</span>}
       <span className="context-menu-label">{item.label}</span>
       <span className="context-menu-chevron">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="size-3.5"
-        >
-          <path
-            fillRule="evenodd"
-            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-            clipRule="evenodd"
-          />
-        </svg>
+        <ChevronIcon className="size-3.5" />
       </span>
 
       {open && (

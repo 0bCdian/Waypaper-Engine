@@ -21,7 +21,7 @@ import {
   isInView,
 } from "../utils/dragStack";
 import { getThumbnailSrc } from "../utils/utilities";
-import { FolderIcon } from "./FolderCard";
+import { FolderIcon } from "@/components/ui/icons";
 
 const GATHER_MS = 220;
 const LANDING_MS = 300;
