@@ -397,23 +397,17 @@ func (m *MockBus) Close() {
 // ---------------------------------------------------------------------------
 
 type MockConfigManager struct {
-	GetConfigFn                 func() (*config.Config, error)
-	UpdateConfigFn              func(section string, values map[string]any) error
-	GetSectionFn                func(section string) (map[string]any, error)
-	GetBackendConfigFn          func(backendName string) (json.RawMessage, error)
-	SetBackendConfigFn          func(backendName string, raw json.RawMessage) error
-	ReplaceBackendNamedConfigFn func(backendName string, values map[string]any) error
-	ResetToFactoryDefaultsFn    func(registerBackendDefaults func(*viper.Viper)) error
-	GetActiveBackendTypeFn      func() string
-	SetActiveBackendTypeFn      func(name string) error
-	GetSelectionModeFn          func() string
-	GetAutoPrioritiesFn         func() config.AutoPriorities
-	OnConfigChangeFn            func(callback func(section string))
-	GetSocketPathFn             func() string
-	GetImagesDirFn              func() string
-	GetThumbnailsDirFn          func() string
-	GetDatabaseDirFn            func() string
-	GetLogFileFn                func() string
+	GetConfigFn              func() (*config.Config, error)
+	UpdateConfigFn           func(section string, values map[string]any) error
+	GetSectionFn             func(section string) (map[string]any, error)
+	GetBackendConfigFn       func(backendName string) (json.RawMessage, error)
+	SetBackendConfigFn       func(backendName string, raw json.RawMessage) error
+	ResetToFactoryDefaultsFn func() error
+	GetActiveBackendTypeFn   func() string
+	SetActiveBackendTypeFn   func(name string) error
+	GetSelectionModeFn       func() string
+	GetAutoPrioritiesFn      func() config.AutoPriorities
+	OnConfigChangeFn         func(callback func(section string))
 }
 
 func (m *MockConfigManager) GetConfig() (*config.Config, error) {
@@ -451,20 +445,12 @@ func (m *MockConfigManager) SetBackendConfig(backendName string, raw json.RawMes
 	return nil
 }
 
-func (m *MockConfigManager) ReplaceBackendNamedConfig(backendName string, values map[string]any) error {
-	if m.ReplaceBackendNamedConfigFn != nil {
-		return m.ReplaceBackendNamedConfigFn(backendName, values)
-	}
-	return nil
-}
-
-func (m *MockConfigManager) ResetToFactoryDefaults(registerBackendDefaults func(*viper.Viper)) error {
+func (m *MockConfigManager) ResetToFactoryDefaults() error {
 	if m.ResetToFactoryDefaultsFn != nil {
-		return m.ResetToFactoryDefaultsFn(registerBackendDefaults)
+		return m.ResetToFactoryDefaultsFn()
 	}
 	return nil
 }
-
 func (m *MockConfigManager) GetActiveBackendType() string {
 	if m.GetActiveBackendTypeFn != nil {
 		return m.GetActiveBackendTypeFn()
@@ -497,41 +483,6 @@ func (m *MockConfigManager) OnConfigChange(callback func(section string)) {
 	if m.OnConfigChangeFn != nil {
 		m.OnConfigChangeFn(callback)
 	}
-}
-
-func (m *MockConfigManager) GetSocketPath() string {
-	if m.GetSocketPathFn != nil {
-		return m.GetSocketPathFn()
-	}
-	return ""
-}
-
-func (m *MockConfigManager) GetImagesDir() string {
-	if m.GetImagesDirFn != nil {
-		return m.GetImagesDirFn()
-	}
-	return ""
-}
-
-func (m *MockConfigManager) GetThumbnailsDir() string {
-	if m.GetThumbnailsDirFn != nil {
-		return m.GetThumbnailsDirFn()
-	}
-	return ""
-}
-
-func (m *MockConfigManager) GetDatabaseDir() string {
-	if m.GetDatabaseDirFn != nil {
-		return m.GetDatabaseDirFn()
-	}
-	return ""
-}
-
-func (m *MockConfigManager) GetLogFile() string {
-	if m.GetLogFileFn != nil {
-		return m.GetLogFileFn()
-	}
-	return ""
 }
 
 // ---------------------------------------------------------------------------

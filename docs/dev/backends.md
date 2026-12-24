@@ -74,12 +74,11 @@ func (f *Feh) ValidateConfig(raw json.RawMessage) error {
 ## Register it
 
 1. `daemon/cmd/daemon/main.go`: add `yourbackend.New()` to the `backends` slice.
-2. `daemon/internal/backenddefaults/defaults.go`: add it to `RegisterInto` and the `Subtree` switch.
-3. `daemon/internal/backend/apply_shim_test.go`: add it to the backend lists.
-4. `daemon/internal/config/viper_manager.go`: add it to `backend.auto_priorities.*` if it should take part in auto mode.
-5. `daemon/cmd/gentypes/main.go`: list your config struct, run `pnpm run generate:types`, then add it to `BackendSection` in `electron/daemon-go-types.ts`.
-6. UI: add its fields in `src/components/settings/sections/BackendSettingsSection.tsx` (field list, the switch, `BACKEND_MEDIA_SUPPORT`) and its prefix in `src/utils/backendFieldPrefixes.ts`.
-7. Docs: [Backends](/manual/backends) and [Config](/reference/config).
+2. `daemon/internal/backend/apply_shim_test.go`: add it to the backend lists.
+3. `daemon/internal/config/viper_manager.go`: add it to `backend.auto_priorities.*` if it should take part in auto mode.
+4. `daemon/cmd/gentypes/main.go`: list your config struct, run `pnpm run generate:types`, then add it to `BackendSection` in `electron/daemon-go-types.ts`.
+5. UI: add its fields in `src/components/settings/sections/BackendSettingsSection.tsx` (field list, the switch, `BACKEND_MEDIA_SUPPORT`) and its prefix in `src/utils/backendFieldPrefixes.ts`.
+6. Docs: [Backends](/manual/backends) and [Config](/reference/config).
 
 ## Tests to write
 

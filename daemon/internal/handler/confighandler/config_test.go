@@ -282,7 +282,10 @@ func TestConfigHandler_PostResetNamedBackend_Unknown(t *testing.T) {
 }
 
 func TestConfigHandler_PostResetNamedBackend_SuccessWritesSingleJSONValue(t *testing.T) {
-	fehBackend := &testutil.MockBackend{NameFn: func() string { return "feh" }}
+	fehBackend := &testutil.MockBackend{
+		NameFn:             func() string { return "feh" },
+		RegisterDefaultsFn: func(v *viper.Viper) { v.SetDefault("backend.feh.bg_mode", "fill") },
+	}
 	reg := &testutil.MockRegistry{
 		GetFn: func(name string) (backend.Backend, bool) {
 			return fehBackend, name == "feh"
@@ -291,9 +294,9 @@ func TestConfigHandler_PostResetNamedBackend_SuccessWritesSingleJSONValue(t *tes
 	var replaced string
 	cfg := &testutil.MockConfigManager{
 		GetActiveBackendTypeFn: func() string { return "awww" },
-		ReplaceBackendNamedConfigFn: func(backendName string, values map[string]any) error {
+		SetBackendConfigFn: func(backendName string, raw json.RawMessage) error {
 			replaced = backendName
-			assert.NotEmpty(t, values)
+			assert.NotEqual(t, "{}", string(raw))
 			return nil
 		},
 	}
@@ -320,7 +323,7 @@ func TestConfigHandler_PostResetNamedBackend_SuccessWritesSingleJSONValue(t *tes
 func TestConfigHandler_PostResetAll_InvokesFactoryReset(t *testing.T) {
 	var resetCalls int
 	cfg := &testutil.MockConfigManager{
-		ResetToFactoryDefaultsFn: func(func(*viper.Viper)) error {
+		ResetToFactoryDefaultsFn: func() error {
 			resetCalls++
 			return nil
 		},

@@ -7,17 +7,9 @@ import (
 	"sync"
 )
 
-type SwitchOpts struct {
-	PersistConfig bool
-}
-
-type ConfigPersister interface {
-	SetActiveBackendType(name string) error
-}
-
 var switchMu sync.Mutex
 
-func SwitchActiveBackend(ctx context.Context, reg Registry, name string, cfg ConfigPersister, opts SwitchOpts) (Backend, error) {
+func SwitchActiveBackend(ctx context.Context, reg Registry, name string) (Backend, error) {
 	switchMu.Lock()
 	defer switchMu.Unlock()
 
@@ -40,9 +32,6 @@ func SwitchActiveBackend(ctx context.Context, reg Registry, name string, cfg Con
 	}
 
 	newBackend := reg.Active()
-	if newBackend == nil {
-		return nil, fmt.Errorf("backend %q disappeared from registry after activation", name)
-	}
 	if err := newBackend.Initialize(ctx); err != nil {
 		if current != nil {
 			_ = rollback(ctx, reg, current.Name())
@@ -50,13 +39,7 @@ func SwitchActiveBackend(ctx context.Context, reg Registry, name string, cfg Con
 		return nil, fmt.Errorf("initialize %q: %w", name, err)
 	}
 
-	if opts.PersistConfig && cfg != nil {
-		if err := cfg.SetActiveBackendType(name); err != nil {
-			slog.Warn("switch backend: persist config failed", "backend", name, "error", err)
-		}
-	}
-
-	slog.Info("backend switched", "from", backendName(current), "to", name, "persisted", opts.PersistConfig)
+	slog.Info("backend switched", "from", backendName(current), "to", name)
 	return newBackend, nil
 }
 

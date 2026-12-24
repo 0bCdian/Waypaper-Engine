@@ -31,26 +31,10 @@ func decodeBackendConfig(t *testing.T, raw json.RawMessage) map[string]any {
 	return m
 }
 
-func TestBackendConfig_PartialTableDropsDefaults_WhenRegistrarMissing(t *testing.T) {
-	cfgPath := filepath.Join(t.TempDir(), "config.toml")
-	m, err := NewViperManager(cfgPath)
-	require.NoError(t, err)
-
-	fakeBackendDefaults(m.Viper())
-
-	require.NoError(t, m.SetBackendConfig("wal-qt", json.RawMessage(`{"parallax_zoom":175}`)))
-
-	got := decodeBackendConfig(t, mustGetBackendConfig(t, m, "wal-qt"))
-	assert.EqualValues(t, 175, got["parallax_zoom"], "the explicitly-set key survives")
-	assert.NotContains(t, got, "parallax_step_percent",
-		"bug: the other defaults are dropped from the UI-visible config")
-}
-
 func TestEnsureDefaultsPersisted_KeepsBackendTableComplete(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
 	m, err := NewViperManager(cfgPath)
 	require.NoError(t, err)
-	fakeBackendDefaults(m.Viper())
 
 	require.NoError(t, m.EnsureDefaultsPersisted(fakeBackendDefaults))
 
@@ -84,7 +68,6 @@ func TestEnsureDefaultsPersisted_SkipsRewriteWhenComplete(t *testing.T) {
 	cfgPath := filepath.Join(t.TempDir(), "config.toml")
 	m, err := NewViperManager(cfgPath)
 	require.NoError(t, err)
-	fakeBackendDefaults(m.Viper())
 
 	require.NoError(t, m.EnsureDefaultsPersisted(fakeBackendDefaults))
 	first, err := os.ReadFile(cfgPath)
@@ -296,7 +279,8 @@ func TestResetToFactoryDefaults_KeepsWatcherAlive(t *testing.T) {
 	m, cfgPath := newWatchedManager(t)
 	fired := countCallbacks(m)
 
-	require.NoError(t, m.ResetToFactoryDefaults(fakeBackendDefaults))
+	require.NoError(t, m.EnsureDefaultsPersisted(fakeBackendDefaults))
+	require.NoError(t, m.ResetToFactoryDefaults())
 	settle()
 	require.Equal(t, 0, fired(), "reset is an API change; the controller publishes its event")
 

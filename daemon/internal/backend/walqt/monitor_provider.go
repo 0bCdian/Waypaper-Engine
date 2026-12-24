@@ -36,7 +36,7 @@ func (p *walqtMonitorProvider) Priority() int {
 }
 
 func (p *walqtMonitorProvider) Detect(ctx context.Context) ([]monitor.Monitor, error) {
-	cfg := p.controlConfig()
+	cfg := loadConfig(p.v)
 	if strings.TrimSpace(cfg.SocketPath) == "" {
 		return nil, fmt.Errorf("%w: wal-qt socket_path not configured", monitor.ErrProviderNotApplicable)
 	}
@@ -82,36 +82,4 @@ func topologyToEngineMonitors(topology []walqtclient.MonitorGeometry) []monitor.
 		})
 	}
 	return out
-}
-
-func (p *walqtMonitorProvider) controlConfig() *Config {
-	cfg := defaultConfig()
-	if p.v == nil {
-		return cfg
-	}
-	getString := func(k string) string {
-		if val := p.v.GetString(viperBackendKey + "." + k); val != "" {
-			return val
-		}
-		return ""
-	}
-	getInt := func(k string) int {
-		return p.v.GetInt(viperBackendKey + "." + k)
-	}
-	if val := getString("socket_path"); val != "" {
-		cfg.SocketPath = val
-	}
-	if val := getString("expected_service"); val != "" {
-		cfg.ExpectedService = val
-	}
-	if val := getString("expected_api_version"); val != "" {
-		cfg.ExpectedAPIVersion = val
-	}
-	if val := getInt("request_timeout_ms"); val > 0 {
-		cfg.RequestTimeoutMS = val
-	}
-	if val := getInt("load_timeout_ms"); val > 0 {
-		cfg.LoadTimeoutMS = val
-	}
-	return cfg
 }

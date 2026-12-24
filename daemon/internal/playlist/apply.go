@@ -210,9 +210,7 @@ func (m *Manager) applyImageAuto(ctx context.Context, pl *store.Playlist, index 
 		return applyResult{AppliedIndex: -1}, nil
 	}
 
-	activated, err := backend.SwitchActiveBackend(ctx, m.registry, targetName, m.cfg, backend.SwitchOpts{
-		PersistConfig: false,
-	})
+	activated, err := backend.SwitchActiveBackend(ctx, m.registry, targetName)
 	if err != nil {
 		return applyResult{AppliedIndex: -1}, fmt.Errorf("auto switch to %s: %w", targetName, err)
 	}
