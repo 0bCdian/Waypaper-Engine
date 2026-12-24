@@ -9,7 +9,6 @@ import (
 	"waypaper-engine/daemon/internal/image"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
-	"waypaper-engine/daemon/internal/wallpaper/wallpaperconfig"
 )
 
 // SkipKind classifies why a monitor row was excluded from a Snapshot.
@@ -36,30 +35,6 @@ type assignment struct {
 	imageID int
 	mode    string // raw string from MonitorState.Mode
 	rows    []store.MonitorState
-}
-
-// mediaTypeToKind maps Image.MediaType strings to ContentKind.
-func mediaTypeToKind(mediaType string) backend.ContentKind {
-	switch mediaType {
-	case "gif":
-		return backend.KindGIF
-	case "video":
-		return backend.KindVideo
-	case "web":
-		return backend.KindWebWallpaper
-	default:
-		return backend.KindStaticImage
-	}
-}
-
-// supportsKind reports whether the backend capabilities include the given kind.
-func supportsKind(caps backend.Capabilities, kind backend.ContentKind) bool {
-	for _, k := range caps.ContentKinds {
-		if k == kind {
-			return true
-		}
-	}
-	return false
 }
 
 // BuildSnapshot maps persisted monitor_state rows to a backend.Snapshot.
@@ -164,10 +139,10 @@ func BuildSnapshot(
 		}
 
 		// 2d. Determine ContentKind.
-		kind := mediaTypeToKind(img.MediaType)
+		kind := backend.KindForMedia(img.MediaType)
 
 		// 2e. Check backend capability.
-		if !supportsKind(caps, kind) {
+		if !backend.SupportsMedia(caps, img.MediaType) {
 			for _, row := range connectedRows {
 				skips = append(skips, SkipReason{
 					MonitorName: row.MonitorName,
@@ -180,81 +155,34 @@ func BuildSnapshot(
 		}
 
 		// 2f–g. Handle ModeExtend.
-		isExtend := asgn.mode == string(backend.ModeExtend)
-
-		var splitPaths map[string]string
-		if isExtend && kind == backend.KindStaticImage && len(connectedRows) >= 2 && splitter != nil {
-			// Build monitor list in the order rows appear.
-			mons := make([]monitor.Monitor, 0, len(connectedRows))
-			for _, row := range connectedRows {
-				mons = append(mons, connected[row.MonitorName])
-			}
-			var splitErr error
-			splitPaths, splitErr = splitter.Split(img.Path, img.ID, mons)
-			if splitErr != nil {
-				for _, row := range connectedRows {
-					skips = append(skips, SkipReason{
-						MonitorName: row.MonitorName,
-						ImageID:     asgn.imageID,
-						Kind:        SkipSplitFailed,
-						Detail:      splitErr.Error(),
-					})
-				}
-				continue
-			}
+		mons := make([]monitor.Monitor, 0, len(connectedRows))
+		for _, row := range connectedRows {
+			mons = append(mons, connected[row.MonitorName])
 		}
-		// Non-image extend degrades to clone (splitPaths remains nil).
+		splitPaths, splitErr := splitForMode(img, monitor.MonitorMode(asgn.mode), mons, splitter)
+		if splitErr != nil {
+			for _, row := range connectedRows {
+				skips = append(skips, SkipReason{
+					MonitorName: row.MonitorName,
+					ImageID:     asgn.imageID,
+					Kind:        SkipSplitFailed,
+					Detail:      splitErr.Error(),
+				})
+			}
+			continue
+		}
 
 		// 2h. Build Content for each surviving row.
-		for _, row := range connectedRows {
-			mon := connected[row.MonitorName]
-			var content backend.Content
-
-			switch kind {
-			case backend.KindStaticImage:
-				path := img.Path
-				if splitPaths != nil {
-					if p, ok := splitPaths[row.MonitorName]; ok {
-						path = p
-					}
-				}
-				content = backend.StaticImage{Path_: path}
-
-			case backend.KindGIF:
-				content = backend.GIF{Path_: img.Path}
-
-			case backend.KindVideo:
-				content = backend.Video{
-					Path_:        img.Path,
-					AudioEnabled: img.AudioEnabled && videoAudioDefault,
-				}
-
-			case backend.KindWebWallpaper:
-				if img.WebMeta == nil {
-					skips = append(skips, SkipReason{
-						MonitorName: row.MonitorName,
-						ImageID:     asgn.imageID,
-						Kind:        SkipManifestUnreadable,
-						Detail:      "web_meta is nil",
-					})
-					continue
-				}
-				merged, mergeErr := wallpaperconfig.MergeValues(img.WebMeta.WallpaperConfig, img.WallpaperConfigOverrides)
-				if mergeErr != nil {
-					skips = append(skips, SkipReason{
-						MonitorName: row.MonitorName,
-						ImageID:     asgn.imageID,
-						Kind:        SkipManifestUnreadable,
-						Detail:      "wallpaper config merge failed: " + mergeErr.Error(),
-					})
-					continue
-				}
-				content = backend.WebWallpaper{
-					ManifestPath:      img.WebMeta.ManifestPath,
-					PackageRoot:       img.WebMeta.PackageRoot,
-					Config:            merged,
-					ParallaxDirection: ParallaxDirectionOverrideFromImage(img),
-				}
+		for _, mon := range mons {
+			content, contentErr := buildContent(img, mon, splitPaths, videoAudioDefault)
+			if contentErr != nil {
+				skips = append(skips, SkipReason{
+					MonitorName: mon.Name,
+					ImageID:     asgn.imageID,
+					Kind:        SkipManifestUnreadable,
+					Detail:      contentErr.Error(),
+				})
+				continue
 			}
 
 			// 2i. Append Output.

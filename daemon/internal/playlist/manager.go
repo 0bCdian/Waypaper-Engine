@@ -799,22 +799,8 @@ func (m *Manager) applyImageFixed(ctx context.Context, pl *store.Playlist, index
 }
 
 func (m *Manager) applyImageAuto(ctx context.Context, pl *store.Playlist, index int, monitors []monitor.Monitor, mode monitor.MonitorMode) (applyResult, error) {
-	imgRef := pl.Images[index]
-	mt := imgRef.MediaType
-	if mt == "" {
-		if img, err := m.imageStore.GetByID(ctx, imgRef.ImageID); err == nil && img != nil {
-			mt = strings.ToLower(strings.TrimSpace(img.MediaType))
-		}
-	}
-
-	prio := m.cfg.GetAutoPriorities()
-	priorities := map[string][]string{
-		"image": prio.Image,
-		"video": prio.Video,
-		"web":   prio.Web,
-	}
-
-	targetName, err := backend.PickBackend(m.registry, "auto", mt, priorities)
+	mt := resolvePlaylistImageMediaType(ctx, pl.Images[index], m.imageStore)
+	targetName, err := backend.PickBackend(m.registry, "auto", mt, m.cfg.GetAutoPriorities())
 	if err != nil {
 		slog.Warn("playlist auto: no backend for media", "media_type", mt, "error", err)
 		m.bus.Publish(events.Event{

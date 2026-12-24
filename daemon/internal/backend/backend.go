@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"waypaper-engine/daemon/internal/monitor"
 
@@ -41,17 +42,11 @@ type Capabilities struct {
 }
 
 func SupportsMedia(caps Capabilities, mediaType string) bool {
-	kind := mediaTypeToContentKind(strings.ToLower(strings.TrimSpace(mediaType)))
-	for _, k := range caps.ContentKinds {
-		if k == kind {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(caps.ContentKinds, KindForMedia(mediaType))
 }
 
-func mediaTypeToContentKind(mt string) ContentKind {
-	switch mt {
+func KindForMedia(mediaType string) ContentKind {
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
 	case "gif":
 		return KindGIF
 	case "video":
