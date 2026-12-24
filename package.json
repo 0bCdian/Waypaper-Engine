@@ -57,7 +57,6 @@
     "@fontsource/google-sans-flex": "5.3.5",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@tanstack/react-form": "1.33.6",
-    "ci": "^2.3.0",
     "framer-motion": "15.0.3",
     "pino": "10.4.0",
     "pino-roll": "4.0.0",
