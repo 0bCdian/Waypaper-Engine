@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ensureDaemonActionSuccess, unwrapIPCResponse } from "./ipcEnvelope";
+import { unwrapIPCResponse } from "./ipcEnvelope";
 
 describe("unwrapIPCResponse", () => {
   it("returns inner data when response is successful", () => {
@@ -14,20 +14,5 @@ describe("unwrapIPCResponse", () => {
     expect(() => unwrapIPCResponse("test-channel", { success: false, error: "failed" })).toThrow(
       "failed",
     );
-  });
-});
-
-describe("ensureDaemonActionSuccess", () => {
-  it("does not throw when daemon action reports success", () => {
-    expect(() => ensureDaemonActionSuccess("restart-daemon", { success: true })).not.toThrow();
-  });
-
-  it("throws when daemon action reports nested failure", () => {
-    expect(() =>
-      ensureDaemonActionSuccess("restart-daemon", {
-        success: false,
-        error: "daemon failed",
-      }),
-    ).toThrow("daemon failed");
   });
 });

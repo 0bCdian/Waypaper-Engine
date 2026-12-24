@@ -156,13 +156,10 @@ export function createMockAPI(): Window["API_RENDERER"] {
 
     exitApp: vi.fn().mockResolvedValue(undefined),
 
-    getDaemonStatus: vi.fn().mockResolvedValue({
-      isRunning: true,
-      lastChecked: Date.now(),
-    }),
-    restartDaemon: vi.fn().mockResolvedValue({ success: true }),
-    startDaemon: vi.fn().mockResolvedValue({ success: true }),
-    stopDaemon: vi.fn().mockResolvedValue({ success: true }),
+    getDaemonStatus: vi.fn().mockResolvedValue({ isRunning: true }),
+    restartDaemon: vi.fn().mockResolvedValue(undefined),
+    startDaemon: vi.fn().mockResolvedValue(undefined),
+    stopDaemon: vi.fn().mockResolvedValue(undefined),
 
     wallhaven: {
       search: vi.fn().mockResolvedValue({}),

@@ -161,7 +161,7 @@ export default function useNotifications(): void {
 
     disposers.push(
       daemonClient.on("sse_disconnected", () => {
-        addToast("Lost connection to daemon — reconnecting...", "warning", 0);
+        addToast("Lost connection to daemon — reconnecting...", "warning");
       }),
     );
 

@@ -18,7 +18,6 @@ import { spawnBundledDaemonAndExit } from "./daemonForward";
 import { initWaypaperDaemon } from "../globals/startDaemons";
 import { goDaemonClient } from "./goDaemonClient";
 import { trayMenu } from "../globals/menus";
-import { daemonMonitor } from "./managers/DaemonMonitor";
 import { IPCManager } from "./managers/IPCManager";
 import { WindowManager } from "./managers/WindowManager";
 
@@ -148,7 +147,6 @@ function createMainWindow(): void {
   }
 
   ipcManager.registerWindow(mainWindow);
-  daemonMonitor.registerWindow(mainWindow);
 }
 
 /**
@@ -204,8 +202,6 @@ async function initializeApp(): Promise<void> {
         return new Response("Not found", { status: 404 });
       }
     });
-
-    daemonMonitor.startMonitoring(5000);
 
     logger.info("Initializing waypaper daemon...");
     const daemonStartup = initWaypaperDaemon();
@@ -384,7 +380,6 @@ function setupAppEvents(): void {
       }
 
       if (ipcManager) ipcManager.cleanup();
-      if (daemonMonitor) daemonMonitor.cleanup();
     } catch (error) {
       logger.error({ err: error }, "Error during shutdown");
     }

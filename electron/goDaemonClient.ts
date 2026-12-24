@@ -94,7 +94,6 @@ class GoDaemonClient extends EventEmitter {
       res.on("error", (error) => {
         logger.error({ err: error }, "SSE connection error");
         this.sseConnection = null;
-        this.emit("error", error);
         this.scheduleSseReconnect();
       });
     });
@@ -102,7 +101,6 @@ class GoDaemonClient extends EventEmitter {
     req.on("error", (error) => {
       logger.error({ err: error }, "SSE request error");
       this.sseConnection = null;
-      this.emit("error", error);
       this.scheduleSseReconnect();
     });
 
@@ -151,6 +149,7 @@ class GoDaemonClient extends EventEmitter {
     logger.info(`Scheduling SSE reconnect in ${delay}ms (attempt ${this.sseReconnectAttempts})`);
 
     this.sseReconnectTimer = setTimeout(() => {
+      this.sseReconnectTimer = null;
       this.connectSSE();
     }, delay);
   }
