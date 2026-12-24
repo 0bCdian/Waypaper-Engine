@@ -12,9 +12,9 @@ import {
 import { handleAtomRequests, registerAtomScheme } from "./atomProtocol";
 import { logger } from "./logger";
 import { spawnBundledDaemonAndExit } from "./daemonForward";
-import { initWaypaperDaemon } from "../globals/startDaemons";
+import { initWaypaperDaemon } from "./startDaemons";
 import { goDaemonClient } from "./goDaemonClient";
-import { onTrayMenuChange, trayMenu } from "../globals/menus";
+import { onTrayMenuChange, trayMenu } from "./menus";
 import { IPCManager } from "./managers/IPCManager";
 import { APP_ICON, WindowManager } from "./managers/WindowManager";
 

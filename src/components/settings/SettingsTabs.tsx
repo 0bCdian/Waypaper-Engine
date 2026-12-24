@@ -12,7 +12,7 @@ import { AppSettingsSection } from "./sections/AppSettingsSection";
 import { DaemonSettingsSection } from "./sections/DaemonSettingsSection";
 import { BackendSettingsSection } from "./sections/BackendSettingsSection";
 import WallhavenSettingsSection from "./sections/WallhavenSettingsSection";
-import type { ConfigSection } from "@/shared/types/unifiedConfig";
+import type { ConfigSection } from "@/types/unifiedConfig";
 import type { SettingsSearchEntry } from "@/utils/settingsSearchIndex";
 import { inferBackendSettingsSubTabFromSearchKey } from "@/utils/backendFieldPrefixes";
 import { PictureIcon } from "@/components/ui/icons";

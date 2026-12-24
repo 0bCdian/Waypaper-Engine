@@ -4,7 +4,7 @@ import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useShallow } from "zustand/react/shallow";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
-import type { ConfigSection, UnifiedConfig } from "@/shared/types/unifiedConfig";
+import type { ConfigSection, UnifiedConfig } from "@/types/unifiedConfig";
 import { FIELD_PREFIX_BY_BACKEND } from "@/utils/backendFieldPrefixes";
 import { BACKEND_FIELD_GROUPS, type SettingField } from "@/utils/settingsFields";
 import {

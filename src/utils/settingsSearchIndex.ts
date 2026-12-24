@@ -1,4 +1,4 @@
-import type { ConfigSection } from "@/shared/types/unifiedConfig";
+import type { ConfigSection } from "@/types/unifiedConfig";
 import {
   BACKEND_FIELD_GROUPS,
   BEHAVIOR_FIELDS,

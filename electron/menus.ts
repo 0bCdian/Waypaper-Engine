@@ -1,7 +1,7 @@
 import { type App, Menu } from "electron";
-import { goDaemonClient } from "../electron/goDaemonClient";
-import { logger } from "../electron/logger";
-import type { ActivePlaylistInstance, ImageHistoryEntry } from "../electron/daemon-go-types";
+import { goDaemonClient } from "./goDaemonClient";
+import { logger } from "./logger";
+import type { ActivePlaylistInstance, ImageHistoryEntry } from "./daemon-go-types";
 
 function scheduleLockedActivePlaylist(ap: ActivePlaylistInstance): boolean {
   const t = ap.playlist_type;

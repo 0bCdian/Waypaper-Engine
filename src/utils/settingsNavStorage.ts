@@ -1,4 +1,4 @@
-import type { ConfigSection } from "@/shared/types/unifiedConfig";
+import type { ConfigSection } from "@/types/unifiedConfig";
 
 export const SETTINGS_ACTIVE_SECTION_STORAGE_KEY = "waypaper-settings-active-section";
 

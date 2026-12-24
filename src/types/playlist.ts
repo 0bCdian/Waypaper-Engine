@@ -1,4 +1,4 @@
-import type { objectValues } from "../types";
+type objectValues<T> = T[keyof T];
 
 export const PLAYLIST_ORDER = {
   ordered: "ordered",

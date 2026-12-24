@@ -6,7 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import { DaemonStatusComponent } from "../DaemonStatusComponent";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
 import { DAEMON_FIELD_GROUPS, type SettingField } from "@/utils/settingsFields";
-import type { ConfigSection } from "@/shared/types/unifiedConfig";
+import type { ConfigSection } from "@/types/unifiedConfig";
 
 type DraftInputProps = Omit<React.ComponentProps<"input">, "value" | "onChange"> & {
   value: string | number;

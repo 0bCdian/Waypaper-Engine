@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { waitUntilHealthy } from "../waitUntilHealthy";
+import { waitUntilHealthy } from "./waitUntilHealthy";
 
 describe("waitUntilHealthy", () => {
   beforeEach(() => vi.useFakeTimers());
