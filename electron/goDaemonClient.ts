@@ -111,31 +111,31 @@ class GoDaemonClient extends EventEmitter {
 
   private handleSSEData(chunk: string): void {
     this.sseBuffer += chunk;
-    const lines = this.sseBuffer.split("\n");
-    this.sseBuffer = lines.pop() ?? "";
+    const messages = this.sseBuffer.split("\n\n");
+    this.sseBuffer = messages.pop() ?? "";
 
-    let currentEvent = "";
-    let currentData = "";
+    for (const message of messages) {
+      this.emitSSEMessage(message);
+    }
+  }
 
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
+  private emitSSEMessage(message: string): void {
+    let event = "";
+    let data = "";
 
-      if (line === "") {
-        if (currentEvent && currentData) {
-          try {
-            const payload = JSON.parse(currentData);
-            this.emit(currentEvent as EventType, payload);
-          } catch (error) {
-            logger.error({ err: error, event: currentEvent }, "Failed to parse SSE event data");
-          }
-        }
-        currentEvent = "";
-        currentData = "";
-      } else if (line.startsWith("event:")) {
-        currentEvent = line.substring(6).trim();
+    for (const line of message.split("\n")) {
+      if (line.startsWith("event:")) {
+        event = line.substring(6).trim();
       } else if (line.startsWith("data:")) {
-        currentData = line.substring(5).trim();
+        data = line.substring(5).trim();
       }
+    }
+    if (!event || !data) return;
+
+    try {
+      this.emit(event as EventType, JSON.parse(data));
+    } catch (error) {
+      logger.error({ err: error, event }, "Failed to parse SSE event data");
     }
   }
 
