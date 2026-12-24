@@ -9,7 +9,7 @@
 [![AUR last modified](https://img.shields.io/aur/last-modified/waypaper-engine?style=for-the-badge&logo=arch-linux&color=%23438287)](https://aur.archlinux.org/packages/waypaper-engine)
 [![GitHub Repo stars](https://img.shields.io/github/stars/0bCdian/Waypaper-Engine?style=for-the-badge&logo=github&color=%232AAEA3)](https://github.com/0bCdian/Waypaper-Engine/stargazers)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white&style=for-the-badge)]()
-[![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white&style=for-the-badge)]()
+[![Go](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white&style=for-the-badge)]()
 
 **[Overview](#overview) · [What's new in v3](#whats-new-in-v3) · [Features](#features) · [Install](#install) · [Usage](#usage) · [Gallery](#screenshots) · [Star history](#star-history) · [Thanks](#special-thanks)**
 
@@ -77,10 +77,10 @@ The big shift is replacing the old **Node.js** backend with a **Go daemon**: one
 
 | Area          | What                                                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------------------------- |
-| App shell     | Electron 40, React 19, Vite 6, Tailwind 4, DaisyUI 5                                                        |
-| Daemon        | Go 1.26, [chi](https://github.com/go-chi/chi), [CloverDB](https://github.com/ostafen/clover), Cobra + Viper |
+| App shell     | Electron 45, React 19, Vite 8, Tailwind 4, DaisyUI 5                                                        |
+| Daemon        | Go 1.27, [chi](https://github.com/go-chi/chi), [CloverDB](https://github.com/ostafen/clover), Cobra + Viper |
 | IPC           | Unix socket HTTP, Server-Sent Events                                                                        |
-| Dev toolchain | Node 24, **pnpm** 11, **mise** (see [.mise.toml](.mise.toml)), oxfmt / oxlint, Vitest, Playwright (e2e)                  |
+| Dev toolchain | Node 24, **pnpm** 12, **mise** (see [.mise.toml](.mise.toml)), oxfmt / oxlint, Vitest, Playwright (e2e)                  |
 
 ---
 
