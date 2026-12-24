@@ -5,26 +5,13 @@ import { useShallow } from "zustand/react/shallow";
 import { useMonitorStore } from "../stores/monitors";
 import { buildHistoryEntryMenuItems } from "../utils/historyContextMenuItems";
 import { confirmDialog } from "../components/ConfirmDialog";
-import type { ImageHistoryEntry, Image } from "../../electron/daemon-go-types";
+import type { ImageHistoryEntry, Image, MonitorMode } from "../../electron/daemon-go-types";
 import { notifyWallpaperApplyFailed } from "../utils/daemonUserFacingError";
 import { getThumbnailSrc } from "../utils/utilities";
+import { formatHistoryTime, groupHistoryByDay } from "../utils/historyGroups";
+import { cn } from "../utils/cn";
 import { daemonClient } from "@/client";
 import { useToastStore } from "../stores/toastStore";
-
-function formatRelativeTime(dateStr: string): string {
-  const date = new Date(dateStr);
-  const now = Date.now();
-  const diff = now - date.getTime();
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  return date.toLocaleDateString();
-}
 
 function sourceLabel(entry: ImageHistoryEntry): string {
   switch (entry.source.type) {
@@ -41,21 +28,23 @@ function sourceLabel(entry: ImageHistoryEntry): string {
   }
 }
 
-function modeBadge(mode: string): string {
-  switch (mode) {
-    case "clone":
-      return "Clone";
-    case "extend":
-      return "Extend";
-    default:
-      return "Individual";
-  }
-}
+const SHARED_MODE_LABELS: Partial<Record<MonitorMode, string>> = {
+  clone: "Clone",
+  extend: "Extend",
+};
 
-function EntryThumbnail({ image }: { image: Image | undefined }) {
-  if (!image) {
-    return (
-      <div className="w-16 h-12 rounded bg-base-300 flex items-center justify-center shrink-0">
+function EntryThumbnail({ image, applying }: { image: Image | undefined; applying: boolean }) {
+  return (
+    <div className="neo-history-thumb relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-[var(--wp-radius-sm)] bg-base-300 outline -outline-offset-1 outline-base-content/10">
+      {image ? (
+        <img
+          src={getThumbnailSrc(image)}
+          alt={image.name}
+          className={cn("size-full object-cover", applying && "brightness-50")}
+          loading="lazy"
+          draggable={false}
+        />
+      ) : (
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="20"
@@ -66,36 +55,28 @@ function EntryThumbnail({ image }: { image: Image | undefined }) {
           strokeWidth="1.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="opacity-40"
+          className="text-faint"
+          aria-hidden
         >
-          <title>No image</title>
           <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
           <circle cx="9" cy="9" r="2" />
           <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
         </svg>
-      </div>
-    );
-  }
-
-  const src = getThumbnailSrc(image);
-  return (
-    <img
-      src={src}
-      alt={image.name}
-      className="w-16 h-12 rounded object-cover shrink-0"
-      loading="lazy"
-      draggable={false}
-    />
+      )}
+      {applying && <span className="loading loading-spinner loading-sm absolute text-white" />}
+    </div>
   );
 }
 
 function HistoryEntry({
   entry,
   image,
+  now,
   onContextMenu,
 }: {
   entry: ImageHistoryEntry;
   image: Image | undefined;
+  now: Date;
   onContextMenu: (e: React.MouseEvent, entry: ImageHistoryEntry) => void;
 }) {
   const [applying, setApplying] = useState(false);
@@ -109,23 +90,28 @@ function HistoryEntry({
       .finally(() => setApplying(false));
   };
 
+  const isDeleted = !image;
+  const sharedModeLabel = SHARED_MODE_LABELS[entry.mode];
+
   return (
     <button
       type="button"
       onClick={restoreWallpaper}
-      disabled={applying}
+      disabled={applying || isDeleted}
       aria-busy={applying}
       onContextMenu={(e) => onContextMenu(e, entry)}
-      className="flex items-center gap-4 p-3 rounded-lg hover:bg-base-200 transition-colors cursor-pointer w-full text-left group disabled:opacity-60 disabled:cursor-wait"
+      className={cn(
+        "neo-history-row flex w-full items-center gap-4 rounded-[var(--wp-radius-md)] px-3 py-2.5 text-left transition-colors",
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+        !isDeleted && "cursor-pointer hover:bg-base-200 disabled:cursor-wait",
+      )}
     >
-      <EntryThumbnail image={image} />
-      <div className="flex-1 min-w-0">
-        <p className="font-medium truncate text-base-content">{entry.image_name}</p>
-        <div
-          className="flex flex-wrap items-center gap-2 mt-1 text-xs"
-          style={{ color: "var(--wp-text-muted)" }}
-        >
-          <span className="badge badge-xs badge-ghost">{modeBadge(entry.mode)}</span>
+      <EntryThumbnail image={image} applying={applying} />
+      <div className={cn("min-w-0 flex-1", isDeleted && "opacity-70")}>
+        <p className="truncate font-medium text-base-content">{entry.image_name}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          {isDeleted && <span className="badge badge-xs badge-ghost">Deleted</span>}
+          {sharedModeLabel && <span className="badge badge-xs badge-ghost">{sharedModeLabel}</span>}
           <span className="badge badge-xs badge-ghost">{sourceLabel(entry)}</span>
           {entry.monitors.map((m) => (
             <span key={m} className="badge badge-xs badge-outline">
@@ -134,24 +120,40 @@ function HistoryEntry({
           ))}
         </div>
       </div>
-      <span className="text-xs text-faint shrink-0">{formatRelativeTime(entry.set_at)}</span>
+      <span className="shrink-0 text-xs text-muted tabular-nums">
+        {formatHistoryTime(entry.set_at, now)}
+      </span>
     </button>
   );
 }
 
+function entryCountLabel(count: number, hasMore: boolean): string {
+  if (hasMore) return `${count}+ entries`;
+  return count === 1 ? "1 entry" : `${count} entries`;
+}
+
 const History = () => {
-  const { entries, imageCache, isLoading, hasMore, fetchHistory, loadMore, clearHistory } =
-    useHistoryStore(
-      useShallow((s) => ({
-        entries: s.entries,
-        imageCache: s.imageCache,
-        isLoading: s.isLoading,
-        hasMore: s.hasMore,
-        fetchHistory: s.fetchHistory,
-        loadMore: s.loadMore,
-        clearHistory: s.clearHistory,
-      })),
-    );
+  const {
+    entries,
+    imageCache,
+    isLoading,
+    hasMore,
+    loadFailed,
+    fetchHistory,
+    loadMore,
+    clearHistory,
+  } = useHistoryStore(
+    useShallow((s) => ({
+      entries: s.entries,
+      imageCache: s.imageCache,
+      isLoading: s.isLoading,
+      hasMore: s.hasMore,
+      loadFailed: s.loadFailed,
+      fetchHistory: s.fetchHistory,
+      loadMore: s.loadMore,
+      clearHistory: s.clearHistory,
+    })),
+  );
   const monitors = useMonitorStore((s) => s.monitorsList);
   const openContextMenu = useContextMenuStore((s) => s.open);
 
@@ -188,18 +190,24 @@ const History = () => {
     if (confirmed) void clearHistory();
   };
 
+  const now = new Date();
+
   return (
     <div className="flex flex-col h-full p-4 gap-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold text-base-content">Wallpaper History</h2>
-          <p className="text-sm" style={{ color: "var(--wp-text-muted)" }}>
-            {entries.length > 0 ? `${entries.length} entries` : "No history yet"}
-          </p>
+          {entries.length > 0 && (
+            <p className="text-sm text-muted">{entryCountLabel(entries.length, hasMore)}</p>
+          )}
         </div>
         {entries.length > 0 && (
-          <button type="button" onClick={handleClear} className="btn btn-error btn-sm">
+          <button
+            type="button"
+            onClick={handleClear}
+            className="btn btn-outline btn-error btn-sm not-hover:border-[var(--wp-border-color)]"
+          >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="16"
@@ -229,8 +237,29 @@ const History = () => {
           <div className="flex items-center justify-center h-32">
             <span className="loading loading-spinner loading-md" />
           </div>
+        ) : entries.length === 0 && loadFailed ? (
+          <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 7v6M12 16.5v.01" />
+            </svg>
+            <p className="text-sm">Couldn't load history</p>
+            <button type="button" onClick={() => void fetchHistory()} className="btn btn-sm">
+              Retry
+            </button>
+          </div>
         ) : entries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-faint gap-3">
+          <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               width="48"
@@ -241,22 +270,33 @@ const History = () => {
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"
+              aria-hidden
             >
-              <title>No history</title>
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
-            <p className="text-sm">No wallpaper changes recorded yet</p>
+            <p className="text-sm">No history yet</p>
           </div>
         ) : (
-          <div className="flex flex-col divide-y divide-base-200">
-            {entries.map((entry) => (
-              <HistoryEntry
-                key={entry.id}
-                entry={entry}
-                image={imageCache.get(entry.image_id)}
-                onContextMenu={handleContextMenu}
-              />
+          <div className="flex flex-col gap-4">
+            {groupHistoryByDay(entries, now).map((group) => (
+              <section key={group.label}>
+                <h3 className="neo-history-heading sticky top-0 z-10 bg-base-100 px-3 py-1.5 font-[family-name:var(--font-display)] text-xs font-semibold text-muted">
+                  {group.label}
+                </h3>
+                <ul>
+                  {group.entries.map((entry) => (
+                    <li key={entry.id}>
+                      <HistoryEntry
+                        entry={entry}
+                        image={imageCache.get(entry.image_id)}
+                        now={now}
+                        onContextMenu={handleContextMenu}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
             {hasMore && (
               <div className="py-4 flex justify-center">

@@ -1242,3 +1242,27 @@
 [data-design="neobrutalist"] .neo-settings-content {
   background: oklch(from var(--color-base-100) l c h);
 }
+
+/* ── History ───────────────────────────────────────────────────── */
+[data-design="neobrutalist"] .neo-history-heading {
+  padding-inline: 0;
+  color: var(--color-base-content);
+  border-bottom: var(--wp-border-w) solid var(--wp-border-color);
+}
+
+[data-design="neobrutalist"] li + li > .neo-history-row {
+  border-top: 2px solid oklch(from var(--color-base-content) l c h / 0.25);
+}
+
+[data-design="neobrutalist"] .neo-history-thumb {
+  border: 2px solid var(--wp-border-color);
+  outline: none;
+}
+
+[data-design="neobrutalist"] .neo-history-row:enabled:hover {
+  box-shadow: inset 6px 0 0 0 var(--color-primary);
+}
+
+[data-design="neobrutalist"] .neo-history-row:enabled:hover .neo-history-thumb {
+  box-shadow: 4px 4px 0 0 var(--neo-shadow-color);
+}

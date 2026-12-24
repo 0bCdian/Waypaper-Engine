@@ -10,8 +10,9 @@ interface HistoryState {
   imageCache: Map<number, Image>;
   isLoading: boolean;
   hasMore: boolean;
+  loadFailed: boolean;
 
-  fetchHistory: (limit?: number) => Promise<void>;
+  fetchHistory: () => Promise<void>;
   loadMore: () => Promise<void>;
   clearHistory: () => Promise<void>;
   reset: () => void;
@@ -44,8 +45,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
   imageCache: new Map(),
   isLoading: false,
   hasMore: true,
+  loadFailed: false,
 
-  fetchHistory: async (limit = DEFAULT_LIMIT) => {
+  fetchHistory: async () => {
+    const limit = Math.max(DEFAULT_LIMIT, get().entries.length);
     set({ isLoading: true });
     try {
       const entries = await daemonClient.getImageHistory(limit);
@@ -54,9 +57,11 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         entries,
         imageCache,
         hasMore: entries.length >= limit,
+        loadFailed: false,
       });
     } catch (err) {
       logger.error("Failed to fetch history:", err);
+      set({ loadFailed: true });
     } finally {
       set({ isLoading: false });
     }
@@ -100,6 +105,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       imageCache: new Map(),
       isLoading: false,
       hasMore: true,
+      loadFailed: false,
     });
   },
 }));

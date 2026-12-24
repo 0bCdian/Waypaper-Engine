@@ -25,8 +25,17 @@ vi.mock("../../stores/historyStore", () => {
         set_at: new Date().toISOString(),
         source: { type: "manual" },
       },
+      {
+        id: "2",
+        image_id: 2,
+        image_name: "gone",
+        mode: "clone",
+        monitors: ["DP-1"],
+        set_at: new Date().toISOString(),
+        source: { type: "manual" },
+      },
     ],
-    imageCache: new Map(),
+    imageCache: new Map([[1, { id: 1, name: "pic", path: "/pic.png" }]]),
     isLoading: false,
     hasMore: false,
     fetchHistory: () => {},
@@ -41,6 +50,11 @@ vi.mock("../../stores/historyStore", () => {
 import History from "../History";
 
 describe("History row", () => {
+  it("cannot be applied once its image is deleted", () => {
+    render(<History />);
+    expect(screen.getByRole("button", { name: /gone.*Deleted/ })).toBeDisabled();
+  });
+
   it("is disabled and busy while applying", async () => {
     render(<History />);
     const row = screen.getByRole("button", { name: /pic/ });
