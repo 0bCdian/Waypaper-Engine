@@ -121,7 +121,6 @@ function sampleRendererImage(id: number): rendererImage {
     path: `/tmp/images/image_${id}.jpg`,
     media_type: "image",
     duration: 0,
-    audio_enabled: false,
     width: 1920,
     height: 1080,
     format: "jpg",
