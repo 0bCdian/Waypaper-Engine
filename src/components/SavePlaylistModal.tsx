@@ -17,12 +17,11 @@ interface Props {
 }
 
 const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) => {
-  const { setName, readPlaylist, setPlaylist, markClean } = usePlaylistStore(
+  const { readPlaylist, setPlaylist, savedId } = usePlaylistStore(
     useShallow((s) => ({
-      setName: s.setName,
       readPlaylist: s.readPlaylist,
       setPlaylist: s.setPlaylist,
-      markClean: s.markClean,
+      savedId: s.playlist.id,
     })),
   );
   const [error, showError] = useState({ state: false, message: "" });
@@ -44,7 +43,8 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
 
   const form = useForm({
     defaultValues: { playlistName: "" },
-    onSubmit: async ({ value }) => {
+    onSubmitMeta: { asNew: false },
+    onSubmit: async ({ value, meta }) => {
       if (monitorSelection.selectedMonitors.length === 0) {
         showError({
           state: true,
@@ -52,8 +52,8 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
         });
         return;
       }
-      setName(value.playlistName);
       const playlist = readPlaylist();
+      const updatedId = meta.asNew ? undefined : playlist.id;
       if (playlist.configuration.type === "time_of_day") {
         if (checkDuplicateTimes(playlist.images)) {
           showError({
@@ -70,13 +70,13 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
         let savedId: number;
         let activeAfterSave: ActivePlaylistInstance[] | undefined;
 
-        if (playlist.id) {
-          await daemonClient.updatePlaylist(playlist.id, {
+        if (updatedId) {
+          await daemonClient.updatePlaylist(updatedId, {
             name: value.playlistName,
             images: playlist.images,
             configuration: playlist.configuration,
           });
-          savedId = playlist.id;
+          savedId = updatedId;
           // PATCH reconcile updates current_index/current_image_id — refresh UI immediately.
           activeAfterSave = await daemonClient.getActivePlaylists();
           const refreshed = activeAfterSave.find((ap) => ap.playlist_id === savedId);
@@ -90,17 +90,12 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
             configuration: playlist.configuration,
           });
           savedId = created.id;
-          const latest = usePlaylistStore.getState().readPlaylist();
-          setPlaylist({
-            ...latest,
-            id: created.id,
-            name: value.playlistName,
-          });
         }
+        setPlaylist({ ...playlist, id: savedId, name: value.playlistName });
 
         if (monitorSelection.selectedMonitors.length > 0) {
           let skipStart = false;
-          if (playlist.id) {
+          if (updatedId) {
             if (activeAfterSave === undefined) {
               activeAfterSave = await daemonClient.getActivePlaylists();
             }
@@ -121,7 +116,6 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
           }
         }
 
-        markClean();
         onPlaylistChanged();
         modalRef.current?.close();
       } catch (err) {
@@ -180,6 +174,20 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
         <button type="button" className="btn btn-ghost" onClick={() => modalRef.current?.close()}>
           Cancel
         </button>
+        {savedId && (
+          <form.Subscribe selector={(s) => s.values.playlistName.trim()}>
+            {(name) => (
+              <button
+                type="button"
+                className="btn"
+                disabled={name === "" || name === currentPlaylistName.trim()}
+                onClick={() => void form.handleSubmit({ asNew: true })}
+              >
+                Save as new
+              </button>
+            )}
+          </form.Subscribe>
+        )}
         <button type="submit" className="btn btn-primary">
           Save
         </button>

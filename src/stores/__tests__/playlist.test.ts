@@ -211,22 +211,10 @@ describe("usePlaylistStore", () => {
     const store = usePlaylistStore.getState();
     act(() => {
       store.addImagesToPlaylist([1, 2, 3]);
-      store.markClean();
+      usePlaylistStore.setState({ isDirty: false });
       store.dropDeletedImages([2, 99]);
     });
     expect(usePlaylistStore.getState().playlist.images.map((img) => img.image_id)).toEqual([1, 3]);
-    expect(usePlaylistStore.getState().isDirty).toBe(false);
-  });
-
-  it("markClean resets isDirty to false", () => {
-    act(() => {
-      usePlaylistStore.getState().addImagesToPlaylist([1]);
-    });
-    expect(usePlaylistStore.getState().isDirty).toBe(true);
-
-    act(() => {
-      usePlaylistStore.getState().markClean();
-    });
     expect(usePlaylistStore.getState().isDirty).toBe(false);
   });
 });

@@ -49,7 +49,6 @@ interface Actions {
   setEmptyPlaylist: () => void;
   updateImageTime: (imageId: number, oldTime: number | undefined, newTime: number) => void;
   swapImageTimes: (imageIdA: number, imageIdB: number) => void;
-  markClean: () => void;
   clearStripScrollIntent: () => void;
 }
 
@@ -325,10 +324,6 @@ export const usePlaylistStore = create<State & Actions>()((set, get) => ({
         playlistImagesTimeSet: newTimeSet,
       };
     });
-  },
-
-  markClean: () => {
-    set({ isDirty: false });
   },
 
   clearStripScrollIntent: () => set({ stripScrollToImageIdOnce: null }),
