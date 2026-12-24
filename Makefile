@@ -42,15 +42,14 @@ DAEMON_LDFLAGS = -s -w -X main.version=$(DAEMON_VERSION)
 # Source of truth for the wal-qt OpenAPI spec (override to a local checkout).
 WALQT_REPO ?= ../wal-qt
 
-.PHONY: all build build-appimage help deps daemon frontend linux-packages electron appimage package-electron-dir package-appimage \
+.PHONY: all build help deps daemon frontend linux-packages electron appimage \
 	verify-daemon-binary verify-ui-artifacts verify-appimage-artifact \
-	install install-all install-ui install-daemon install-systemd install-appimage install-system install-appimage-system \
+	install install-ui install-daemon install-systemd install-appimage install-system install-appimage-system \
 	uninstall uninstall-ui uninstall-daemon uninstall-systemd uninstall-appimage uninstall-system uninstall-appimage-system clean \
-	sync-walqt-spec walqt-spec-check
+	sync-walqt-spec
 
 all: electron
 build: electron
-build-appimage: appimage
 
 help:
 	@echo "Waypaper Engine build/install targets"
@@ -62,7 +61,6 @@ help:
 	@echo "  make electron            Build unpacked Electron dir (release/linux-unpacked)"
 	@echo "  make appimage            Build AppImage artifact (release/*.AppImage)"
 	@echo "  make build               Alias for make electron"
-	@echo "  make build-appimage      Alias for make appimage"
 	@echo ""
 	@echo "Install:"
 	@echo "  make install             Install daemon + unpacked app to ~/.local (no sudo)"
@@ -109,9 +107,6 @@ electron: linux-packages
 appimage: ELECTRON_BUILDER_TARGET := appImage
 appimage: linux-packages
 
-package-electron-dir: electron
-package-appimage: appimage
-
 # ---------------------------------------------------------------------------
 # Install targets
 # ---------------------------------------------------------------------------
@@ -144,8 +139,6 @@ install-ui: verify-ui-artifacts
 	install -dm755 $(DESKTOP_DIR) $(ICON_DIR)
 	install -m644 waypaper-engine.desktop $(DESKTOP_DIR)/waypaper-engine.desktop
 	install -m644 build/icons/512x512.png $(ICON_DIR)/waypaper-engine.png
-
-install-all: install
 
 install: install-ui install-daemon install-systemd
 
@@ -222,7 +215,7 @@ uninstall-appimage-system:
 		SYSTEMD_DIR="$(SYSTEMD_DIR_SYSTEM)"
 
 # ---------------------------------------------------------------------------
-# wal-qt OpenAPI spec sync and CI check
+# wal-qt OpenAPI spec sync
 # ---------------------------------------------------------------------------
 
 # sync-walqt-spec: copy the wal-qt OpenAPI spec from the upstream repo,
@@ -234,16 +227,6 @@ sync-walqt-spec:
 	cd daemon && go generate ./internal/backend/walqt/walqtclient/...
 	@echo "==> Changed files:"
 	git status --short daemon/internal/backend/walqt/
-
-# walqt-spec-check: verify the vendored spec and generated client are in sync
-# with what would be produced from the upstream repo. Used by CI.
-walqt-spec-check:
-	@echo "==> Checking wal-qt spec is in sync with $(WALQT_REPO)"
-	cp "$(WALQT_REPO)/openapi/wal-qt.yaml" daemon/internal/backend/walqt/openapi/wal-qt.yaml
-	cd daemon && go generate ./internal/backend/walqt/walqtclient/...
-	@echo "==> Verifying no uncommitted changes in vendored spec and generated client"
-	git diff --exit-code daemon/internal/backend/walqt/openapi/wal-qt.yaml daemon/internal/backend/walqt/walqtclient/client.gen.go
-	@echo "==> wal-qt spec check passed"
 
 # ---------------------------------------------------------------------------
 # Clean

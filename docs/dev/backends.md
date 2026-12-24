@@ -1,6 +1,6 @@
 # Adding a backend
 
-A backend is what puts pixels on a monitor (`awww`, `swaybg`, `feh`, `mpvpaper`...). The engine handles everything else, so a backend stays small; the smallest, `feh`, is about 175 lines. Full reference: [`daemon/internal/backend/README.md`](https://github.com/0bCdian/Waypaper-Engine/blob/main/daemon/internal/backend/README.md). To use existing backends, see [Backends](/manual/backends).
+A backend is what puts pixels on a monitor (`awww`, `swaybg`, `feh`, `mpvpaper`...). The engine handles everything else, so a backend stays small; the smallest, `feh`, is about 175 lines. To use existing backends, see [Backends](/manual/backends).
 
 ## The interface
 

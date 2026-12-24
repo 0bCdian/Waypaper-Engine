@@ -45,10 +45,7 @@
     "electron/**/*.ts",
     "shared/**/*.ts",
     "types/**/*.ts",
-    "utils/**/*.ts",
-    "database/**/*.ts",
-    "globals/**/*.ts",
-    "drizzle.config.ts"
+    "globals/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
