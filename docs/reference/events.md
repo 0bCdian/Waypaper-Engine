@@ -63,7 +63,7 @@ Emitted during a batch import from `POST /images`; all carry the `batch_id` that
 
 | Event | Payload |
 | ----- | ------- |
-| `gallery_changed` | `domain`: `images`, `folders`, `playlists` or `history`. Re-fetch that collection. |
+| `gallery_changed` | `domain`: `images`, `folders`, `playlists` or `history`. Re-fetch that collection. Deleting images adds `deleted_ids`. |
 
 ## Backend
 

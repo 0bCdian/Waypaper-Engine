@@ -155,29 +155,16 @@ export interface WallpaperChangedPayload {
   backend: string;
 }
 
-export interface PlaylistEventPayload {
+export interface PlaylistStartedPayload {
   playlist_id: number;
-  monitor: string;
-}
-
-export interface PlaylistImageChangedPayload {
-  playlist_id: number;
-  image_id: number;
-  monitor: string;
+  playlist_name: string;
+  monitors: string[];
+  applied_to: string[];
+  extend: boolean;
 }
 
 export interface MonitorEventPayload {
   name: string;
-}
-
-export interface ConfigChangedPayload {
-  sections: string[];
-}
-
-export type GalleryDomain = "images" | "folders" | "playlists" | "history";
-
-export interface GalleryChangedPayload {
-  domain: GalleryDomain;
 }
 
 // ============================================================================
