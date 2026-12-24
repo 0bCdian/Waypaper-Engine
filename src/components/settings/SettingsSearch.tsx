@@ -62,27 +62,7 @@ export const SettingsSearch: React.FC<SettingsSearchProps> = ({
       return;
     }
 
-    if (!showSuggestions || filtered.length === 0) {
-      if (event.key === "Enter" && onNavigateToSection) {
-        event.preventDefault();
-        const lc = searchTerm.toLowerCase();
-        let target: ConfigSection | null = null;
-        if (lc.includes("wallhaven")) target = "wallhaven";
-        else if (lc.includes("monitor")) target = "monitors";
-        else if (lc.includes("app") || lc.includes("theme") || lc.includes("notification"))
-          target = "app";
-        else if (lc.includes("daemon") || lc.includes("log") || lc.includes("database"))
-          target = "daemon";
-        else if (lc.includes("backend") || lc.includes("awww") || lc.includes("transition"))
-          target = "backend";
-        if (target) {
-          const entryForSection =
-            target === "backend" ? filtered.find((e) => e.section === "backend") : undefined;
-          commitNavigate(target, entryForSection);
-        }
-      }
-      return;
-    }
+    if (!showSuggestions || filtered.length === 0) return;
 
     switch (event.key) {
       case "ArrowDown":

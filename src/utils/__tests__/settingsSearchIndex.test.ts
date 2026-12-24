@@ -21,9 +21,9 @@ describe("settingsSearchIndex", () => {
   });
 
   it("entryMatchesSettingsSearchQuery requires all tokens", () => {
-    const fromBackend = filterSettingsSearchEntries("backend")[0]!;
-    expect(entryMatchesSettingsSearchQuery(fromBackend, "backend type")).toBe(true);
-    expect(entryMatchesSettingsSearchQuery(fromBackend, "backend xyznotfound")).toBe(false);
+    const backendType = filterSettingsSearchEntries("backend type")[0]!;
+    expect(entryMatchesSettingsSearchQuery(backendType, "type backend")).toBe(true);
+    expect(entryMatchesSettingsSearchQuery(backendType, "backend xyznotfound")).toBe(false);
   });
 
   it("includes wallhaven for wallhaven query", () => {

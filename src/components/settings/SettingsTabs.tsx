@@ -133,6 +133,7 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
     clearSearch,
     clearErrors,
     setPendingBackendSettingsTab,
+    setSearchTarget,
   } = useSettingsStore(
     useShallow((s) => ({
       errors: s.errors,
@@ -142,6 +143,7 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
       clearSearch: s.clearSearch,
       clearErrors: s.clearErrors,
       setPendingBackendSettingsTab: s.setPendingBackendSettingsTab,
+      setSearchTarget: s.setSearchTarget,
     })),
   );
 
@@ -156,10 +158,11 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
       } else {
         setPendingBackendSettingsTab(null);
       }
+      setSearchTarget(searchEntry && searchEntry.key !== "_nav" ? searchEntry.key : null);
       setActiveSection(section);
       writePersistedSettingsSection(section);
     },
-    [setPendingBackendSettingsTab],
+    [setPendingBackendSettingsTab, setSearchTarget],
   );
 
   if (!isSettingsNavSection(activeSection)) setActiveSection("app");
@@ -227,7 +230,7 @@ export const SettingsTabs: React.FC<SettingsTabsProps> = ({ className, isModal =
         {/* Content pane */}
         <main
           key={activeSection}
-          className="flex-1 min-h-0 overflow-y-auto"
+          className="relative flex-1 min-h-0 overflow-y-auto"
           style={{ scrollbarGutter: "stable" }}
         >
           {ActiveComponent && (
