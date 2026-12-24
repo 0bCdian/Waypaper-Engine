@@ -12,7 +12,7 @@ export function buildWallhavenCardMenuItems(
 ): MenuItem[] {
   const items: MenuItem[] = [];
 
-  if (selectedCount > 0) {
+  if (selectedCount > 1) {
     items.push(...buildWallhavenSelectionItems(selectedCount));
     items.push({ type: "separator" });
   }
@@ -99,7 +99,8 @@ function buildWallhavenSelectionItems(selectedCount: number): MenuItem[] {
 export function buildWallhavenPageMenuItems(selectedCount: number): MenuItem[] {
   if (selectedCount > 0) return buildWallhavenSelectionItems(selectedCount);
 
-  return [
+  const { scrollMode, meta } = useWallhavenStore.getState();
+  const items: MenuItem[] = [
     {
       type: "action",
       label: "Select all in current view",
@@ -108,4 +109,19 @@ export function buildWallhavenPageMenuItems(selectedCount: number): MenuItem[] {
       },
     },
   ];
+  if (scrollMode === "paginated") {
+    items.push(
+      { type: "separator" },
+      {
+        type: "submenu",
+        label: "Images per page",
+        children: [1, 2, 3, 4].map((requests) => ({
+          type: "action" as const,
+          label: String(requests * (meta?.per_page ?? 24)),
+          onClick: () => useWallhavenStore.getState().setRequestsPerPage(requests),
+        })),
+      },
+    );
+  }
+  return items;
 }

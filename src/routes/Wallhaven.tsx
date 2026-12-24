@@ -20,6 +20,12 @@ import {
   buildWallhavenPageMenuItems,
 } from "../utils/wallhavenContextMenuItems";
 import { cn } from "../utils/cn";
+import { GALLERY_GRID_CLASS } from "../utils/galleryGrid";
+import { useGalleryZoom } from "../hooks/useGalleryZoom";
+import { Card } from "../components/ui/Card";
+import Pagination from "../components/Pagination";
+import { useDesignSystemStore } from "../stores/designSystemStore";
+import { useGalleryZoomStore } from "../stores/galleryZoomStore";
 import { useToastStore } from "../stores/toastStore";
 import { daemonClient } from "@/client";
 import { computeResolutionMatch, largestMonitor } from "../utils/wallhavenResolutionMatch";
@@ -31,6 +37,18 @@ const SORTING_OPTIONS: { value: WallhavenSorting; label: string }[] = [
   { value: "views", label: "Views" },
   { value: "favorites", label: "Favorites" },
   { value: "toplist", label: "Top List" },
+];
+
+const CATEGORIES: { value: WallhavenCategory; label: string }[] = [
+  { value: "general", label: "General" },
+  { value: "anime", label: "Anime" },
+  { value: "people", label: "People" },
+];
+
+const PURITIES: { value: WallhavenPurity; label: string }[] = [
+  { value: "sfw", label: "SFW" },
+  { value: "sketchy", label: "Sketchy" },
+  { value: "nsfw", label: "NSFW" },
 ];
 
 function WallhavenPage() {
@@ -58,6 +76,7 @@ function WallhavenPage() {
     selectWallpaper,
     downloadToGallery,
     setScrollMode,
+    selectOnly,
     toggleSelection,
     selectAllVisible,
     clearSelection,
@@ -89,6 +108,7 @@ function WallhavenPage() {
       selectWallpaper: s.selectWallpaper,
       downloadToGallery: s.downloadToGallery,
       setScrollMode: s.setScrollMode,
+      selectOnly: s.selectOnly,
       toggleSelection: s.toggleSelection,
       selectAllVisible: s.selectAllVisible,
       clearSelection: s.clearSelection,
@@ -121,9 +141,10 @@ function WallhavenPage() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [showColorPopover, setShowColorPopover] = useState(false);
   const colorBtnRef = useRef<HTMLButtonElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useGalleryZoom(gridRef);
 
   // Largest monitor for resolution-match badges
   const largestMon = largestMonitor(monitorsList);
@@ -136,10 +157,27 @@ function WallhavenPage() {
     [search, setPage],
   );
 
+  const applyFilter = (change: () => void) => {
+    change();
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+    doSearch(1);
+  };
+
+  const goToPage = (page: number) => {
+    clearSelection();
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+    doSearch(page);
+  };
+
+  const handleBackgroundPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const isOnScrollbar = e.nativeEvent.offsetX >= e.currentTarget.clientWidth;
+    const isOnControl = (e.target as Element).closest("[data-wallhaven-card], button");
+    if (e.button === 0 && !isOnScrollbar && !isOnControl) clearSelection();
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setQuery(inputValue);
-    setTimeout(() => doSearch(1), 0);
+    applyFilter(() => setQuery(inputValue));
   };
 
   useEffect(() => {
@@ -242,9 +280,6 @@ function WallhavenPage() {
           />
         </svg>
         <h3 className="text-base font-semibold">Wallhaven is disabled</h3>
-        <p className="text-sm max-w-md" style={{ color: "var(--wp-text-muted)" }}>
-          Enable it in Settings → Wallhaven to browse wallpapers.
-        </p>
         <button
           type="button"
           className="btn btn-primary btn-sm"
@@ -255,44 +290,6 @@ function WallhavenPage() {
       </div>
     );
   }
-
-  const categoryBtn = (cat: WallhavenCategory, label: string) => (
-    <button
-      type="button"
-      className={cn(
-        "btn btn-xs",
-        filters.categories[cat] ? "btn-primary" : "btn-ghost btn-outline",
-      )}
-      onClick={() => {
-        toggleCategory(cat);
-        setTimeout(() => doSearch(1), 0);
-      }}
-    >
-      {label}
-    </button>
-  );
-
-  const purityBtn = (pur: WallhavenPurity, label: string) => (
-    <button
-      type="button"
-      className={cn(
-        "btn btn-xs",
-        filters.purity[pur]
-          ? pur === "nsfw"
-            ? "btn-error"
-            : pur === "sketchy"
-              ? "btn-warning"
-              : "btn-success"
-          : "btn-ghost btn-outline",
-      )}
-      onClick={() => {
-        togglePurity(pur);
-        setTimeout(() => doSearch(1), 0);
-      }}
-    >
-      {label}
-    </button>
-  );
 
   const rawDisplayResults = scrollMode === "infinite" ? infiniteResults : results;
   const displayResults = hideDownloaded
@@ -310,143 +307,56 @@ function WallhavenPage() {
     }
   };
 
-  const hasSelection = selectedWallpapers.size > 0;
-
   return (
-    <div className="flex flex-col h-full overflow-hidden">
-      {/* Toolbar — two fixed rows */}
-      <div
-        className="shrink-0 border-b flex flex-col gap-0"
-        style={{ borderColor: "var(--wp-hairline)" }}
-      >
-        {/* Row A: search + scroll-mode toggle */}
-        <div className="px-3 py-2 flex flex-wrap items-center gap-2">
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex min-w-0 flex-[1_1_18rem] items-center gap-2"
-          >
-            <input
-              ref={searchInputRef}
-              type="text"
-              className="input input-bordered input-md flex-1 min-w-0"
-              placeholder="Search Wallhaven…"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-            />
-            <button type="submit" className="btn btn-md btn-primary shrink-0">
-              Search
-            </button>
-          </form>
-          {hasSelection && (
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="text-sm font-medium tabular-nums">
-                {selectedWallpapers.size} selected
-              </span>
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
-                onClick={() => void downloadSelected()}
-                disabled={batchDownloadProgress !== null}
-              >
-                {batchDownloadProgress
-                  ? `Downloading ${batchDownloadProgress.current}/${batchDownloadProgress.total}`
-                  : "Download"}
-              </button>
-              <button type="button" className="btn btn-xs btn-ghost" onClick={clearSelection}>
-                Clear
-              </button>
-            </div>
-          )}
-          {/* Scroll-mode two-segment toggle */}
-          <div className="flex shrink-0 rounded-[var(--wp-radius-sm)] border border-base-300 overflow-hidden">
-            <button
-              type="button"
-              className={cn(
-                "px-3 py-1.5 text-xs font-medium transition-colors",
-                scrollMode === "paginated"
-                  ? "bg-primary text-primary-content"
-                  : "bg-base-100 hover:bg-base-200",
+    <div className="flex h-full flex-col overflow-hidden bg-stage">
+      <section className="neo-filters-strip shrink-0 border-b border-base-content/10 bg-chrome px-4 pt-3 pb-2">
+        <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-center gap-x-3 gap-y-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-2">
+            <PillGroup label="Category">
+              {CATEGORIES.map(({ value, label }) => (
+                <Pill
+                  key={value}
+                  isActive={filters.categories[value]}
+                  onClick={() => applyFilter(() => toggleCategory(value))}
+                >
+                  {label}
+                </Pill>
+              ))}
+            </PillGroup>
+            <PillGroup label="Purity">
+              {PURITIES.filter(({ value }) => value !== "nsfw" || hasApiKey).map(
+                ({ value, label }) => (
+                  <Pill
+                    key={value}
+                    isActive={filters.purity[value]}
+                    onClick={() => applyFilter(() => togglePurity(value))}
+                  >
+                    {label}
+                  </Pill>
+                ),
               )}
-              onClick={() => scrollMode !== "paginated" && handleScrollModeToggle()}
-            >
-              Pages
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "px-3 py-1.5 text-xs font-medium transition-colors border-l border-base-300",
-                scrollMode === "infinite"
-                  ? "bg-primary text-primary-content"
-                  : "bg-base-100 hover:bg-base-200",
-              )}
-              onClick={() => scrollMode !== "infinite" && handleScrollModeToggle()}
-            >
-              Infinite
-            </button>
-          </div>
-          {/* Hide-downloaded toggle */}
-          <button
-            type="button"
-            className={cn(
-              "btn btn-xs shrink-0",
-              hideDownloaded ? "btn-primary" : "btn-ghost btn-outline",
-            )}
-            onClick={() => setHideDownloaded(!hideDownloaded)}
-            title={
-              hideDownloaded
-                ? "Show already-downloaded wallpapers"
-                : "Hide already-downloaded wallpapers"
-            }
-          >
-            {hideDownloaded ? "Show saved" : "Hide saved"}
-          </button>
-        </div>
-
-        {/* Row B: filter groups with hairline separators */}
-        <div
-          className="px-3 py-1.5 flex flex-wrap items-center gap-x-6 gap-y-2 border-t"
-          style={{ borderColor: "var(--wp-hairline)" }}
-        >
-          {/* Category group */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="text-xs font-medium shrink-0"
-              style={{ color: "var(--wp-text-faint)" }}
-            >
-              Category
-            </span>
-            {categoryBtn("general", "General")}
-            {categoryBtn("anime", "Anime")}
-            {categoryBtn("people", "People")}
+            </PillGroup>
+            <PillGroup label="Aspect ratio">
+              {WALLHAVEN_RATIO_GROUPS.map(({ label }) => (
+                <Pill
+                  key={label}
+                  isActive={filters.ratios.includes(label)}
+                  onClick={() => applyFilter(() => toggleRatio(label))}
+                >
+                  {label}
+                </Pill>
+              ))}
+            </PillGroup>
           </div>
 
-          {/* Purity group */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="text-xs font-medium shrink-0"
-              style={{ color: "var(--wp-text-faint)" }}
-            >
-              Purity
-            </span>
-            {purityBtn("sfw", "SFW")}
-            {purityBtn("sketchy", "Sketchy")}
-            {hasApiKey && purityBtn("nsfw", "NSFW")}
-          </div>
-
-          {/* Sort group */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="text-xs font-medium shrink-0"
-              style={{ color: "var(--wp-text-faint)" }}
-            >
-              Sort
-            </span>
+          <div className="flex min-w-0 flex-[1_1_44rem] flex-wrap items-center justify-center gap-2">
             <select
-              className="select select-bordered select-sm w-auto shrink-0"
+              aria-label="Sort"
+              className="select select-sm w-auto shrink-0 rounded-[var(--wp-radius-md)] border-transparent bg-[var(--wp-control)] text-xs font-semibold"
               value={filters.sorting}
               onChange={(e) => {
-                setSorting(e.target.value as WallhavenSorting);
-                setTimeout(() => doSearch(1), 0);
+                const sorting = e.target.value as WallhavenSorting;
+                applyFilter(() => setSorting(sorting));
               }}
             >
               {SORTING_OPTIONS.map((o) => (
@@ -455,253 +365,287 @@ function WallhavenPage() {
                 </option>
               ))}
             </select>
-          </div>
 
-          {/* Ratio group */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="text-xs font-medium shrink-0"
-              style={{ color: "var(--wp-text-faint)" }}
-            >
-              Ratio
-            </span>
-            {WALLHAVEN_RATIO_GROUPS.map((group) => (
+            <div className="flex shrink-0 items-center">
               <button
-                key={group.label}
+                ref={colorBtnRef}
                 type="button"
-                className={cn(
-                  "btn btn-xs",
-                  filters.ratios.includes(group.label) ? "btn-primary" : "btn-ghost btn-outline",
-                )}
-                onClick={() => {
-                  toggleRatio(group.label);
-                  setTimeout(() => doSearch(1), 0);
-                }}
+                className="btn btn-sm btn-square btn-control rounded-[var(--wp-radius-md)]"
+                onClick={() => setShowColorPopover((v) => !v)}
+                aria-label="Color"
+                title="Color"
+                aria-expanded={showColorPopover}
               >
-                {group.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Color group */}
-          <div className="flex flex-wrap items-center gap-1.5 relative">
-            <span
-              className="text-xs font-medium shrink-0"
-              style={{ color: "var(--wp-text-faint)" }}
-            >
-              Color
-            </span>
-            <button
-              ref={colorBtnRef}
-              type="button"
-              className="btn btn-xs btn-ghost btn-outline flex items-center gap-1.5"
-              onClick={() => setShowColorPopover((v) => !v)}
-              aria-label="Pick a color filter"
-            >
-              {filters.color ? (
-                <>
+                {filters.color ? (
                   <span
-                    className="size-3.5 rounded-sm border border-base-300 inline-block shrink-0"
+                    className="size-4 rounded-full border border-base-content/20"
                     style={{ backgroundColor: `#${filters.color}` }}
                   />
-                  <span
-                    className="ml-0.5 cursor-pointer text-error"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setColor(null);
-                      setTimeout(() => doSearch(1), 0);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.stopPropagation();
-                        setColor(null);
-                        setTimeout(() => doSearch(1), 0);
-                      }
-                    }}
-                    aria-label="Clear color filter"
+                ) : (
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    className="size-4"
+                    aria-hidden="true"
                   >
-                    ×
-                  </span>
-                </>
-              ) : (
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  className="size-3.5"
-                  aria-hidden="true"
+                    <path d="M12 21a9 9 0 1 1 9-9c0 2-1.5 3-3 3h-2a2 2 0 0 0-2 2c0 .5.2 1 .5 1.4.3.4.5.9.5 1.4A2.2 2.2 0 0 1 12 21Z" />
+                    <circle cx="7.5" cy="10.5" r=".8" fill="currentColor" />
+                    <circle cx="12" cy="7.5" r=".8" fill="currentColor" />
+                    <circle cx="16.5" cy="10.5" r=".8" fill="currentColor" />
+                  </svg>
+                )}
+              </button>
+              {filters.color && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-square rounded-[var(--wp-radius-md)]"
+                  onClick={() => applyFilter(() => setColor(null))}
+                  aria-label="Clear color"
                 >
-                  <path
-                    fillRule="evenodd"
-                    d="M3.75 3A1.75 1.75 0 002 4.75v10.5c0 .966.784 1.75 1.75 1.75h4.836a3 3 0 01-.836-2.083V14.25a3.75 3.75 0 017.5 0v.667A3 3 0 0114.25 17H16.25A1.75 1.75 0 0018 15.25V4.75A1.75 1.75 0 0016.25 3H3.75zm9 3.5a.75.75 0 01.75.75v1.5h1.5a.75.75 0 010 1.5h-1.5v1.5a.75.75 0 01-1.5 0v-1.5h-1.5a.75.75 0 010-1.5h1.5v-1.5a.75.75 0 01.75-.75zM6.5 9.25a.75.75 0 000 1.5h3a.75.75 0 000-1.5h-3z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+                  <CloseIcon />
+                </button>
               )}
-            </button>
+            </div>
             {showColorPopover && (
               <ColorPalettePopover
                 activeColor={filters.color}
                 anchorRef={colorBtnRef}
                 onSelect={(hex) => {
-                  setColor(hex);
                   setShowColorPopover(false);
-                  setTimeout(() => doSearch(1), 0);
+                  applyFilter(() => setColor(hex));
                 }}
                 onClose={() => setShowColorPopover(false)}
               />
             )}
-          </div>
-        </div>
 
-        {/* Row A end: hide-downloaded toggle */}
-      </div>
-
-      {/* Error banner (non-fatal, inline) */}
-      {error && !isLoading && displayResults.length === 0 && (
-        <div className="shrink-0 px-4 py-2 bg-error/10 text-error text-sm hidden">
-          {/* Handled by full-page error state below */}
-        </div>
-      )}
-
-      {/* Scrollable image grid */}
-      <div
-        ref={scrollContainerRef}
-        className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4"
-        style={{ scrollbarGutter: "stable" }}
-        onContextMenu={handlePageContextMenu}
-      >
-        {isLoading && displayResults.length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <span className="loading loading-spinner loading-lg" />
-          </div>
-        ) : error && displayResults.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="size-12"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              style={{ color: "var(--wp-text-faint)" }}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="neo-rs-control-wrapper flex min-h-10 min-w-0 flex-[1_1_14rem] items-center rounded-[var(--wp-radius-lg)] border border-base-content/15 bg-stage focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
+              <svg
+                className="neo-search-inline-icon ml-3 size-4 shrink-0 text-faint"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"
+                />
+              </svg>
+              <input
+                type="text"
+                aria-label="Search Wallhaven"
+                className="min-w-0 flex-1 bg-transparent px-2 [font-family:inherit]! text-sm outline-none placeholder:text-faint"
+                placeholder="Search Wallhaven…"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
               />
-            </svg>
-            <h3 className="text-base font-semibold">Couldn&apos;t reach Wallhaven</h3>
-            <p className="text-sm max-w-md" style={{ color: "var(--wp-text-muted)" }}>
-              {error}
-            </p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => doSearch()}>
-              Retry
-            </button>
-          </div>
-        ) : displayResults.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="size-12"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              style={{ color: "var(--wp-text-faint)" }}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0016.803 15.803z"
-              />
-            </svg>
-            <h3 className="text-base font-semibold">No wallpapers found</h3>
-            <p className="text-sm max-w-md" style={{ color: "var(--wp-text-muted)" }}>
-              Try a different search term or relax the category/purity filters.
-            </p>
+              {inputValue && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  className="neo-search-action mr-2 flex size-7 shrink-0 items-center justify-center rounded-[var(--wp-radius-sm)] text-faint transition-colors duration-100 hover:bg-base-content/8 hover:text-base-content"
+                  onClick={() => {
+                    setInputValue("");
+                    applyFilter(() => setQuery(""));
+                  }}
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </form>
+
+            <PillGroup label="Results">
+              <Pill
+                isActive={scrollMode === "paginated"}
+                onClick={() => scrollMode !== "paginated" && handleScrollModeToggle()}
+              >
+                Pages
+              </Pill>
+              <Pill
+                isActive={scrollMode === "infinite"}
+                onClick={() => scrollMode !== "infinite" && handleScrollModeToggle()}
+              >
+                Infinite
+              </Pill>
+            </PillGroup>
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                // Reset categories/purity/sort to defaults; preserve query per spec
-                const cats = filters.categories;
-                if (!cats.general) toggleCategory("general");
-                if (!cats.anime) toggleCategory("anime");
-                if (!cats.people) toggleCategory("people");
-                const pur = filters.purity;
-                if (!pur.sfw) togglePurity("sfw");
-                if (pur.sketchy) togglePurity("sketchy");
-                if (pur.nsfw) togglePurity("nsfw");
-                setSorting("date_added");
-                setTimeout(() => doSearch(1), 0);
-              }}
+              aria-pressed={hideDownloaded}
+              className={cn(PILL_CLASS, hideDownloaded ? "btn-primary" : "btn-control")}
+              onClick={() => setHideDownloaded(!hideDownloaded)}
             >
-              Reset filters
+              Hide saved
             </button>
           </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(max(12rem,14vw),100%),1fr))] gap-3">
-              {displayResults.map((wp) => (
-                <WallhavenCard
-                  key={wp.id}
-                  wp={wp}
-                  isDownloading={downloadingIds.has(wp.id)}
-                  isDownloaded={downloadedIds.has(wp.id)}
-                  isSelected={selectedWallpapers.has(wp.id)}
-                  selectedCount={selectedWallpapers.size}
-                  monitors={monitorsList}
-                  monitorSelection={monitorSelection}
-                  largestMonitor={largestMon}
-                  blurNsfw={blurNsfw}
-                  onSelect={() => selectWallpaper(wp)}
-                  onDownload={async () => {
-                    const imageId = await downloadToGallery(wp);
-                    if (imageId !== null) {
-                      useWallhavenStore.getState().addDownloadedId(wp.id);
-                      useToastStore.getState().addToast("Added to gallery", "success", 3000);
-                    }
-                  }}
-                  onSet={(monitor, mode) => void downloadImportAndSet(wp, monitor, mode)}
-                  onCtrlClick={() => toggleSelection(wp.id)}
-                  onDoubleClick={() => {
-                    const monitor =
-                      (monitorSelection.selectedMonitors.length === 1
-                        ? monitorSelection.selectedMonitors[0]
-                        : undefined) ?? "*";
-                    void downloadImportAndSet(wp, monitor, monitorSelection.mode);
-                  }}
-                />
-              ))}
+        </div>
+      </section>
+
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-track-transparent scrollbar-thumb-base-300 scrollbar-thumb-rounded-sm p-[length:var(--wp-gallery-scroll-padding)]"
+          style={{ scrollbarGutter: "stable" }}
+          onContextMenu={handlePageContextMenu}
+          onPointerDown={handleBackgroundPointerDown}
+        >
+          {isLoading && displayResults.length === 0 ? (
+            <div className="flex items-center justify-center h-full">
+              <span className="loading loading-spinner loading-lg" />
             </div>
-            {scrollMode === "infinite" && (
-              <div ref={sentinelRef} className="flex justify-center py-4">
-                {isLoading && <span className="loading loading-spinner loading-md" />}
+          ) : error && displayResults.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="size-12"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                style={{ color: "var(--wp-text-faint)" }}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
+                />
+              </svg>
+              <h3 className="text-base font-semibold">Couldn&apos;t reach Wallhaven</h3>
+              <p className="text-sm max-w-md" style={{ color: "var(--wp-text-muted)" }}>
+                {error}
+              </p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => doSearch()}>
+                Retry
+              </button>
+            </div>
+          ) : displayResults.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="size-12"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                style={{ color: "var(--wp-text-faint)" }}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0016.803 15.803z"
+                />
+              </svg>
+              <h3 className="text-base font-semibold">No wallpapers found</h3>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => {
+                  const cats = filters.categories;
+                  if (!cats.general) toggleCategory("general");
+                  if (!cats.anime) toggleCategory("anime");
+                  if (!cats.people) toggleCategory("people");
+                  const pur = filters.purity;
+                  if (!pur.sfw) togglePurity("sfw");
+                  if (pur.sketchy) togglePurity("sketchy");
+                  if (pur.nsfw) togglePurity("nsfw");
+                  applyFilter(() => setSorting("date_added"));
+                }}
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <>
+              <div
+                ref={gridRef}
+                className={cn(
+                  GALLERY_GRID_CLASS,
+                  "transition-opacity",
+                  isLoading && scrollMode === "paginated" && "opacity-50",
+                )}
+              >
+                {displayResults.map((wp) => (
+                  <WallhavenCard
+                    key={wp.id}
+                    wp={wp}
+                    isDownloading={downloadingIds.has(wp.id)}
+                    isDownloaded={downloadedIds.has(wp.id)}
+                    isSelected={selectedWallpapers.has(wp.id)}
+                    selectedCount={selectedWallpapers.size}
+                    monitors={monitorsList}
+                    monitorSelection={monitorSelection}
+                    largestMonitor={largestMon}
+                    blurNsfw={blurNsfw}
+                    onSelect={() => selectOnly(wp.id)}
+                    onToggleSelection={() => toggleSelection(wp.id)}
+                    onOpenDetail={() => selectWallpaper(wp)}
+                    onDownload={async () => {
+                      const imageId = await downloadToGallery(wp);
+                      if (imageId !== null) {
+                        useWallhavenStore.getState().addDownloadedId(wp.id);
+                        useToastStore.getState().addToast("Added to gallery", "success", 3000);
+                      }
+                    }}
+                    onSet={(monitor, mode) => void downloadImportAndSet(wp, monitor, mode)}
+                    onApply={() => {
+                      const monitor =
+                        (monitorSelection.selectedMonitors.length === 1
+                          ? monitorSelection.selectedMonitors[0]
+                          : undefined) ?? "*";
+                      void downloadImportAndSet(wp, monitor, monitorSelection.mode);
+                    }}
+                  />
+                ))}
               </div>
-            )}
-          </>
+              {scrollMode === "infinite" && (
+                <div ref={sentinelRef} className="flex justify-center py-4">
+                  {isLoading && <span className="loading loading-spinner loading-md" />}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {selectedWallpapers.size > 0 && (
+          <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[var(--wp-radius-lg)] border-[length:var(--wp-border-w)] border-[var(--wp-border-color)] bg-base-100 py-1.5 pr-1.5 pl-4 shadow-[var(--wp-elev-3)] animate-fade-in">
+            <span className="text-sm font-medium whitespace-nowrap tabular-nums">
+              {selectedWallpapers.size} selected
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary rounded-[var(--wp-radius-md)] tabular-nums"
+              onClick={() => void downloadSelected()}
+              disabled={batchDownloadProgress !== null}
+            >
+              {batchDownloadProgress
+                ? `Downloading ${batchDownloadProgress.current}/${batchDownloadProgress.total}`
+                : "Download"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost btn-square rounded-[var(--wp-radius-md)]"
+              onClick={clearSelection}
+              aria-label="Clear selection"
+            >
+              <CloseIcon />
+            </button>
+          </div>
         )}
 
-        {/* Back-to-top button — only in infinite mode after scrolling past viewport height */}
         {showBackToTop && scrollMode === "infinite" && (
           <button
             type="button"
             aria-label="Back to top"
-            className="absolute right-4 bottom-4 flex items-center justify-center size-10 rounded-full bg-base-200 border border-base-300 shadow-[var(--wp-elev-2)] transition-opacity hover:bg-base-300"
-            onClick={() => {
-              scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            className="btn btn-circle btn-control absolute right-6 bottom-3 z-20 shadow-[var(--wp-elev-2)] animate-fade-in"
+            onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="size-5"
-            >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true">
               <path
                 fillRule="evenodd"
                 d="M10 17a.75.75 0 01-.75-.75V5.612L5.29 9.77a.75.75 0 01-1.08-1.04l5.25-5.5a.75.75 0 011.08 0l5.25 5.5a.75.75 0 11-1.08 1.04l-3.96-4.158V16.25A.75.75 0 0110 17z"
@@ -712,31 +656,17 @@ function WallhavenPage() {
         )}
       </div>
 
-      {/* Pinned pagination (only in paginated mode) */}
       {scrollMode === "paginated" && meta && meta.last_page > 1 && (
-        <div
-          className="shrink-0 flex flex-col items-center gap-1 py-2 border-t"
-          style={{ borderColor: "var(--wp-hairline)" }}
-        >
-          <span className="text-xs" style={{ color: "var(--wp-text-faint)" }}>
-            Page {meta.current_page} of {meta.last_page} ({meta.total} wallpapers)
+        <div className="neo-bottom-dock relative shrink-0 px-3 py-1">
+          <Pagination
+            label="Wallhaven pages"
+            currentPage={meta.current_page}
+            totalPages={meta.last_page}
+            onPageChange={goToPage}
+          />
+          <span className="absolute inset-y-0 right-6 hidden items-center text-xs tabular-nums text-faint md:flex">
+            {meta.total.toLocaleString()} wallpapers
           </span>
-          <div className="flex items-center gap-2">
-            <button
-              className="btn btn-sm"
-              disabled={filters.page <= 1}
-              onClick={() => doSearch(filters.page - 1)}
-            >
-              Prev
-            </button>
-            <button
-              className="btn btn-sm"
-              disabled={filters.page >= meta.last_page}
-              onClick={() => doSearch(filters.page + 1)}
-            >
-              Next
-            </button>
-          </div>
         </div>
       )}
 
@@ -774,6 +704,60 @@ function WallhavenPage() {
         />
       )}
     </div>
+  );
+}
+
+const PILL_CLASS = "btn btn-sm text-xs rounded-[var(--wp-radius-md)]";
+
+function PillGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap justify-center gap-0.5 rounded-[var(--wp-radius-lg)] bg-stage p-1"
+    >
+      {children}
+    </div>
+  );
+}
+
+function Pill({
+  isActive,
+  onClick,
+  children,
+}: {
+  isActive: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isActive}
+      className={cn(PILL_CLASS, isActive ? "btn-primary" : "btn-ghost text-base-content")}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      className="size-3.5"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2.5}
+        d="M6 18 18 6M6 6l12 12"
+      />
+    </svg>
   );
 }
 
@@ -996,10 +980,11 @@ function WallhavenCard({
   largestMonitor: largestMon,
   blurNsfw,
   onSelect,
+  onToggleSelection,
+  onOpenDetail,
   onDownload,
   onSet,
-  onCtrlClick,
-  onDoubleClick,
+  onApply,
 }: {
   wp: WallhavenWallpaper;
   isDownloading: boolean;
@@ -1011,26 +996,29 @@ function WallhavenCard({
   largestMonitor: import("../../electron/daemon-go-types").Monitor | null;
   blurNsfw: boolean;
   onSelect: () => void;
+  onToggleSelection: () => void;
+  onOpenDetail: () => void;
   onDownload: () => void;
   onSet: (monitor: string, mode: import("../../electron/daemon-go-types").MonitorMode) => void;
-  onCtrlClick: () => void;
-  onDoubleClick: () => void;
+  onApply: () => void;
 }) {
   const openMenu = useContextMenuStore((s) => s.open);
   const setButtonRef = useRef<HTMLButtonElement>(null);
   const [showSetPopover, setShowSetPopover] = useState(false);
 
-  const selectOnClick = (e: React.MouseEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      onCtrlClick();
-    } else {
-      onSelect();
-    }
+  const thumbSizes = useGalleryZoomStore((s) => `calc(max(12rem, 14vw) * ${s.zoom * 1.25})`);
+  const isPolaroid = useDesignSystemStore(
+    (s) => s.designMode === "neobrutalist" && s.neoConfig.polaroidCards,
+  );
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey) onToggleSelection();
+    else onSelect();
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
-    openMenu(e, buildWallhavenCardMenuItems(wp, selectedCount, monitors));
+    if (!isSelected) onSelect();
+    openMenu(e, buildWallhavenCardMenuItems(wp, isSelected ? selectedCount : 1, monitors));
   };
 
   const handleSetClick = (e: React.MouseEvent) => {
@@ -1044,146 +1032,171 @@ function WallhavenCard({
     }
   };
 
-  // Resolution match badge — feature 3
   const resMatch = largestMon ? computeResolutionMatch(wp.resolution, largestMon) : null;
-
-  // NSFW blur — feature 7
   const isNsfw = wp.purity === "nsfw";
-  const applyBlur = isNsfw && blurNsfw;
+  const isBusy = isDownloading || showSetPopover;
 
-  return (
+  const image = (
+    <img
+      src={wp.thumbs.small}
+      srcSet={`${wp.thumbs.small} 300w, ${wp.thumbs.large} 432w`}
+      sizes={thumbSizes}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className={cn(
+        "block aspect-[3/2] h-auto w-full object-cover transition-[transform,filter] duration-300",
+        !isPolaroid && "rounded-[var(--wp-radius-md)] group-hover:scale-105",
+        isNsfw && blurNsfw && "blur-lg group-hover:blur-none group-has-[:focus-visible]:blur-none",
+      )}
+    />
+  );
+
+  const actions = (
     <div
       className={cn(
-        // content-visibility lets the infinite list skip layout/paint for off-screen cards.
-        "group relative cursor-pointer flex flex-col bg-base-200 overflow-hidden rounded-[var(--wp-radius-sm)] border-[var(--wp-border-w)] border-[var(--wp-border-color)] shadow-[var(--wp-elev-1,none)] [content-visibility:auto] [contain-intrinsic-size:auto_240px]",
-        isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-base-100",
-        isDownloaded && !isSelected && "opacity-65",
+        "flex shrink-0 items-center gap-1 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100",
+        !isBusy && "pointer-events-none opacity-0",
       )}
-      onContextMenu={handleContextMenu}
-      onClick={selectOnClick}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        onDoubleClick();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect();
-        }
-      }}
-      role="button"
-      tabIndex={0}
     >
-      {isSelected && (
-        <div className="absolute top-2 left-2 z-10">
-          <div className="size-5 rounded bg-primary flex items-center justify-center">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="white"
-              className="size-3.5"
-            >
-              <path
-                fillRule="evenodd"
-                d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-        </div>
-      )}
-
-      {/* Top-right status chips (NSFW + In Gallery) */}
-      <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
-        {isNsfw && <span className="badge badge-xs badge-error">NSFW</span>}
-        {isDownloaded && (
-          <span className="badge badge-xs badge-success flex items-center gap-0.5">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 16 16"
-              fill="currentColor"
-              className="size-2.5"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            In gallery
-          </span>
-        )}
-      </div>
-
-      {/* Image fills card (flex-1 so footer stays pinned) */}
-      <div className="flex-1 min-h-0 overflow-hidden relative">
-        <img
-          src={wp.thumbs.small}
-          alt={`Wallhaven ${wp.id}`}
-          className={cn(
-            "transform-gpu w-full h-full aspect-[3/2] object-cover transition-all duration-300 group-hover:scale-105",
-            applyBlur && "blur-lg group-hover:blur-none focus-within:blur-none",
-          )}
-          loading="lazy"
-          style={applyBlur ? { transition: "transform 300ms, filter 200ms ease-out" } : undefined}
-        />
-        {/* Hover overlay: gradient + two-button action row */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 right-0 p-2 flex items-end justify-between opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity duration-200">
-          {/* Bottom-left: meta (resolution + category) in overlay */}
-          <span
-            className="text-xs text-white/80 font-mono truncate mr-1"
-            style={{ textShadow: "0 1px 2px rgba(0,0,0,0.8)" }}
-          >
-            {wp.resolution}
-          </span>
-          {/* Bottom-right: Set + Download buttons */}
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              ref={setButtonRef}
-              type="button"
-              className={cn("btn btn-xs btn-primary", isDownloading && "btn-disabled")}
-              onClick={handleSetClick}
-              aria-label="Set wallpaper"
-            >
-              {isDownloading ? <span className="loading loading-spinner loading-xs" /> : "Set"}
-            </button>
-            <button
-              type="button"
-              className={cn(
-                "btn btn-xs btn-square btn-ghost text-white",
-                isDownloading && "btn-disabled",
-              )}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDownload();
-              }}
-              aria-label="Download to gallery"
-            >
-              {isDownloading ? (
-                <span className="loading loading-spinner loading-xs" />
-              ) : (
-                <DownloadIcon />
-              )}
-            </button>
-          </div>
-        </div>
-      </div>
-      {/* Resting-state footer strip — always visible */}
-      <div
-        className="shrink-0 px-2 py-1 flex items-center gap-1.5 text-xs"
-        style={{ background: "var(--wp-surface-2)", color: "var(--wp-text-muted)" }}
+      <button
+        ref={setButtonRef}
+        type="button"
+        className="btn btn-xs btn-primary"
+        disabled={isDownloading}
+        onClick={handleSetClick}
+        aria-label="Set wallpaper"
       >
-        {/* Resolution-match badge — feature 3 */}
-        {resMatch && (
-          <span className={cn("badge badge-xs shrink-0", resMatch.badgeClass)}>
-            {resMatch.label}
-          </span>
+        {isDownloading ? <span className="loading loading-spinner loading-xs" /> : "Set"}
+      </button>
+      <button
+        type="button"
+        className={cn(
+          "btn btn-xs btn-square btn-ghost",
+          !isPolaroid && "text-base-100 hover:text-base-content",
         )}
-        <span className="font-mono truncate flex-1">{wp.resolution}</span>
-        <span className="shrink-0 capitalize">{wp.category}</span>
-      </div>
+        disabled={isDownloading}
+        onClick={(e) => {
+          e.stopPropagation();
+          onDownload();
+        }}
+        aria-label="Download to gallery"
+        title="Download to gallery"
+      >
+        <DownloadIcon />
+      </button>
+    </div>
+  );
+
+  const fit = resMatch && (
+    <span
+      className={cn(
+        "badge badge-xs opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100",
+        resMatch.badgeClass,
+      )}
+    >
+      {resMatch.label}
+    </span>
+  );
+
+  return (
+    <>
+      <Card
+        elevation={0}
+        polaroid={isPolaroid}
+        data-wallhaven-card=""
+        className={cn(
+          "group relative w-full animate-fade-in [contain-intrinsic-size:auto_240px] [content-visibility:auto]",
+          isPolaroid ? "neo-polaroid" : "overflow-hidden rounded-[var(--wp-radius-md)]",
+        )}
+        onClick={handleClick}
+        onContextMenu={handleContextMenu}
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenDetail();
+          }}
+          className="card-scaled btn btn-ghost btn-xs btn-square absolute top-2 left-2 z-20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100"
+          aria-label="Details"
+          title="Details"
+        >
+          <svg viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">
+            <path
+              fillRule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </button>
+
+        <div className="card-scaled pointer-events-none absolute top-2 right-2 z-20 flex items-center gap-1">
+          {fit}
+          {isNsfw && <span className="badge badge-xs badge-error">NSFW</span>}
+          {isDownloaded && (
+            <span
+              role="img"
+              aria-label="In gallery"
+              className="flex size-5 items-center justify-center rounded-full bg-primary text-primary-content"
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor" className="size-3.5" aria-hidden="true">
+                <path
+                  fillRule="evenodd"
+                  d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </span>
+          )}
+        </div>
+
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Set Wallhaven ${wp.id} as wallpaper`}
+          onDoubleClick={onApply}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onApply();
+            }
+          }}
+          className="relative w-full cursor-pointer rounded-[inherit] -outline-offset-2"
+        >
+          {isPolaroid ? <div className="neo-polaroid-image">{image}</div> : image}
+        </div>
+
+        {isPolaroid ? (
+          <div className="neo-polaroid-caption card-scaled relative z-20 flex min-h-14 items-center gap-2">
+            <p className="neo-polaroid-name flex-1">{wp.resolution}</p>
+            {actions}
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "card-scaled pointer-events-none absolute bottom-0 z-20 flex w-full items-center gap-2 bg-base-content/75 p-2 text-base-100 transition-opacity duration-300 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100",
+              !isBusy && "opacity-0",
+            )}
+          >
+            <span className="flex-1 truncate text-sm font-medium tabular-nums">
+              {wp.resolution}
+            </span>
+            {actions}
+          </div>
+        )}
+
+        <div
+          data-selected={isSelected}
+          className={
+            isPolaroid
+              ? "neo-polaroid-overlay"
+              : "pointer-events-none absolute inset-0 z-10 bg-primary opacity-0 transition-opacity data-[selected=true]:opacity-45"
+          }
+          aria-hidden="true"
+        />
+      </Card>
       {showSetPopover && (
         <SetPopover
           monitors={monitors}
@@ -1192,7 +1205,7 @@ function WallhavenCard({
           onClose={() => setShowSetPopover(false)}
         />
       )}
-    </div>
+    </>
   );
 }
 

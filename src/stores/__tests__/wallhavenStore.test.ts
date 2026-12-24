@@ -60,3 +60,49 @@ describe("wallhavenStore downloads", () => {
     expect(toasts[0]?.message).toBe("Downloaded 0 of 2 wallpapers; 2 failed");
   });
 });
+
+describe("wallhavenStore paging", () => {
+  const search = vi.fn(async ({ page }: Record<string, string>) => ({
+    data: [wp(`p${page}`)],
+    meta: { current_page: Number(page), last_page: 5, per_page: 24, total: 120, seed: "abc" },
+  }));
+  const ids = (wallpapers: WallhavenWallpaper[]) => wallpapers.map(({ id }) => id);
+
+  async function loadStore() {
+    vi.resetModules();
+    search.mockClear();
+    Object.defineProperty(window, "API_RENDERER", {
+      value: { wallhaven: { search } },
+      writable: true,
+      configurable: true,
+    });
+    const { useWallhavenStore } = await import("../wallhavenStore");
+    useWallhavenStore.setState({ requestsPerPage: 2 });
+    return useWallhavenStore;
+  }
+
+  async function openPage(store: Awaited<ReturnType<typeof loadStore>>, page: number) {
+    store.getState().setPage(page);
+    await store.getState().search();
+  }
+
+  it("combines requests into one page and stops at the last one", async () => {
+    const store = await loadStore();
+    await openPage(store, 2);
+    expect(ids(store.getState().results)).toEqual(["p3", "p4"]);
+    expect(store.getState().meta).toMatchObject({ current_page: 2, last_page: 3 });
+    expect(search.mock.calls[1]?.[0]).toMatchObject({ page: "4", seed: "abc" });
+    await openPage(store, 3);
+    expect(ids(store.getState().results)).toEqual(["p5"]);
+  });
+
+  it("continues infinite scroll after a combined page, even when the next one is cached", async () => {
+    const store = await loadStore();
+    await openPage(store, 2);
+    await openPage(store, 1);
+    store.getState().setScrollMode("infinite");
+    await store.getState().loadNextPage();
+    expect(ids(store.getState().infiniteResults)).toEqual(["p1", "p2", "p3"]);
+    expect(search).toHaveBeenCalledTimes(4);
+  });
+});

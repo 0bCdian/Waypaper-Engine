@@ -45,6 +45,7 @@ interface WallhavenSearchMeta {
   last_page: number;
   per_page: number;
   total: number;
+  seed?: string | null;
 }
 
 interface WallhavenSearchResponse {
@@ -132,6 +133,8 @@ function persistDownloadedIds(ids: Set<string>): void {
   }
 }
 
+const REQUESTS_PER_PAGE_KEY = "wallhaven-requests-per-page";
+
 interface WallhavenFilters {
   query: string;
   categories: Record<WallhavenCategory, boolean>;
@@ -170,6 +173,9 @@ interface WallhavenState {
   pageCache: Map<string, Map<number, CacheEntry>>;
   cacheKey: string;
 
+  /** Wallhaven fixes its page size, so larger pages combine several requests. */
+  requestsPerPage: number;
+
   scrollMode: WallhavenScrollMode;
   infiniteResults: WallhavenWallpaper[];
   infiniteHighestPage: number;
@@ -190,6 +196,7 @@ interface WallhavenActions {
   togglePurity: (pur: WallhavenPurity) => void;
   setSorting: (sorting: WallhavenSorting) => void;
   setPage: (page: number) => void;
+  setRequestsPerPage: (count: number) => void;
   search: () => Promise<void>;
   loadNextPage: () => Promise<void>;
   selectWallpaper: (wp: WallhavenWallpaper | null) => void;
@@ -204,6 +211,7 @@ interface WallhavenActions {
   ) => Promise<void>;
   setScrollMode: (mode: WallhavenScrollMode) => void;
 
+  selectOnly: (id: string) => void;
   toggleSelection: (id: string) => void;
   selectAllVisible: () => void;
   clearSelection: () => void;
@@ -230,6 +238,27 @@ function buildPurityString(pur: Record<WallhavenPurity, boolean>): string {
 function preprocessQuery(query: string): string {
   return query.replace(/#(\S+)/g, "+$1");
 }
+
+function buildSearchParams(filters: WallhavenFilters, page: number): Record<string, string> {
+  const params: Record<string, string> = {
+    categories: buildCategoryString(filters.categories),
+    purity: buildPurityString(filters.purity),
+    sorting: filters.sorting,
+    page: String(page),
+  };
+  const query = preprocessQuery(filters.query);
+  if (query) params.q = query;
+  const ratios = filters.ratios.flatMap(
+    (label) => WALLHAVEN_RATIO_GROUPS.find((g) => g.label === label)?.ratios ?? [],
+  );
+  if (ratios.length > 0) params.ratios = ratios.join(",");
+  if (filters.color) params.colors = filters.color;
+  return params;
+}
+
+const uniqueById = (wallpapers: WallhavenWallpaper[]) => [
+  ...new Map(wallpapers.map((wp) => [wp.id, wp])).values(),
+];
 
 const defaultFilters: WallhavenFilters = {
   query: "",
@@ -320,6 +349,8 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
   pageCache: new Map(),
   cacheKey: buildCacheKey(defaultFilters),
 
+  requestsPerPage: Number(localStorage.getItem(REQUESTS_PER_PAGE_KEY)) || 1,
+
   scrollMode: "paginated",
   infiniteResults: [],
   infiniteHighestPage: 0,
@@ -395,75 +426,69 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
 
   setPage: (page) => set((s) => ({ filters: { ...s.filters, page } })),
 
-  search: async () => {
-    const { filters, cacheKey, pageCache } = get();
+  setRequestsPerPage: (count) => {
+    localStorage.setItem(REQUESTS_PER_PAGE_KEY, String(count));
+    set((s) => ({
+      requestsPerPage: count,
+      filters: { ...s.filters, page: 1 },
+      selectedWallpapers: new Set(),
+    }));
+    void get().search();
+  },
 
-    const cached = pageCache.get(cacheKey)?.get(filters.page);
-    if (cached) {
-      set({
-        results: cached.data,
-        meta: cached.meta,
-        isLoading: false,
-        error: null,
+  search: async () => {
+    const { filters, cacheKey, scrollMode, requestsPerPage } = get();
+    const requestCount = scrollMode === "infinite" ? 1 : requestsPerPage;
+    const firstRequest = (filters.page - 1) * requestCount + 1;
+
+    const fetchCached = async (page: number, seed?: string | null): Promise<CacheEntry> => {
+      const cached = get().pageCache.get(cacheKey)?.get(page);
+      if (cached) return cached;
+      const params = buildSearchParams(filters, page);
+      if (seed) params.seed = seed;
+      const { data, meta } = (await window.API_RENDERER.wallhaven.search(
+        params,
+      )) as WallhavenSearchResponse;
+      const entry = { data, meta };
+      set((s) => {
+        const pageCache = new Map(s.pageCache);
+        pageCache.set(cacheKey, new Map(pageCache.get(cacheKey)).set(page, entry));
+        return { pageCache };
       });
-      return;
-    }
+      return entry;
+    };
 
     set({ isLoading: true, error: null });
 
     try {
-      const params: Record<string, string> = {
-        categories: buildCategoryString(filters.categories),
-        purity: buildPurityString(filters.purity),
-        sorting: filters.sorting,
-        page: String(filters.page),
-      };
-      const processedQuery = preprocessQuery(filters.query);
-      if (processedQuery) params.q = processedQuery;
-      if (filters.ratios.length > 0) {
-        // Expand ratio group labels into API ratios
-        const apiRatios = filters.ratios.flatMap(
-          (label) => WALLHAVEN_RATIO_GROUPS.find((g) => g.label === label)?.ratios ?? [],
-        );
-        if (apiRatios.length > 0) params.ratios = apiRatios.join(",");
-      }
-      if (filters.color) params.colors = filters.color;
+      const first = await fetchCached(firstRequest);
+      const lastRequest = Math.min(firstRequest + requestCount - 1, first.meta.last_page);
+      const otherRequests = Array.from(
+        { length: Math.max(0, lastRequest - firstRequest) },
+        (_, i) => firstRequest + 1 + i,
+      );
+      const others = await Promise.all(
+        otherRequests.map((page) => fetchCached(page, first.meta.seed)),
+      );
+      const found = uniqueById([first, ...others].flatMap((entry) => entry.data));
 
-      const raw = (await window.API_RENDERER.wallhaven.search(params)) as WallhavenSearchResponse;
-
-      const newCache = new Map(pageCache);
-      if (!newCache.has(cacheKey)) newCache.set(cacheKey, new Map());
-      const filterCache = newCache.get(cacheKey);
-      if (filterCache) {
-        filterCache.set(filters.page, { data: raw.data, meta: raw.meta });
-      }
-
-      const scrollMode = get().scrollMode;
-      if (scrollMode === "infinite") {
-        const existing = get().infiniteResults;
-        const existingIds = new Set(existing.map((w) => w.id));
-        const newItems = raw.data.filter((w) => !existingIds.has(w.id));
-        set({
-          results: raw.data,
-          meta: raw.meta,
-          isLoading: false,
-          pageCache: newCache,
-          infiniteResults: [...existing, ...newItems],
-          infiniteHighestPage: Math.max(get().infiniteHighestPage, filters.page),
-        });
-      } else {
-        set({
-          results: raw.data,
-          meta: raw.meta,
-          isLoading: false,
-          pageCache: newCache,
-        });
-      }
-    } catch (err) {
-      set({
-        error: err instanceof Error ? err.message : "Search failed",
+      set((s) => ({
+        results: found,
+        meta: {
+          ...first.meta,
+          current_page: filters.page,
+          last_page: Math.ceil(first.meta.last_page / requestCount),
+        },
         isLoading: false,
-      });
+        ...(scrollMode === "infinite" && {
+          infiniteResults: uniqueById([...s.infiniteResults, ...found]),
+          infiniteHighestPage: Math.max(s.infiniteHighestPage, filters.page),
+        }),
+      }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Search failed";
+      if (get().results.length > 0) useToastStore.getState().addToast(message, "error");
+      set({ error: message, isLoading: false });
     }
   },
 
@@ -571,8 +596,10 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
     set((s) => ({
       scrollMode: mode,
       infiniteResults: mode === "infinite" ? [...s.results] : [],
-      infiniteHighestPage: mode === "infinite" ? s.filters.page : 0,
+      infiniteHighestPage: mode === "infinite" ? s.filters.page * s.requestsPerPage : 0,
     })),
+
+  selectOnly: (id) => set({ selectedWallpapers: new Set([id]) }),
 
   toggleSelection: (id) =>
     set((s) => {
