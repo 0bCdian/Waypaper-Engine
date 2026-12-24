@@ -167,7 +167,7 @@ function MiniPlaylistCard({
     <button
       type="button"
       onClick={onRemove}
-      className="neo-remove-btn absolute right-0 top-0 z-10 cursor-default rounded-[var(--wp-radius-sm)] opacity-0 transition-all hover:bg-error hover:opacity-100 group-hover:opacity-100"
+      className="neo-remove-btn absolute right-0 top-0 z-10 cursor-default rounded-[var(--wp-radius-sm)] opacity-0 transition-all hover:bg-error hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

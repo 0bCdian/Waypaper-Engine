@@ -82,8 +82,7 @@ export function SettingsModal() {
                   type="button"
                   onClick={closeModal}
                   aria-label="Close settings"
-                  className="neo-settings-close flex items-center justify-center size-7 rounded-md transition-colors duration-100 hover:text-base-content hover:bg-base-content/10"
-                  style={{ color: "var(--wp-text-muted)" }}
+                  className="neo-settings-close flex items-center justify-center size-7 rounded-md text-muted transition-colors duration-100 hover:text-base-content hover:bg-base-content/10"
                 >
                   <svg
                     width="14"
