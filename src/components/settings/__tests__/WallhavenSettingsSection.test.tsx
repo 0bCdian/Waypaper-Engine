@@ -9,7 +9,9 @@ vi.mock("@/stores/settingsStore", () => ({
       saveConfigSection: save,
     }),
 }));
-vi.mock("@/components/WallhavenDisclaimerModal", () => ({ WallhavenDisclaimerModal: () => null }));
+vi.mock("@/components/settings/WallhavenDisclaimerModal", () => ({
+  WallhavenDisclaimerModal: () => null,
+}));
 
 import WallhavenSettingsSection from "../sections/WallhavenSettingsSection";
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { useFoldersStore } from "../../stores/foldersStore";
 import { useToastStore } from "../../stores/toastStore";
-import openImagesStore from "../../hooks/useOpenImages";
+import openImagesStore from "../../stores/openImagesStore";
 import { collectDroppedPaths, downloadAndImportUrls, importMediaDrop } from "../galleryDrop";
 
 const daemon = () => vi.mocked(window.API_RENDERER.goDaemon);

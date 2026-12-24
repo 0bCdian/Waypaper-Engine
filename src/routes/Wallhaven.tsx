@@ -19,14 +19,14 @@ import { AnchoredPopover } from "../components/ui/AnchoredPopover";
 import {
   buildWallhavenCardMenuItems,
   buildWallhavenPageMenuItems,
-} from "../utils/wallhavenContextMenuItems";
+} from "../menus/wallhavenContextMenuItems";
 import type { Monitor, MonitorMode } from "../../electron/daemon-go-types";
 import { cn } from "../utils/cn";
 import { GALLERY_GRID_CLASS } from "../utils/galleryGrid";
 import { useGalleryZoom } from "../hooks/useGalleryZoom";
 import { PictureIcon } from "../components/ui/icons";
 import { Card } from "../components/ui/Card";
-import Pagination from "../components/Pagination";
+import Pagination from "../components/gallery/Pagination";
 import { useDesignSystemStore } from "../stores/designSystemStore";
 import { useGalleryZoomStore } from "../stores/galleryZoomStore";
 import { useToastStore } from "../stores/toastStore";

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { buildGalleryMenuItems } from "../contextMenuItems";
+import { buildGalleryMenuItems } from "../../menus/contextMenuItems";
 import { useFoldersStore } from "../../stores/foldersStore";
 import { useImagesStore } from "../../stores/images";
 import { useToastStore } from "../../stores/toastStore";

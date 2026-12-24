@@ -13,7 +13,7 @@ import {
   writePersistedBackendSettingsPanel,
 } from "@/utils/settingsNavStorage";
 import { daemonClient } from "@/client";
-import { confirmDialog } from "@/components/ConfirmDialog";
+import { confirmDialog } from "@/components/ui/ConfirmDialog";
 
 // Environment variables the daemon owns — rejected by the wal-qt backend's
 // ValidateConfig. Mirrored here so the editor can warn before the save fails.
