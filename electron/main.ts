@@ -216,6 +216,7 @@ async function initializeApp(): Promise<void> {
 
       await goDaemonClient.connect();
       logger.info("Connected to daemon successfully");
+      void windowManager.loadConfig();
     } catch (error) {
       logger.error({ err: error }, "Failed to initialize daemon");
       const { dialog: electronDialog } = await import("electron");

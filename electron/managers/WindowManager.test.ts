@@ -27,9 +27,7 @@ const { FakeWindow, localApp, daemonListeners, getConfig } = vi.hoisted(() => {
 type FakeWindow = InstanceType<typeof FakeWindow>;
 
 vi.mock("electron", () => ({ BrowserWindow: FakeWindow, app: {} }));
-vi.mock("../../globals/configReader", () => ({
-  configReader: { loadConfig: () => ({ app: localApp }) },
-}));
+vi.mock("../config", () => ({ readConfig: () => ({ app: localApp }) }));
 vi.mock("../goDaemonClient", () => ({
   goDaemonClient: {
     on: (event: string, cb: () => void) => daemonListeners.set(event, cb),

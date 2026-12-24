@@ -7,10 +7,8 @@ const { daemonPathRef } = vi.hoisted(() => ({
   daemonPathRef: { path: "" as string },
 }));
 
-vi.mock("../globals/configReader", () => ({
-  configReader: {
-    getDaemonPath: () => daemonPathRef.path,
-  },
+vi.mock("./config", () => ({
+  daemonPath: () => daemonPathRef.path,
 }));
 
 import { spawnBundledDaemonAndExit, sliceArgvAfterDaemonMarker } from "./daemonForward";

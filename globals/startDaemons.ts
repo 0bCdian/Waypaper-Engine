@@ -2,14 +2,13 @@ import { spawn } from "child_process";
 import { request as httpRequest } from "node:http";
 import { access, unlink } from "node:fs/promises";
 import { daemonPath, logger, isDebugMode } from "./setup";
-import { configReader } from "./configReader";
+import { socketPath } from "../electron/config";
 import { waitUntilHealthy } from "./waitUntilHealthy";
 
 // Must match daemon/internal/handler/health.go MonitorStackVersion.
 const MIN_MONITOR_STACK_VERSION = 2;
 
-// Get socket path from TOML configuration
-const WAYPAPER_ENGINE_SOCKET_PATH = configReader.getSocketPath();
+const WAYPAPER_ENGINE_SOCKET_PATH = socketPath();
 
 export async function initWaypaperDaemon() {
   try {

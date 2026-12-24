@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-import { configReader } from "../globals/configReader";
+import { daemonPath } from "./config";
 
 const MARKER = "--daemon";
 
@@ -27,7 +27,7 @@ export function spawnBundledDaemonAndExit(argv: string[]): boolean | never {
     return false;
   }
 
-  const bin = configReader.getDaemonPath();
+  const bin = daemonPath();
   if (!existsSync(bin)) {
     console.error(`waypaper-engine: bundled daemon not found at ${bin}`);
     process.exit(127);

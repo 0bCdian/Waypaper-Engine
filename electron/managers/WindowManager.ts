@@ -1,13 +1,13 @@
 import { BrowserWindow, app } from "electron";
 import { join } from "node:path";
-import { configReader } from "../../globals/configReader";
+import { readConfig } from "../config";
 import { goDaemonClient } from "../goDaemonClient";
 import type { AppConfig } from "../daemon-go-types";
 import { logger } from "../logger";
 
 export class WindowManager {
   /** Seeded from config.toml so the window never waits on the daemon; kept fresh by config_changed. */
-  appConfig: Partial<AppConfig> = configReader.loadConfig().app ?? {};
+  appConfig: Partial<AppConfig> = readConfig().app ?? {};
   private isInitialWindow = true;
 
   constructor() {
