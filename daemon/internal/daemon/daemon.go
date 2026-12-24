@@ -158,12 +158,13 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}); err != nil {
 		slog.Warn("daemon: user themes will not reload live", "error", err)
 	}
+	images := imageshandler.NewImageHandler(
+		opts.DB.ImageStore(), opts.DB.MonitorStateStore(), opts.DB.HistoryStore(), opts.DB.PlaylistStore(),
+		processor, bus, opts.Registry, playlistMgr.ReconcileAfterPlaylistUpdate,
+	)
 	handlers := server.Handlers{
-		Health: healthhandler.NewHealthHandler(opts.Version, shutdownFn, backendReady),
-		Images: imageshandler.NewImageHandler(
-			opts.DB.ImageStore(), opts.DB.MonitorStateStore(), opts.DB.HistoryStore(), opts.DB.PlaylistStore(),
-			processor, bus, opts.Registry, playlistMgr.ReconcileAfterPlaylistUpdate,
-		),
+		Health:    healthhandler.NewHealthHandler(opts.Version, shutdownFn, backendReady),
+		Images:    images,
 		Playlists: playlistshandler.NewPlaylistHandler(opts.DB.PlaylistStore(), opts.DB.StateStore(), playlistMgr, bus, monManager),
 		Monitors:  monitorshandler.NewMonitorHandler(monManager),
 		Config:    confighandler.NewConfigHandler(ctrl),
@@ -172,7 +173,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 			opts.DB.ImageStore(), opts.DB.HistoryStore(), opts.DB.MonitorStateStore(),
 			opts.Registry, monManager, splitter, bus, opts.Cfg,
 		),
-		Folders:      foldershandler.NewFolderHandler(opts.DB.FolderStore(), opts.DB.ImageStore(), bus),
+		Folders:      foldershandler.NewFolderHandler(opts.DB.FolderStore(), opts.DB.ImageStore(), bus, images.DeleteImages),
 		Themes:       themeshandler.NewThemesHandler(userThemesDir),
 		BackendReady: backendReady,
 	}
