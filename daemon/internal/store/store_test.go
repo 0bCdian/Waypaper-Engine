@@ -676,21 +676,6 @@ func TestFolderStore_Search(t *testing.T) {
 	assert.Equal(t, "Photos", results[0].Name)
 }
 
-func TestFolderStore_Count(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	fs := db.FolderStore()
-	ctx := context.Background()
-
-	for _, name := range []string{"A", "B", "C"} {
-		_, err := fs.Create(ctx, store.Folder{Name: name})
-		require.NoError(t, err)
-	}
-
-	count, err := fs.Count(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 3, count)
-}
-
 // ---------------------------------------------------------------------------
 // PlaylistStore
 // ---------------------------------------------------------------------------
@@ -791,21 +776,6 @@ func TestPlaylistStore_Delete(t *testing.T) {
 
 	_, err = ps.GetByID(ctx, created.ID)
 	require.Error(t, err)
-}
-
-func TestPlaylistStore_Count(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ps := db.PlaylistStore()
-	ctx := context.Background()
-
-	for _, name := range []string{"One", "Two"} {
-		_, err := ps.Create(ctx, testutil.SamplePlaylist(0, name))
-		require.NoError(t, err)
-	}
-
-	count, err := ps.Count(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 2, count)
 }
 
 // ---------------------------------------------------------------------------
@@ -910,24 +880,9 @@ func TestHistoryStore_Clear(t *testing.T) {
 	err := hs.Clear(ctx)
 	require.NoError(t, err)
 
-	count, err := hs.Count(ctx)
+	entries, err := hs.GetRecent(ctx, store.HistoryQueryOpts{})
 	require.NoError(t, err)
-	assert.Equal(t, 0, count)
-}
-
-func TestHistoryStore_Count(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	hs := db.HistoryStore()
-	ctx := context.Background()
-
-	for i := 1; i <= 3; i++ {
-		_, err := hs.Append(ctx, newHistoryEntry(i, []string{"HDMI-A-1"}))
-		require.NoError(t, err)
-	}
-
-	count, err := hs.Count(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 3, count)
+	assert.Empty(t, entries)
 }
 
 // ---------------------------------------------------------------------------

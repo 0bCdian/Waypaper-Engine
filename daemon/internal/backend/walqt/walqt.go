@@ -105,8 +105,6 @@ type WalQt struct {
 	parallaxManifestDirMu     sync.Mutex
 	parallaxManifestDirection string
 	workspaceParallaxVertical atomic.Bool
-	extendParallaxMu          sync.Mutex
-	extendParallaxGroup       []string
 	allowManagedChildRespawn  atomic.Bool
 }
 
@@ -318,10 +316,6 @@ func (w *WalQt) Shutdown(_ context.Context) error {
 	}
 	w.parallaxDriverMu.Unlock()
 	w.parallaxDriverWG.Wait()
-	w.extendParallaxMu.Lock()
-	w.extendParallaxGroup = nil
-	w.extendParallaxMu.Unlock()
-
 	w.processMu.Lock()
 	p := w.process
 	w.processMu.Unlock()
@@ -368,23 +362,6 @@ func (w *WalQt) ensureRunning(ctx context.Context, cfg *Config) error {
 	slog.Info("wal-qt: control plane unreachable, attempting initialize/restart", "error", err)
 	if initErr := w.Initialize(ctx); initErr != nil {
 		return fmt.Errorf("wal-qt: unavailable — could not reach or start backend: %w", initErr)
-	}
-	return nil
-}
-
-func (w *WalQt) expandParallaxMoveTargets(outputName string) []string {
-	w.extendParallaxMu.Lock()
-	g := w.extendParallaxGroup
-	w.extendParallaxMu.Unlock()
-	if len(g) < 2 {
-		return nil
-	}
-	for _, n := range g {
-		if n == outputName {
-			out := make([]string, len(g))
-			copy(out, g)
-			return out
-		}
 	}
 	return nil
 }
@@ -499,19 +476,12 @@ func (w *WalQt) syncParallaxDriver(cfg *Config, force bool) {
 	w.parallaxDriverCancel = cancel
 	w.parallaxDriverMu.Unlock()
 
-	wRef := w
 	opts := parallaxdriver.RunOpts{
 		Move: func(c context.Context, outputName, direction string) error {
 			return client.parallaxMove(c, outputName, direction)
 		},
 		ChunkSize: cfg.ParallaxWorkspaceChunkSize,
-		Vertical:  func() bool { return wRef.workspaceParallaxVertical.Load() },
-		ExpandMoveTargets: func(name string) []string {
-			if g := wRef.expandParallaxMoveTargets(name); g != nil {
-				return g
-			}
-			return []string{name}
-		},
+		Vertical:  func() bool { return w.workspaceParallaxVertical.Load() },
 	}
 
 	w.parallaxDriverWG.Add(1)

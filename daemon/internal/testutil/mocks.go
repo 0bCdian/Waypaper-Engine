@@ -111,7 +111,6 @@ type MockFolderStore struct {
 	UpdateFn  func(ctx context.Context, id int, updates map[string]any) (*store.Folder, error)
 	DeleteFn  func(ctx context.Context, id int) error
 	SearchFn  func(ctx context.Context, query string) ([]store.Folder, error)
-	CountFn   func(ctx context.Context) (int, error)
 }
 
 func (m *MockFolderStore) GetAll(ctx context.Context, parentID *int) ([]store.Folder, error) {
@@ -163,13 +162,6 @@ func (m *MockFolderStore) Search(ctx context.Context, query string) ([]store.Fol
 	return nil, nil
 }
 
-func (m *MockFolderStore) Count(ctx context.Context) (int, error) {
-	if m.CountFn != nil {
-		return m.CountFn(ctx)
-	}
-	return 0, nil
-}
-
 // ---------------------------------------------------------------------------
 // 3. MockPlaylistStore
 // ---------------------------------------------------------------------------
@@ -181,7 +173,6 @@ type MockPlaylistStore struct {
 	UpdateFn            func(ctx context.Context, id int, updates map[string]any) (*store.Playlist, error)
 	SavePlaybackStateFn func(ctx context.Context, id int, playback *store.PlaylistPlayback) error
 	DeleteFn            func(ctx context.Context, id int) error
-	CountFn             func(ctx context.Context) (int, error)
 }
 
 func (m *MockPlaylistStore) GetAll(ctx context.Context) ([]store.Playlist, error) {
@@ -226,13 +217,6 @@ func (m *MockPlaylistStore) Delete(ctx context.Context, id int) error {
 	return nil
 }
 
-func (m *MockPlaylistStore) Count(ctx context.Context) (int, error) {
-	if m.CountFn != nil {
-		return m.CountFn(ctx)
-	}
-	return 0, nil
-}
-
 // ---------------------------------------------------------------------------
 // 4. MockHistoryStore
 // ---------------------------------------------------------------------------
@@ -240,7 +224,6 @@ func (m *MockPlaylistStore) Count(ctx context.Context) (int, error) {
 type MockHistoryStore struct {
 	AppendFn          func(ctx context.Context, entry store.ImageHistoryEntry) (*store.ImageHistoryEntry, error)
 	GetRecentFn       func(ctx context.Context, opts store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error)
-	CountFn           func(ctx context.Context) (int, error)
 	ClearFn           func(ctx context.Context) error
 	DeleteByImageIDFn func(ctx context.Context, imageID int) (int, error)
 	DeleteUpToFn      func(ctx context.Context, maxID int) error
@@ -265,13 +248,6 @@ func (m *MockHistoryStore) GetRecent(ctx context.Context, opts store.HistoryQuer
 		return m.GetRecentFn(ctx, opts)
 	}
 	return nil, nil
-}
-
-func (m *MockHistoryStore) Count(ctx context.Context) (int, error) {
-	if m.CountFn != nil {
-		return m.CountFn(ctx)
-	}
-	return 0, nil
 }
 
 func (m *MockHistoryStore) Clear(ctx context.Context) error {

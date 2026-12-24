@@ -8,8 +8,8 @@ import (
 	clover "github.com/ostafen/clover/v2"
 )
 
-// database is the concrete implementation of the DB interface using CloverDB.
-type database struct {
+// DB owns the CloverDB instance and the domain stores.
+type DB struct {
 	db                *clover.DB
 	imageStore        ImageStore
 	playlistStore     PlaylistStore
@@ -21,7 +21,7 @@ type database struct {
 
 // OpenDB opens a CloverDB database at the given directory, creates collections
 // and indexes if they don't exist, and returns a DB instance.
-func OpenDB(dbPath string) (DB, error) {
+func OpenDB(dbPath string) (*DB, error) {
 	slog.Info("opening database", "path", dbPath)
 
 	db, err := clover.Open(dbPath)
@@ -67,7 +67,7 @@ func OpenDB(dbPath string) (DB, error) {
 		}
 	}
 
-	d := &database{db: db}
+	d := &DB{db: db}
 	d.imageStore = newImageStore(db)
 	d.playlistStore = newPlaylistStore(db)
 	d.historyStore = newHistoryStore(db)
@@ -78,14 +78,14 @@ func OpenDB(dbPath string) (DB, error) {
 	return d, nil
 }
 
-func (d *database) Close() error {
+func (d *DB) Close() error {
 	slog.Info("closing database")
 	return d.db.Close()
 }
 
-func (d *database) ImageStore() ImageStore               { return d.imageStore }
-func (d *database) PlaylistStore() PlaylistStore         { return d.playlistStore }
-func (d *database) HistoryStore() HistoryStore           { return d.historyStore }
-func (d *database) StateStore() StateStore               { return d.stateStore }
-func (d *database) MonitorStateStore() MonitorStateStore { return d.monitorStateStore }
-func (d *database) FolderStore() FolderStore             { return d.folderStore }
+func (d *DB) ImageStore() ImageStore               { return d.imageStore }
+func (d *DB) PlaylistStore() PlaylistStore         { return d.playlistStore }
+func (d *DB) HistoryStore() HistoryStore           { return d.historyStore }
+func (d *DB) StateStore() StateStore               { return d.stateStore }
+func (d *DB) MonitorStateStore() MonitorStateStore { return d.monitorStateStore }
+func (d *DB) FolderStore() FolderStore             { return d.folderStore }

@@ -39,7 +39,7 @@ const (
 
 type Options struct {
 	SocketPath       string
-	DB               store.DB
+	DB               *store.DB
 	Registry         backend.Registry
 	Cfg              config.ConfigManager
 	ImagesDir        string

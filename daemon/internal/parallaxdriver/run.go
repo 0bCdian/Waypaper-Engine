@@ -25,12 +25,6 @@ type RunOpts struct {
 	ChunkSize int
 	// Vertical returns true when workspace parallax should use the Y axis.
 	Vertical func() bool
-	// ExpandMoveTargets maps the compositor output that triggered a workspace
-	// change to the set of outputs that should receive the same parallax-move
-	// (e.g. one image spanned across several outputs). If nil, only the
-	// triggering output is used. A non-nil function should return a non-empty
-	// slice (typically a copy including the trigger output).
-	ExpandMoveTargets func(outputName string) []string
 }
 
 // Run blocks until ctx is cancelled, forwarding workspace events as parallax-move calls.
@@ -48,9 +42,12 @@ func Run(ctx context.Context, kind Kind, opts RunOpts, log *slog.Logger) error {
 	if optsCopy.Vertical == nil {
 		optsCopy.Vertical = func() bool { return false }
 	}
+	if log == nil {
+		log = slog.Default()
+	}
 	switch kind {
 	case Hyprland:
-		return RunHyprland(ctx, optsCopy, log)
+		return runHyprlandSocket2(ctx, optsCopy, log)
 	case Sway:
 		return RunSway(ctx, optsCopy, log)
 	default:

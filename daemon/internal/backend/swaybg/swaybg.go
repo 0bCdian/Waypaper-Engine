@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"sync"
 	"syscall"
-	"time"
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/monitor"
 
@@ -17,22 +16,13 @@ import (
 )
 
 type Swaybg struct {
-	v              backend.ConfigReader
-	process        *os.Process
-	mu             sync.Mutex
-	startProcessFn func(args []string) error
+	v       backend.ConfigReader
+	process *os.Process
+	mu      sync.Mutex
 }
 
 func New() backend.Backend {
-	s := &Swaybg{}
-	s.startProcessFn = s.startProcessReal
-	return s
-}
-
-func (s *Swaybg) SetStartProcessForTest(fn func(args []string) error) (prev func([]string) error) {
-	prev = s.startProcessFn
-	s.startProcessFn = fn
-	return prev
+	return &Swaybg{}
 }
 
 var _ backend.Backend = (*Swaybg)(nil)
@@ -51,36 +41,12 @@ func (s *Swaybg) Capabilities() backend.Capabilities {
 	}
 }
 
-func isProcessRunning() bool {
-	return exec.Command("pgrep", "-x", "swaybg").Run() == nil
-}
-
 func (s *Swaybg) killProcess() {
-	_ = exec.Command("pkill", "-x", "swaybg").Run()
-
-	if s.process != nil {
-		done := make(chan struct{})
-		go func() {
-			_, _ = s.process.Wait()
-			close(done)
-		}()
-		select {
-		case <-done:
-		case <-time.After(3 * time.Second):
-			_ = s.process.Signal(syscall.SIGKILL)
-		}
-		s.process = nil
-	}
-
-	for range 20 {
-		if !isProcessRunning() {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	backend.KillProcess("swaybg", s.process)
+	s.process = nil
 }
 
-func (s *Swaybg) startProcessReal(args []string) error {
+func (s *Swaybg) startProcess(args []string) error {
 	cmd := exec.Command("swaybg", args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err := cmd.Start(); err != nil {
@@ -126,7 +92,7 @@ func (s *Swaybg) Apply(_ context.Context, snap backend.Snapshot) error {
 	}
 
 	s.killProcess()
-	return s.startProcessFn(args)
+	return s.startProcess(args)
 }
 
 func (s *Swaybg) RegisterDefaults(v *viper.Viper) {

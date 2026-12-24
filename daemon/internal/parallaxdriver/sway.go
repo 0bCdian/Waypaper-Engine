@@ -13,9 +13,6 @@ import (
 
 // RunSway uses `swaymsg -t subscribe` when possible; otherwise polls get_workspaces.
 func RunSway(ctx context.Context, opts RunOpts, log *slog.Logger) error {
-	if log == nil {
-		log = slog.Default()
-	}
 	if err := runSwaySubscribe(ctx, opts, log); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -33,8 +30,7 @@ func doSwayTick(ctx context.Context, st *workspaceParallaxAbsoluteState, opts Ru
 	if !ok {
 		return
 	}
-	vert := opts.Vertical != nil && opts.Vertical()
-	st.tick(tickCtx, entries, opts.Move, opts.ExpandMoveTargets, vert, opts.ChunkSize, log)
+	st.tick(tickCtx, entries, opts.Move, opts.Vertical(), opts.ChunkSize, log)
 }
 
 func runSwaySubscribe(ctx context.Context, opts RunOpts, log *slog.Logger) error {
@@ -86,9 +82,6 @@ func runSwaySubscribe(ctx context.Context, opts RunOpts, log *slog.Logger) error
 }
 
 func runSwayPoll(ctx context.Context, opts RunOpts, log *slog.Logger, every time.Duration) error {
-	if log == nil {
-		log = slog.Default()
-	}
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	st := &workspaceParallaxAbsoluteState{}

@@ -2,7 +2,7 @@ package parallaxdriver
 
 import (
 	"context"
-	"slices"
+	"log/slog"
 	"sync"
 	"testing"
 )
@@ -31,7 +31,7 @@ func TestTick_multiMonitor_directions(t *testing.T) {
 		{WorkspaceID: 1, OutputName: "DP-1"},
 		{WorkspaceID: 3, OutputName: "DP-2"},
 	}
-	st.tick(ctx, entries, move, nil, false, 10, nil)
+	st.tick(ctx, entries, move, false, 10, slog.Default())
 	mu.Lock()
 	got0 := append([]moveCall{}, moves...)
 	mu.Unlock()
@@ -44,7 +44,7 @@ func TestTick_multiMonitor_directions(t *testing.T) {
 		{WorkspaceID: 2, OutputName: "DP-1"},
 		{WorkspaceID: 3, OutputName: "DP-2"},
 	}
-	st.tick(ctx, entries2, move, nil, false, 10, nil)
+	st.tick(ctx, entries2, move, false, 10, slog.Default())
 	mu.Lock()
 	got1 := append([]moveCall{}, moves...)
 	mu.Unlock()
@@ -56,7 +56,7 @@ func TestTick_multiMonitor_directions(t *testing.T) {
 	mu.Lock()
 	moves = nil
 	mu.Unlock()
-	st.tick(ctx, entries2, move, nil, false, 10, nil)
+	st.tick(ctx, entries2, move, false, 10, slog.Default())
 	mu.Lock()
 	got2 := append([]moveCall{}, moves...)
 	mu.Unlock()
@@ -81,43 +81,8 @@ func TestTick_skipsSpecialWorkspaces(t *testing.T) {
 		{WorkspaceID: -99, OutputName: "DP-1"},
 		{WorkspaceID: 0, OutputName: "DP-1"},
 	}
-	st.tick(ctx, entries, move, nil, false, 10, nil)
+	st.tick(ctx, entries, move, false, 10, slog.Default())
 	if called {
 		t.Error("move was called for special/zero workspace IDs")
-	}
-}
-
-func TestTick_expandMoveTargets_broadcastsDirection(t *testing.T) {
-	t.Parallel()
-
-	var mu sync.Mutex
-	var outs []string
-	move := func(_ context.Context, out, _ string) error {
-		mu.Lock()
-		outs = append(outs, out)
-		mu.Unlock()
-		return nil
-	}
-	expand := func(name string) []string {
-		if name == "A" {
-			return []string{"A", "B", "C"}
-		}
-		return []string{name}
-	}
-
-	st := &workspaceParallaxAbsoluteState{}
-	ctx := context.Background()
-	st.updateOutput("A", monitorParallaxState{lastActiveWSID: 1})
-
-	entries := []MonitorWorkspaceEntry{
-		{WorkspaceID: 2, OutputName: "A"},
-	}
-	st.tick(ctx, entries, move, expand, false, 10, nil)
-	mu.Lock()
-	got := append([]string{}, outs...)
-	mu.Unlock()
-	slices.Sort(got)
-	if !slices.Equal(got, []string{"A", "B", "C"}) {
-		t.Fatalf("expected moves to A B C, got %v", got)
 	}
 }

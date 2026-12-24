@@ -101,7 +101,3 @@ func (s *playlistStore) Delete(_ context.Context, id int) error {
 	}
 	return nil
 }
-
-func (s *playlistStore) Count(_ context.Context) (int, error) {
-	return countCollection(s.db, CollectionPlaylists, "playlist store")
-}

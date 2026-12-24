@@ -35,28 +35,19 @@ func awwwDaemonArgs(format string) []string {
 type Awww struct {
 	v       backend.ConfigReader
 	process *os.Process
-	execFn  func(ctx context.Context, args []string) error
 }
 
 func New() backend.Backend {
-	a := &Awww{}
-	a.execFn = a.execReal
-	return a
+	return &Awww{}
 }
 
-func (a *Awww) execReal(ctx context.Context, args []string) error {
+func (a *Awww) run(ctx context.Context, args []string) error {
 	cmd := exec.CommandContext(ctx, cliBinary, args...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s %s: %w (output: %s)", cliBinary, args[0], err, string(output))
 	}
 	return nil
-}
-
-func (a *Awww) SetExecForTest(fn func(ctx context.Context, args []string) error) (prev func(context.Context, []string) error) {
-	prev = a.execFn
-	a.execFn = fn
-	return prev
 }
 
 var _ backend.Backend = (*Awww)(nil)
@@ -172,7 +163,7 @@ func (a *Awww) Apply(ctx context.Context, snap backend.Snapshot) error {
 	for _, g := range groups {
 		args := a.buildArgs(g.path, g.monitors, cfg)
 		slog.Debug("awww command", "binary", cliBinary, "args", args)
-		if err := a.execFn(ctx, args); err != nil {
+		if err := a.run(ctx, args); err != nil {
 			return err
 		}
 	}

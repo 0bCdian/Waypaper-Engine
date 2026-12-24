@@ -16,7 +16,7 @@ import (
 
 // OpenTestDB opens a CloverDB-backed store.DB in a temporary directory owned
 // by t. The database is automatically closed when the test finishes.
-func OpenTestDB(t *testing.T) store.DB {
+func OpenTestDB(t *testing.T) *store.DB {
 	t.Helper()
 	db, err := store.OpenDB(t.TempDir())
 	if err != nil {
