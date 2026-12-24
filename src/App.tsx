@@ -8,7 +8,6 @@ import { useLoadMonitors } from "./hooks/useLoadMonitors";
 import { useResyncOnReconnect } from "./hooks/useResyncOnReconnect";
 import { useRealTimeImageProcessing } from "./hooks/useRealTimeImageProcessing";
 import useNotifications from "./hooks/useNotifications";
-import { ImageProcessingProgress } from "./components/ImageProcessingProgress";
 import ToastContainer from "./components/ToastContainer";
 import ImageDetailSidebar from "./components/ImageDetailSidebar";
 import ContextMenu from "./components/ContextMenu";
@@ -47,7 +46,6 @@ const App = () => {
     <ThemeProvider defaultTheme="kolision-raw" persist={true}>
       <HashRouter>
         <SettingsShortcut />
-        <ImageProcessingProgress />
         <ToastContainer />
         <ContextMenu />
         <ConfirmDialog />
