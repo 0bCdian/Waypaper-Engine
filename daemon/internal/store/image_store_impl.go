@@ -289,17 +289,6 @@ func (s *imageStore) Count(_ context.Context) (int, error) {
 	return countCollection(s.db, CollectionImages, "image store")
 }
 
-func (s *imageStore) IsNameTaken(_ context.Context, name string, excludeID int) (bool, error) {
-	q := query.NewQuery(CollectionImages).Where(
-		query.Field("name").Eq(name).And(query.Field("id").Neq(excludeID)),
-	)
-	count, err := s.db.Count(q)
-	if err != nil {
-		return false, fmt.Errorf("image store: check name taken: %w", err)
-	}
-	return count > 0, nil
-}
-
 // filterImagesByTags keeps images carrying every wanted tag, ignoring case
 // (Wallhaven imports "Spain", the tag editor stores "spain").
 func filterImagesByTags(images []Image, wanted []string) []Image {

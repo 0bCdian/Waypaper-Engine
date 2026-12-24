@@ -1234,11 +1234,7 @@ function ImageDetailSidebar() {
     setRenaming(true);
     const updated = await tryPerformImageRename(selectedImage.id, trimmed);
     if (updated) {
-      if (updated.name !== trimmed) {
-        addToast(`Renamed to "${updated.name}" (original name was taken)`, "info", 3000);
-      } else {
-        addToast("Image renamed", "success", 2000);
-      }
+      addToast("Image renamed", "success", 2000);
     } else {
       addToast("Failed to rename image", "error");
       setEditName(selectedImage.name);

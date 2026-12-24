@@ -83,7 +83,7 @@ With a selection, right-click offers move to folder, export to folder, add to pl
 
 Click the info button on a card's top-left corner, or right-click, **Edit details**. Nothing is saved until you hit **Save details**.
 
-- **Name**: renames the file on disk too. Also editable on the grid by double-click or `F2`.
+- **Name**: the file on disk keeps its name; exported files are named after this one. Also editable on the grid by double-click or `F2`.
 - **Metadata**: ID, dimensions, format, file size.
 - **Palette**: click a swatch to copy its hex, double-click to edit, corner x to remove, `+` to add (max 12). Feeds the colour filters and [hook](/manual/scripting) payloads.
 - **Tags**.

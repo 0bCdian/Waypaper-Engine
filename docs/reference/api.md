@@ -48,7 +48,7 @@ Failures return a non-2xx status and:
 | POST | `/images/cancel-import` | Cancel a running import by `batch_id`. |
 | POST | `/images/select-all` | Body: `selected` (bool). |
 | GET | `/images/{id}` | One image. |
-| PATCH | `/images/{id}` | Update metadata. Patching `name` renames the file on disk. |
+| PATCH | `/images/{id}` | Update metadata. Patching `name` leaves the file on disk as it is. |
 | GET | `/images/{id}/thumbnail` | Returns `path` to the WebP file. Query: `resolution` (`default`, `720p`, `1080p`, `1440p`, `4k`). |
 | GET | `/images/{id}/raw` | The original file. |
 | POST | `/images/{id}/ensure-browser-preview` | Build an H.264 preview for a video if missing; `?force=1` rebuilds. Needs ffmpeg. |
