@@ -8,8 +8,6 @@ const baseActive = (over: Partial<ActivePlaylistInstance>): ActivePlaylistInstan
   playlist_type: "manual",
   current_index: 0,
   current_image_id: 10,
-  previous_image_id: null,
-  next_image_id: null,
   total_images: 3,
   paused: false,
   started_at: new Date().toISOString(),

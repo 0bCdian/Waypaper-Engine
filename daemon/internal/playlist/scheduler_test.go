@@ -238,7 +238,7 @@ func TestTimerSchedulerRestoreTraversal(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 25 * time.Millisecond
 	tickCh := make(chan int, 2)
-	sched.Start(func(i int) bool { tickCh <- i; return true })
+	sched.Start(func(i int) int { tickCh <- i; return i })
 	select {
 	case v := <-tickCh:
 		assert.Equal(t, 1, v, "first tick should follow restored order after cursor")
@@ -262,9 +262,9 @@ func TestTimerSchedulerStartAndTick(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 20 * time.Millisecond
 
-	sched.Start(func(index int) bool {
+	sched.Start(func(index int) int {
 		tickCh <- index
-		return true
+		return index
 	})
 	defer sched.Stop()
 
@@ -292,9 +292,9 @@ func TestTimerSchedulerPauseStopsTicking(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 10 * time.Millisecond
 
-	sched.Start(func(index int) bool {
+	sched.Start(func(index int) int {
 		count.Add(1)
-		return true
+		return index
 	})
 	defer sched.Stop()
 
@@ -319,7 +319,7 @@ func TestTimerSchedulerResumeNextChangeAtImmediate(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 5 * time.Minute
 
-	sched.Start(func(int) bool { return true })
+	sched.Start(func(index int) int { return index })
 	defer sched.Stop()
 
 	sched.Pause()
@@ -345,7 +345,7 @@ func TestTimerSchedulerStop(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 20 * time.Millisecond
 
-	sched.Start(func(index int) bool { return true })
+	sched.Start(func(index int) int { return index })
 	sched.Stop()
 	assert.Nil(t, sched.NextChangeAt(), "NextChangeAt should be nil after Stop")
 }
@@ -357,7 +357,7 @@ func TestManualSchedulerNoOps(t *testing.T) {
 		StartIndex:  1,
 	})
 
-	sched.Start(func(int) bool { return true })
+	sched.Start(func(index int) int { return index })
 
 	assert.Nil(t, sched.NextChangeAt())
 
@@ -378,10 +378,10 @@ func TestTimerSchedulerTickCallbackMayCallNextChangeAt(t *testing.T) {
 	ts.interval = 25 * time.Millisecond
 
 	finished := make(chan struct{})
-	sched.Start(func(_ int) bool {
+	sched.Start(func(index int) int {
 		_ = sched.NextChangeAt()
 		close(finished)
-		return true
+		return index
 	})
 	defer sched.Stop()
 
@@ -403,7 +403,7 @@ func TestTimerSchedulerAfterManualNavigationResetsDeadline(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 400 * time.Millisecond
 
-	sched.Start(func(int) bool { return true })
+	sched.Start(func(index int) int { return index })
 	defer sched.Stop()
 
 	n1 := sched.NextChangeAt()
@@ -431,12 +431,12 @@ func TestTimerSchedulerOrderedIndices(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 10 * time.Millisecond
 
-	sched.Start(func(index int) bool {
+	sched.Start(func(index int) int {
 		indices = append(indices, index)
 		if len(indices) >= 3 {
 			close(done)
 		}
-		return true
+		return index
 	})
 	defer sched.Stop()
 
@@ -466,16 +466,16 @@ func TestTimerSchedulerDoesNotAdvanceWhenApplyFails(t *testing.T) {
 	ts := sched.(*timerScheduler)
 	ts.interval = 15 * time.Millisecond
 
-	sched.Start(func(idx int) bool {
+	sched.Start(func(idx int) int {
 		mu.Lock()
 		seen = append(seen, idx)
 		failFirst := len(seen) == 1
 		mu.Unlock()
 		if failFirst {
-			return false
+			return -1
 		}
 		notifyOnce.Do(func() { close(done) })
-		return true
+		return idx
 	})
 	defer sched.Stop()
 
@@ -560,7 +560,7 @@ func TestSchedulerPublishesNextChangeAtSynchronously(t *testing.T) {
 			s := NewScheduler(tt.cfg)
 			t.Cleanup(s.Stop)
 
-			s.Start(func(int) bool { return true })
+			s.Start(func(index int) int { return index })
 
 			next := s.NextChangeAt()
 			require.NotNil(t, next, "NextChangeAt must be populated before Start() returns")
@@ -607,7 +607,7 @@ func TestPauseResumeDoesNotLeakSchedulerGoroutines(t *testing.T) {
 			before := runtime.NumGoroutine()
 
 			s := NewScheduler(tt.cfg)
-			s.Start(func(int) bool { return true })
+			s.Start(func(index int) int { return index })
 
 			for range 20 {
 				s.Pause()
@@ -647,9 +647,9 @@ func TestStartPausedSuppressesInitialCallback(t *testing.T) {
 	})
 	t.Cleanup(s.Stop)
 
-	s.Start(func(int) bool {
+	s.Start(func(index int) int {
 		calls.Add(1)
-		return true
+		return index
 	})
 
 	time.Sleep(150 * time.Millisecond)
@@ -667,9 +667,9 @@ func TestDayOfWeekFiresImmediatelyWhenNotPaused(t *testing.T) {
 	s := NewScheduler(SchedulerConfig{Type: "day_of_week", TotalImages: 7})
 	t.Cleanup(s.Stop)
 
-	s.Start(func(int) bool {
+	s.Start(func(index int) int {
 		calls.Add(1)
-		return true
+		return index
 	})
 
 	require.Eventually(t, func() bool { return calls.Load() == 1 },
@@ -694,7 +694,7 @@ func TestMissedEventTargetIndex(t *testing.T) {
 		inst := &store.ActivePlaylistInstance{
 			ActivePlaylistState: store.ActivePlaylistState{CurrentIndex: 1, CurrentImageID: 11},
 		}
-		idx, ok := missedEventTargetIndex(timerPl, inst, time.Now())
+		idx, ok := missedEventTargetIndex(timerPl, inst, []int{0, 1, 2}, time.Now())
 		require.True(t, ok)
 		assert.Equal(t, 2, idx, "must step forward, not reset to 0")
 	})
@@ -703,7 +703,7 @@ func TestMissedEventTargetIndex(t *testing.T) {
 		inst := &store.ActivePlaylistInstance{
 			ActivePlaylistState: store.ActivePlaylistState{CurrentIndex: 2, CurrentImageID: 12},
 		}
-		idx, ok := missedEventTargetIndex(timerPl, inst, time.Now())
+		idx, ok := missedEventTargetIndex(timerPl, inst, []int{0, 1, 2}, time.Now())
 		require.True(t, ok)
 		assert.Equal(t, 0, idx)
 	})
@@ -717,7 +717,7 @@ func TestMissedEventTargetIndex(t *testing.T) {
 			ActivePlaylistState: store.ActivePlaylistState{CurrentIndex: 0},
 		}
 		wednesday := time.Date(2026, 7, 22, 12, 0, 0, 0, time.Local)
-		idx, ok := missedEventTargetIndex(pl, inst, wednesday)
+		idx, ok := missedEventTargetIndex(pl, inst, []int{0, 1, 2}, wednesday)
 		require.True(t, ok)
 		assert.Equal(t, 3, idx, "Wednesday is weekday 3")
 	})
@@ -728,14 +728,14 @@ func TestMissedEventTargetIndex(t *testing.T) {
 			Configuration: store.PlaylistConfiguration{Type: "manual"},
 		}
 		inst := &store.ActivePlaylistInstance{}
-		_, ok := missedEventTargetIndex(pl, inst, time.Now())
+		_, ok := missedEventTargetIndex(pl, inst, []int{0, 1, 2}, time.Now())
 		assert.False(t, ok)
 	})
 
 	t.Run("empty playlist is not recoverable", func(t *testing.T) {
 		_, ok := missedEventTargetIndex(&store.Playlist{
 			Configuration: store.PlaylistConfiguration{Type: "timer"},
-		}, &store.ActivePlaylistInstance{}, time.Now())
+		}, &store.ActivePlaylistInstance{}, nil, time.Now())
 		assert.False(t, ok)
 	})
 }
@@ -763,7 +763,7 @@ func TestNextChangeAtCarriesNoMonotonicReading(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			s := NewScheduler(tt.cfg)
 			t.Cleanup(s.Stop)
-			s.Start(func(int) bool { return true })
+			s.Start(func(index int) int { return index })
 
 			next := s.NextChangeAt()
 			require.NotNil(t, next)

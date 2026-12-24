@@ -86,9 +86,10 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 	}
 
 	pid := playlistID
-	newSched.Start(func(index int) bool {
+	newSched.Start(func(index int) int {
 		return m.onTick(playCtx, pid, index, target)
 	})
+	newSched.AfterManualNavigation(row)
 
 	paused := inst.Paused
 	if paused {

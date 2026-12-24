@@ -49,7 +49,7 @@ Once a playlist is running, a controller appears with the playlist name, the cur
 | --- | --- | --- |
 | Start | `waypaper-daemon playlist start -N "Evening" -m DP-1,HDMI-A-1` | No `-m` means all monitors. `--extend` stretches one image across them. |
 | Pause / Resume | `playlist pause 3` / `playlist resume 3` | Pause freezes the timer. Resume restarts the interval from zero. |
-| Next / Previous | `playlist next 3` / `playlist prev 3` | On a timer playlist this also restarts the countdown. Refused on time-of-day and day-of-week. Steps in strip order, even when shuffled. |
+| Next / Previous | `playlist next 3` / `playlist prev 3` | On a timer playlist this also restarts the countdown. Refused on time-of-day and day-of-week. Follows the shuffled order when **Order** is *Random*. |
 | Stop | `playlist stop 3` | |
 | (none) | `playlist list`, `playlist active` | All saved playlists / what is running now. |
 

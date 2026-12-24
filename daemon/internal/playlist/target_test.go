@@ -120,7 +120,7 @@ func TestOnTick_followsMonitorsConnectedAfterStart(t *testing.T) {
 	require.NoError(t, mgr.Start(ctx, 1, target))
 
 	monitors.monitors = []monitor.Monitor{{Name: "DP-1"}, {Name: "DP-2"}}
-	require.True(t, mgr.onTick(ctx, 1, 0, target))
+	require.Equal(t, 0, mgr.onTick(ctx, 1, 0, target))
 	assert.Equal(t, []string{"DP-1", "DP-2"}, stateStore.GetActivePlaylistByID(1).AppliedTo)
 
 	monitors.monitors = []monitor.Monitor{{Name: "DP-2"}}
@@ -128,7 +128,7 @@ func TestOnTick_followsMonitorsConnectedAfterStart(t *testing.T) {
 	assert.Equal(t, []string{"DP-2"}, stateStore.GetActivePlaylistByID(1).AppliedTo)
 
 	monitors.monitors = nil
-	assert.False(t, mgr.onTick(ctx, 1, 0, target))
+	assert.Equal(t, -1, mgr.onTick(ctx, 1, 0, target))
 }
 
 func TestMonitorsConnected_resumesAndShowsRunWaitingForItsMonitor(t *testing.T) {
@@ -186,7 +186,7 @@ func TestMonitorsConnected_reappliesOnlyWhenPlaylistMovedOnWithoutIt(t *testing.
 	require.Len(t, applied.calls, 1)
 
 	monitors.monitors = []monitor.Monitor{{Name: "DP-1"}}
-	require.True(t, mgr.onTick(ctx, 1, 0, target))
+	require.Equal(t, 0, mgr.onTick(ctx, 1, 0, target))
 	monitors.monitors = []monitor.Monitor{{Name: "DP-1"}, {Name: "DP-2"}}
 	mgr.MonitorsConnected(ctx, []string{"DP-2"})
 

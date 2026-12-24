@@ -43,15 +43,32 @@ func resolvePlaylistRowForPlayback(inst *store.ActivePlaylistInstance, pl *store
 	return clampPlaylistIndex(inst.CurrentIndex, n)
 }
 
-// advancePlaylistRow is Next/Previous stepping on the current strip; uses the same row resolution as
+// playOrder lists the playlist rows in the order the running scheduler plays them.
+func (m *Manager) playOrder(pl *store.Playlist) []int {
+	m.mu.RLock()
+	run := m.runs[pl.ID]
+	m.mu.RUnlock()
+	if run != nil {
+		if order, _, ok := TimerTraversalSnapshot(run.sched); ok && len(order) == len(pl.Images) {
+			return order
+		}
+	}
+	order := make([]int, len(pl.Images))
+	for i := range order {
+		order[i] = i
+	}
+	return order
+}
+
+// advancePlaylistRow is Next/Previous stepping along the play order; uses the same row resolution as
 // PATCH reload so CurrentIndex and CurrentImageID stay aligned after reorder.
-func advancePlaylistRow(inst *store.ActivePlaylistInstance, pl *store.Playlist, delta int) int {
-	n := len(pl.Images)
+func advancePlaylistRow(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int, delta int) int {
+	n := len(order)
 	if n == 0 {
 		return 0
 	}
-	cur := resolvePlaylistRowForPlayback(inst, pl)
-	return (cur + delta + n) % n
+	position := slices.Index(order, resolvePlaylistRowForPlayback(inst, pl))
+	return order[(position+delta+n)%n]
 }
 
 func (m *Manager) playlistStartIndices(pl *store.Playlist, opts startOpts) (timeSlots []TimeSlot, startIdx int, timerIdx []int, timerCur int) {
@@ -111,10 +128,10 @@ func (m *Manager) buildPlayback(inst *store.ActivePlaylistInstance, pl *store.Pl
 		Extend:       inst.Extend,
 	}
 	if pl.Configuration.Type == "timer" && pl.Configuration.Order == "random" && run != nil {
-		idx, cur, ok := TimerTraversalSnapshot(run.sched)
+		idx, _, ok := TimerTraversalSnapshot(run.sched)
 		if ok && len(idx) == len(pl.Images) {
-			pb.TimerIndices = append([]int(nil), idx...)
-			pb.TimerCursor = cur
+			pb.TimerIndices = idx
+			pb.TimerCursor = slices.Index(idx, pb.CurrentIndex)
 		}
 	}
 	return pb

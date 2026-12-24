@@ -50,8 +50,8 @@ func TestAdvancePlaylistRow_prefersCurrentImageIDWhenIndexStale(t *testing.T) {
 	pl := &store.Playlist{Images: []store.PlaylistImage{
 		{ImageID: 1}, {ImageID: 100}, {ImageID: 2}, {ImageID: 3},
 	}}
-	assert.Equal(t, 2, advancePlaylistRow(inst, pl, 1))
-	assert.Equal(t, 0, advancePlaylistRow(inst, pl, -1))
+	assert.Equal(t, 2, advancePlaylistRow(inst, pl, []int{0, 1, 2, 3}, 1))
+	assert.Equal(t, 0, advancePlaylistRow(inst, pl, []int{0, 1, 2, 3}, -1))
 }
 
 func TestAdvancePlaylistRow_wrapAtEnds(t *testing.T) {
@@ -64,8 +64,8 @@ func TestAdvancePlaylistRow_wrapAtEnds(t *testing.T) {
 	pl := &store.Playlist{Images: []store.PlaylistImage{
 		{ImageID: 1}, {ImageID: 2}, {ImageID: 3},
 	}}
-	assert.Equal(t, 0, advancePlaylistRow(inst, pl, 1))
-	assert.Equal(t, 1, advancePlaylistRow(inst, pl, -1))
+	assert.Equal(t, 0, advancePlaylistRow(inst, pl, []int{0, 1, 2}, 1))
+	assert.Equal(t, 1, advancePlaylistRow(inst, pl, []int{0, 1, 2}, -1))
 }
 
 func TestNormalizeMode(t *testing.T) {

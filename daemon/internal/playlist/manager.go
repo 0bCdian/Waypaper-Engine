@@ -180,9 +180,10 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	// wal-qt) can cause the second monitor's load to be dropped during
 	// the retry-loop collision.
 
-	sched.Start(func(index int) bool {
+	sched.Start(func(index int) int {
 		return m.onTick(playCtx, pl.ID, index, target)
 	})
+	sched.AfterManualNavigation(effectiveIdx)
 
 	appliedNames := monitorNames(monitors)
 	nextAt := sched.NextChangeAt()
@@ -314,7 +315,7 @@ func (m *Manager) Previous(ctx context.Context, playlistID int) error {
 
 func (m *Manager) JumpTo(ctx context.Context, playlistID, imageID int) error {
 	return m.movePlaylist(ctx, playlistID, compatForward,
-		func(_ *store.ActivePlaylistInstance, pl *store.Playlist) (int, error) {
+		func(_ *store.ActivePlaylistInstance, pl *store.Playlist, _ []int) (int, error) {
 			idx := slices.IndexFunc(pl.Images, func(img store.PlaylistImage) bool { return img.ImageID == imageID })
 			if idx < 0 {
 				return 0, fmt.Errorf("playlist manager: image %d is not in playlist %d", imageID, playlistID)
@@ -477,11 +478,11 @@ func (m *Manager) PreviousAll(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-type rowPicker func(inst *store.ActivePlaylistInstance, pl *store.Playlist) (int, error)
+type rowPicker func(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error)
 
 func stepBy(delta int) rowPicker {
-	return func(inst *store.ActivePlaylistInstance, pl *store.Playlist) (int, error) {
-		return advancePlaylistRow(inst, pl, delta), nil
+	return func(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error) {
+		return advancePlaylistRow(inst, pl, order, delta), nil
 	}
 }
 
@@ -503,7 +504,7 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 		return ErrManualAdvanceNotAllowed
 	}
 
-	newIdx, err := pick(inst, pl)
+	newIdx, err := pick(inst, pl, m.playOrder(pl))
 	if err != nil {
 		return err
 	}
@@ -543,10 +544,6 @@ func (m *Manager) movePlaylist(ctx context.Context, playlistID int, walk compatW
 	m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
 		updateInstanceIndex(inst, pl, effectiveIdx)
 		inst.AppliedTo = result.Monitors
-		if effectiveIdx > 0 && len(pl.Images) > 1 {
-			pid := pl.Images[effectiveIdx-1].ImageID
-			inst.PreviousImageID = &pid
-		}
 		setSlotDeadline(inst, nextChange)
 	})
 
@@ -637,21 +634,21 @@ func (m *Manager) ReconcileAfterPlaylistUpdate(ctx context.Context, playlistID i
 }
 
 // onTick is called by the scheduler when it's time to change the wallpaper.
-// Returns whether the slide was applied; the timer scheduler only advances traversal when true.
-func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target monitor.Target) bool {
+// Returns the applied row, or -1 when nothing was applied so the timer scheduler retries it.
+func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target monitor.Target) int {
 	pl, err := m.playlistStore.GetByID(ctx, playlistID)
 	if err != nil {
 		slog.Warn("playlist tick: load playlist", "playlist_id", playlistID, "error", err)
-		return false
+		return -1
 	}
 	if len(pl.Images) == 0 {
-		return false
+		return -1
 	}
 
 	result, err := m.applyImage(ctx, pl, index, target, compatForward)
 	if err != nil {
 		slog.Warn("playlist tick: failed to apply image", "playlist_id", playlistID, "index", index, "error", err)
-		return false
+		return -1
 	}
 	if result.AppliedIndex < 0 {
 		slog.Debug("playlist timer tick not applied",
@@ -659,7 +656,7 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target 
 			"requested_index", index,
 			"applied_index", result.AppliedIndex,
 			"skipped_compat", result.Skipped)
-		return false
+		return -1
 	}
 
 	effectiveIdx := result.AppliedIndex
@@ -694,7 +691,7 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target 
 			"monitors":    result.Monitors,
 		},
 	})
-	return true
+	return effectiveIdx
 }
 
 // compatWalk selects how findCompatibleIndex searches the playlist when some
@@ -752,7 +749,7 @@ func (m *Manager) applyImageFixed(ctx context.Context, pl *store.Playlist, index
 	}
 	caps := activeBackend.Capabilities()
 
-	resolvedIdx, skipped, skipItems := findCompatibleIndexWithWalk(ctx, pl, index, walk, caps, m.imageStore)
+	resolvedIdx, skipped, skipItems := findCompatibleIndexWithWalk(ctx, pl, m.playOrder(pl), index, walk, caps, m.imageStore)
 	if resolvedIdx < 0 {
 		slog.Warn("playlist: no compatible item for active backend",
 			"playlist_id", pl.ID,
@@ -891,32 +888,17 @@ func resolvePlaylistImageMediaType(ctx context.Context, imgRef store.PlaylistIma
 	return mt
 }
 
-// findCompatibleIndex walks forward from start (used by tests and as a thin wrapper).
-func findCompatibleIndex(ctx context.Context, pl *store.Playlist, start int, caps backend.Capabilities, images store.ImageStore) (idx int, skipped int) {
-	idx, skipped, _ = findCompatibleIndexWithWalk(ctx, pl, start, compatForward, caps, images)
-	return idx, skipped
-}
-
-// findCompatibleIndexWithWalk walks the playlist from start in the given
+// findCompatibleIndexWithWalk walks the play order from the start row in the given
 // direction, wrapping at most once. Returns the resolved index, skip count, and
 // per-slot skip metadata for UI toasts, or (-1, n, items) if nothing is compatible.
-func findCompatibleIndexWithWalk(ctx context.Context, pl *store.Playlist, start int, walk compatWalk, caps backend.Capabilities, images store.ImageStore) (idx int, skipped int, skippedItems []skippedPlaylistItem) {
-	n := len(pl.Images)
-	if n == 0 {
-		return -1, 0, nil
-	}
-	start = ((start % n) + n) % n
-	order := make([]int, n)
-	if walk == compatForward {
-		for i := range n {
-			order[i] = (start + i) % n
+func findCompatibleIndexWithWalk(ctx context.Context, pl *store.Playlist, order []int, start int, walk compatWalk, caps backend.Capabilities, images store.ImageStore) (idx int, skipped int, skippedItems []skippedPlaylistItem) {
+	n := len(order)
+	position := slices.Index(order, start)
+	for i := range n {
+		candidate := order[(position+i)%n]
+		if walk == compatBackward {
+			candidate = order[(position-i+n)%n]
 		}
-	} else {
-		for i := range n {
-			order[i] = (start - i + n) % n
-		}
-	}
-	for i, candidate := range order {
 		imgRef := pl.Images[candidate]
 		mt := resolvePlaylistImageMediaType(ctx, imgRef, images)
 		if backend.SupportsMedia(caps, mt) {
@@ -1001,7 +983,7 @@ func (m *Manager) missedEventChecker(ctx context.Context, playlistID int, target
 				"playlist_type", pl.Configuration.Type,
 			)
 
-			newIdx, ok := missedEventTargetIndex(pl, inst, now)
+			newIdx, ok := missedEventTargetIndex(pl, inst, m.playOrder(pl), now)
 			if !ok {
 				continue
 			}
@@ -1076,7 +1058,7 @@ func missedEventDue(nextChangeAt *time.Time, now time.Time, grace time.Duration)
 // time_of_day and day_of_week re-derive their row from the wall clock. A timer
 // has no wall-clock anchor, so it advances one slide from wherever the instance
 // currently sits — the same step an on-time tick would have taken.
-func missedEventTargetIndex(pl *store.Playlist, inst *store.ActivePlaylistInstance, now time.Time) (int, bool) {
+func missedEventTargetIndex(pl *store.Playlist, inst *store.ActivePlaylistInstance, order []int, now time.Time) (int, bool) {
 	if pl == nil || inst == nil || len(pl.Images) == 0 {
 		return 0, false
 	}
@@ -1086,7 +1068,7 @@ func missedEventTargetIndex(pl *store.Playlist, inst *store.ActivePlaylistInstan
 	case "day_of_week":
 		return min(int(now.Weekday()), len(pl.Images)-1), true
 	case "timer":
-		return advancePlaylistRow(inst, pl, 1), true
+		return advancePlaylistRow(inst, pl, order, 1), true
 	default:
 		return 0, false
 	}
@@ -1151,15 +1133,10 @@ func buildTimeSlots(pl *store.Playlist) []TimeSlot {
 	return slots
 }
 
-// updateInstanceIndex updates the navigation fields (CurrentIndex,
-// CurrentImageID, NextImageID) on an ActivePlaylistInstance.
+// updateInstanceIndex updates CurrentIndex and CurrentImageID on an ActivePlaylistInstance.
 func updateInstanceIndex(inst *store.ActivePlaylistInstance, pl *store.Playlist, newIdx int) {
 	inst.CurrentIndex = newIdx
 	inst.CurrentImageID = pl.Images[newIdx].ImageID
-	if len(pl.Images) > 1 {
-		nid := pl.Images[(newIdx+1)%len(pl.Images)].ImageID
-		inst.NextImageID = &nid
-	}
 }
 
 // monitorNames extracts names from a list of monitors.
