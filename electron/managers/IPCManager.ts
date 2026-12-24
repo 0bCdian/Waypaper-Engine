@@ -49,20 +49,14 @@ export interface IPCHandler {
 }
 
 export class IPCManager {
-  private handlers: Map<string, IPCHandler> = new Map();
   private windows: Set<BrowserWindow> = new Set();
-  private isInitialized = false;
 
   initialize(): void {
-    if (this.isInitialized) return;
-
     this.setupDefaultHandlers();
     this.setupGoDaemonHandlers();
     this.setupWallhavenHandlers();
     this.setupDownloadHandlers();
     this.setupRendererLogging();
-
-    this.isInitialized = true;
   }
 
   registerWindow(window: BrowserWindow): void {
@@ -75,38 +69,11 @@ export class IPCManager {
   }
 
   registerHandler(handler: IPCHandler): void {
-    if (this.handlers.has(handler.channel)) {
-      logger.warn({ channel: handler.channel }, "IPC handler already exists for channel");
-      return;
-    }
-
-    if (ipcMain.listenerCount(handler.channel) > 0) {
-      logger.warn(
-        { channel: handler.channel },
-        "IPC handler already registered in Electron for channel",
-      );
-      return;
-    }
-
-    this.handlers.set(handler.channel, handler);
-
-    const unwrappedChannels = ["daemon"];
-
     ipcMain.handle(handler.channel, async (event, ...args) => {
       try {
-        const result = await handler.handler(event, ...args);
-
-        if (unwrappedChannels.includes(handler.channel)) {
-          return result;
-        }
-
-        return { success: true, data: result };
+        return { success: true, data: await handler.handler(event, ...args) };
       } catch (error) {
         logger.error({ err: error, channel: handler.channel }, "IPC error");
-
-        if (unwrappedChannels.includes(handler.channel)) {
-          throw error;
-        }
 
         return {
           success: false,
@@ -231,23 +198,6 @@ export class IPCManager {
         }
 
         return { files, webRoots, folderName };
-      },
-    });
-
-    this.registerHandler({
-      channel: "handleOpenImages",
-      handler: async (_event, ...args: unknown[]) => {
-        const imagesObject = args[0] as { files: string[]; folder_id?: number };
-        if (!imagesObject.files || imagesObject.files.length === 0) {
-          return { message: "No files to process" };
-        }
-
-        const files: string[] = imagesObject.files;
-        const folderId = imagesObject.folder_id;
-
-        await goDaemonClient.images.importImages(files, folderId);
-
-        return { message: `Processing ${files.length} images...` };
       },
     });
 
@@ -507,14 +457,5 @@ export class IPCManager {
         window.webContents.send(channel, data);
       }
     });
-  }
-
-  cleanup(): void {
-    this.handlers.forEach((_handler, channel) => {
-      ipcMain.removeHandler(channel);
-    });
-    this.handlers.clear();
-    this.windows.clear();
-    this.isInitialized = false;
   }
 }

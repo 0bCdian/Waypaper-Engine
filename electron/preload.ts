@@ -61,7 +61,7 @@ const daemonCallNames: Record<keyof DaemonApi, true> = {
 const daemonCalls = Object.fromEntries(
   Object.keys(daemonCallNames).map((name) => [
     name,
-    (...args: unknown[]) => ipcRenderer.invoke("daemon", name, ...args),
+    (...args: unknown[]) => invokeWrapped("daemon", name, ...args),
   ]),
 ) as DaemonApi;
 
@@ -138,9 +138,6 @@ const electronAPI = {
     dirPath: string,
   ): Promise<{ files: string[]; webRoots: string[]; folderName: string }> =>
     invokeWrapped("scan-directory", dirPath),
-
-  handleOpenImages: (imagesObject: { files: string[]; folder_id?: number }) =>
-    invokeWrapped<{ message: string }>("handleOpenImages", imagesObject),
 
   revealInFileManager: (path: string) => invokeWrapped<boolean>("reveal-in-file-manager", path),
 

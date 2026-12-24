@@ -51,33 +51,16 @@ export class HttpTransport {
               }
             } else {
               let errorMessage = `HTTP ${res.statusCode}`;
-              let errorCode: string | undefined;
-              let meta: Record<string, unknown> | undefined;
               if (trimmed) {
                 try {
                   const parsed = JSON.parse(trimmed) as Record<string, unknown>;
                   const msg = parsed.error;
                   if (typeof msg === "string" && msg.length > 0) errorMessage = msg;
-                  const code = parsed.error_code;
-                  if (typeof code === "string") errorCode = code;
-                  if (
-                    parsed.meta !== undefined &&
-                    typeof parsed.meta === "object" &&
-                    parsed.meta !== null
-                  ) {
-                    meta = parsed.meta as Record<string, unknown>;
-                  }
                 } catch {
                   errorMessage = trimmed.length > 200 ? `${trimmed.slice(0, 200)}…` : trimmed;
                 }
               }
-              const err = new Error(errorMessage) as Error & {
-                errorCode?: string;
-                meta?: Record<string, unknown>;
-              };
-              if (errorCode !== undefined) err.errorCode = errorCode;
-              if (meta !== undefined) err.meta = meta;
-              reject(err);
+              reject(new Error(errorMessage));
             }
           } catch (parseError) {
             const preview = trimmed.length > 96 ? `${trimmed.slice(0, 96)}…` : trimmed;
