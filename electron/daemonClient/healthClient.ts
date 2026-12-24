@@ -4,8 +4,8 @@ import type { HttpTransport } from "./httpTransport";
 export class HealthClient {
   constructor(private readonly t: HttpTransport) {}
 
-  async healthCheck(): Promise<HealthResponse> {
-    return this.t.request<HealthResponse>("GET", "/healthz");
+  async healthCheck(timeoutMs?: number): Promise<HealthResponse> {
+    return this.t.request<HealthResponse>("GET", "/healthz", undefined, timeoutMs);
   }
 
   async info(): Promise<DaemonInfo> {

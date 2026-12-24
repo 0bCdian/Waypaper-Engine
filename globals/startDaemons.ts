@@ -1,14 +1,16 @@
 import { spawn } from "child_process";
-import { request as httpRequest } from "node:http";
 import { access, unlink } from "node:fs/promises";
 import { daemonPath, logger, isDebugMode } from "./setup";
 import { socketPath } from "../electron/config";
+import { HealthClient } from "../electron/daemonClient/healthClient";
+import { HttpTransport } from "../electron/daemonClient/httpTransport";
 import { waitUntilHealthy } from "./waitUntilHealthy";
 
-// Must match daemon/internal/handler/health.go MonitorStackVersion.
-const MIN_MONITOR_STACK_VERSION = 2;
-
 const WAYPAPER_ENGINE_SOCKET_PATH = socketPath();
+
+// Separate from goDaemonClient, whose requests wait for this startup to finish.
+const startupHealth = new HealthClient(new HttpTransport(WAYPAPER_ENGINE_SOCKET_PATH));
+const checkHealth = () => startupHealth.healthCheck(500);
 
 export async function initWaypaperDaemon() {
   try {
@@ -18,30 +20,10 @@ export async function initWaypaperDaemon() {
       logger.info("Found existing socket file, cleaning up...");
       // Try to connect to existing daemon first
       try {
-        const health = await testConnection();
-        const isDev = process.env.NODE_ENV === "development";
-        const ver = health.monitor_stack_version;
-        const stale = isDev && (typeof ver !== "number" || ver < MIN_MONITOR_STACK_VERSION);
-        if (stale) {
-          logger.info(
-            { monitor_stack_version: ver },
-            "Development mode: replacing daemon with outdated monitor discovery ABI",
-          );
-          try {
-            await requestShutdown(WAYPAPER_ENGINE_SOCKET_PATH);
-          } catch (err) {
-            logger.debug({ err }, "Graceful shutdown request failed; removing socket anyway");
-          }
-          try {
-            await unlink(WAYPAPER_ENGINE_SOCKET_PATH);
-          } catch (err) {
-            logger.debug({ err }, "Could not remove stale socket");
-          }
-          // Fall through to spawn a fresh daemon below.
-        } else {
-          logger.info("Existing daemon is responsive, using it");
-          return; // Use existing daemon
-        }
+        // An existing socket may belong to a daemon that is still starting.
+        await waitUntilHealthy(checkHealth, { intervalMs: 50, deadlineMs: 1000 });
+        logger.info("Existing daemon is responsive, using it");
+        return;
       } catch {
         logger.info("Existing daemon is not responsive, cleaning up socket");
         await unlink(WAYPAPER_ENGINE_SOCKET_PATH);
@@ -73,7 +55,7 @@ export async function initWaypaperDaemon() {
     });
 
     try {
-      await waitUntilHealthy(() => healthCheck(WAYPAPER_ENGINE_SOCKET_PATH), {
+      await waitUntilHealthy(checkHealth, {
         intervalMs: 50,
         deadlineMs: 10_000,
       });
@@ -89,85 +71,4 @@ export async function initWaypaperDaemon() {
       `Could not start waypaper-daemon: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-}
-
-type HealthzBody = {
-  status?: string;
-  monitor_stack_version?: number;
-};
-
-/** An existing socket may belong to a daemon that is still starting, so give it a moment. */
-function testConnection(): Promise<HealthzBody> {
-  return waitUntilHealthy(() => healthCheck(WAYPAPER_ENGINE_SOCKET_PATH), {
-    intervalMs: 50,
-    deadlineMs: 1000,
-  });
-}
-
-async function healthCheck(socketPath: string): Promise<HealthzBody> {
-  return new Promise((resolve, reject) => {
-    const req = httpRequest(
-      {
-        socketPath,
-        path: "/healthz",
-        method: "GET",
-        headers: { Accept: "application/json" },
-      },
-      (res) => {
-        let data = "";
-        res.setEncoding("utf8");
-        res.on("data", (chunk: string) => {
-          data += chunk;
-        });
-        res.on("end", () => {
-          if (res.statusCode === 200) {
-            try {
-              const body = JSON.parse(data) as HealthzBody;
-              if (body.status === "ok") {
-                resolve(body);
-                return;
-              }
-            } catch {
-              // fall through
-            }
-          }
-          reject(new Error(`Health check failed: HTTP ${res.statusCode}`));
-        });
-      },
-    );
-
-    req.on("error", (err) => reject(err));
-    req.setTimeout(500, () => {
-      req.destroy();
-      reject(new Error("Health check timeout"));
-    });
-    req.end();
-  });
-}
-
-function requestShutdown(socketPath: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const req = httpRequest(
-      {
-        socketPath,
-        path: "/shutdown",
-        method: "POST",
-        headers: { "Content-Length": "0" },
-      },
-      (res) => {
-        res.resume();
-        if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-          resolve();
-          return;
-        }
-        reject(new Error(`shutdown failed: HTTP ${res.statusCode}`));
-      },
-    );
-    req.on("error", (err) => reject(err));
-    req.setTimeout(8000, () => {
-      req.destroy();
-      reject(new Error("shutdown request timeout"));
-    });
-    req.end();
-  });
 }
