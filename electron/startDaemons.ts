@@ -1,12 +1,18 @@
 import { spawn } from "child_process";
 import { access, unlink } from "node:fs/promises";
-import { daemonPath, logger, isDebugMode } from "./setup";
-import { socketPath } from "../electron/config";
-import { HealthClient } from "../electron/daemonClient/healthClient";
-import { HttpTransport } from "../electron/daemonClient/httpTransport";
+import { parseArgs } from "node:util";
+import { daemonPath, socketPath } from "./config";
+import { HealthClient } from "./daemonClient/healthClient";
+import { HttpTransport } from "./daemonClient/httpTransport";
+import { logger } from "./logger";
 import { waitUntilHealthy } from "./waitUntilHealthy";
 
 const WAYPAPER_ENGINE_SOCKET_PATH = socketPath();
+const { values } = parseArgs({
+  args: process.argv,
+  options: { debug: { type: "boolean", default: false } },
+  strict: false,
+});
 
 // Separate from goDaemonClient, whose requests wait for this startup to finish.
 const startupHealth = new HealthClient(new HttpTransport(WAYPAPER_ENGINE_SOCKET_PATH));
@@ -33,10 +39,11 @@ export async function initWaypaperDaemon() {
       logger.info("No existing socket file found");
     }
 
-    const daemonArgs = isDebugMode ? ["-l", "debug"] : [];
-    logger.info(`Starting waypaper-daemon at: ${daemonPath} ${daemonArgs.join(" ")}`);
+    const daemon = daemonPath();
+    const daemonArgs = values.debug === true ? ["-l", "debug"] : [];
+    logger.info(`Starting waypaper-daemon at: ${daemon} ${daemonArgs.join(" ")}`);
 
-    const output = spawn(daemonPath, daemonArgs, {
+    const output = spawn(daemon, daemonArgs, {
       stdio: "ignore",
       shell: true,
       detached: true,

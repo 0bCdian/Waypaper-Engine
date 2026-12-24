@@ -7,11 +7,7 @@
 
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type {
-  UnifiedConfig,
-  ConfigSection,
-  ConfigChangeEvent,
-} from "../../shared/types/unifiedConfig";
+import type { UnifiedConfig, ConfigSection, ConfigChangeEvent } from "@/types/unifiedConfig";
 import { logger } from "../utils/logger";
 import { sectionsMatchingSettingsSearchQuery } from "../utils/settingsSearchIndex";
 import { daemonClient } from "@/client";

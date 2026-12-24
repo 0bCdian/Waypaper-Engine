@@ -4,7 +4,7 @@ import { logger } from "../utils/logger";
 import { normalizeSelectedMonitors, selectedMonitorsOrderChanged } from "../utils/monitorNames";
 import { daemonClient } from "@/client";
 import { useSettingsStore } from "./settingsStore";
-import type { UnifiedConfig } from "../../shared/types/unifiedConfig";
+import type { UnifiedConfig } from "@/types/unifiedConfig";
 
 export interface StoreMonitor extends Monitor {
   isSelected: boolean;

@@ -1,5 +1,5 @@
-import { initWaypaperDaemon } from "../globals/startDaemons";
-import { waitUntilHealthy } from "../globals/waitUntilHealthy";
+import { initWaypaperDaemon } from "./startDaemons";
+import { waitUntilHealthy } from "./waitUntilHealthy";
 import { goDaemonClient } from "./goDaemonClient";
 
 const EXIT_DEADLINE_MS = 15_000;

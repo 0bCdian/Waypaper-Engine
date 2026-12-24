@@ -22,7 +22,6 @@ A broken daemon build means no UI, so check the Go errors first.
 | `electron/` | Main process: window, IPC, daemon HTTP client, preload bridge. |
 | `src/` | React renderer (Vite): routes, components, stores, themes. |
 | `shared/` | Types and helpers used by `electron/` and `src/`. |
-| `globals/` | Main-process startup: spawning the daemon, menus, config reader. |
 | `e2e/` | Playwright tests. |
 | `docs/` | This VitePress site. |
 | `packaging/` | Packaging notes. |

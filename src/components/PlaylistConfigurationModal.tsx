@@ -7,7 +7,7 @@ import {
   type PLAYLIST_ORDER_TYPES,
   PLAYLIST_TYPES,
   PLAYLIST_ORDER,
-} from "../../shared/types/playlist";
+} from "@/types/playlist";
 import { toSeconds, toHoursAndMinutes } from "../utils/utilities";
 import Modal, { type ModalHandle } from "./Modal";
 import { useModalStore } from "../stores/modalStore";

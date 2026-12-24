@@ -25,7 +25,7 @@ import type {
   WebCapabilities,
   WebWallpaperConfigProp,
 } from "../../electron/daemon-go-types";
-import type { UnifiedConfig } from "@/shared/types/unifiedConfig";
+import type { UnifiedConfig } from "@/types/unifiedConfig";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { daemonClient } from "@/client";
 

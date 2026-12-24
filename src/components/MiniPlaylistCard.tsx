@@ -1,6 +1,6 @@
 import { useDraggable } from "@dnd-kit/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PLAYLIST_TYPES_TYPE } from "../../shared/types/playlist";
+import type { PLAYLIST_TYPES_TYPE } from "@/types/playlist";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
 import { useMonitorStore } from "../stores/monitors";

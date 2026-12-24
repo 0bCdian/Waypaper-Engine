@@ -10,7 +10,7 @@ import { SettingRow, SettingSectionHeader } from "../SettingRow";
 import { useSearchTarget } from "../useSearchTarget";
 import { BEHAVIOR_FIELDS } from "@/utils/settingsFields";
 import { confirmDialog } from "../../ConfirmDialog";
-import type { ConfigSection, UnifiedConfig } from "@/shared/types/unifiedConfig";
+import type { ConfigSection, UnifiedConfig } from "@/types/unifiedConfig";
 import { normalizeFontPreset, type FontPreset } from "@/utils/appTypography";
 
 export const AppSettingsSection: React.FC = () => {

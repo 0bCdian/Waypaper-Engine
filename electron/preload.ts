@@ -11,6 +11,7 @@ import type {
 import type { MultipassPayload } from "../src/shaderStudio/buildWallpaperPackage";
 import type { DaemonRequest, DaemonResponse } from "./ipc-types";
 import { unwrapIPCResponse } from "./ipcEnvelope";
+import type { openFileAction } from "../shared/types";
 
 function invoke<T extends DaemonRequest>(req: T): Promise<DaemonResponse<T>> {
   return ipcRenderer.invoke("daemon", req) as Promise<DaemonResponse<T>>;
@@ -141,7 +142,7 @@ const electronAPI = {
 
   downloadUrl: (url: string): Promise<string> => invokeWrapped("download-url", url),
 
-  openFiles: (action: "file" | "folder" | "video" | "web") =>
+  openFiles: (action: openFileAction) =>
     invokeWrapped<{
       files: string[];
       webRoots?: string[];

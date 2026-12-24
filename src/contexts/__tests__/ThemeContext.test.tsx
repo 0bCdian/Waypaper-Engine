@@ -7,7 +7,7 @@ import { findTheme } from "../../themes/themes";
 import { paintTheme } from "../../themes/themeCss";
 import { paletteTheme } from "../../test/mocks/paletteTheme";
 import type { Theme } from "../../themes/types";
-import type { UnifiedConfig } from "../../../shared/types/unifiedConfig";
+import type { UnifiedConfig } from "@/types/unifiedConfig";
 
 type FakeTransition = {
   ready: Promise<void>;

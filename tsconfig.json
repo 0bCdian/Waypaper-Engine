@@ -30,12 +30,7 @@
     "outDir": "dist",
     /* Path mapping */
     "paths": {
-      "@/*": ["./src/*"],
-      "@/components/*": ["./src/components/*"],
-      "@/utils/*": ["./src/utils/*"],
-      "@/stores/*": ["./src/stores/*"],
-      "@/shared/*": ["./shared/*"],
-      "@/types/*": ["./src/types/*", "./types/*"]
+      "@/*": ["./src/*"]
     }
   },
   "skipLibCheck": true,
@@ -43,9 +38,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "electron/**/*.ts",
-    "shared/**/*.ts",
-    "types/**/*.ts",
-    "globals/**/*.ts"
+    "shared/**/*.ts"
   ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

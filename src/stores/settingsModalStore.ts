@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ConfigSection } from "@/shared/types/unifiedConfig";
+import type { ConfigSection } from "@/types/unifiedConfig";
 import { writePersistedSettingsSection } from "../utils/settingsNavStorage";
 
 interface SettingsModalState {

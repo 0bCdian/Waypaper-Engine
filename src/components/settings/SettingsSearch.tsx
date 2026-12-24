@@ -1,7 +1,7 @@
 import type React from "react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { cn } from "@/utils/cn";
-import type { ConfigSection } from "@/shared/types/unifiedConfig";
+import type { ConfigSection } from "@/types/unifiedConfig";
 import { filterSettingsSearchEntries, type SettingsSearchEntry } from "@/utils/settingsSearchIndex";
 
 interface SettingsSearchProps {
