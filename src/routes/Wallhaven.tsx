@@ -652,7 +652,6 @@ function WallhavenPage() {
                     onDownload={async () => {
                       const imageId = await downloadToGallery(wp);
                       if (imageId !== null) {
-                        useWallhavenStore.getState().addDownloadedId(wp.id);
                         useToastStore.getState().addToast("Added to gallery", "success", 3000);
                       }
                     }}
@@ -747,7 +746,6 @@ function WallhavenPage() {
           onDownload={async () => {
             const imageId = await downloadToGallery(selectedWallpaper);
             if (imageId !== null) {
-              useWallhavenStore.getState().addDownloadedId(selectedWallpaper.id);
               useToastStore.getState().addToast("Added to gallery", "success", 3000);
             }
           }}
@@ -1316,7 +1314,9 @@ function WallhavenDetailModal({
       className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70 backdrop-blur-sm"
       onClick={onClose}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " " || e.key === "Escape") {
+        // Enter and Space on a button inside the window belong to that button.
+        const onBackdrop = e.target === e.currentTarget && (e.key === "Enter" || e.key === " ");
+        if (onBackdrop || e.key === "Escape") {
           e.preventDefault();
           onClose();
         }

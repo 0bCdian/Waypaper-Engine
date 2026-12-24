@@ -2,8 +2,14 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { WallhavenWallpaper } from "../wallhavenStore";
 
 const importImages = vi.fn();
+const on = vi.fn();
 vi.mock("@/client", () => ({
-  daemonClient: { importImages: (...a: unknown[]) => importImages(...a), on: vi.fn() },
+  daemonClient: {
+    importImages: (...a: unknown[]) => importImages(...a),
+    on: (...a: unknown[]) => on(...a),
+    setWallpaper: vi.fn().mockResolvedValue(undefined),
+    updateImage: vi.fn(),
+  },
 }));
 
 const wp = (id: string) =>
@@ -31,6 +37,25 @@ describe("wallhavenStore downloads", () => {
     useToastStore.setState({ toasts: [] });
     return { w: useWallhavenStore, t: useToastStore };
   }
+
+  it.each(["downloadToGallery", "downloadImportAndSet", "downloadSelected"] as const)(
+    "%s marks the wallpaper as downloaded",
+    async (path) => {
+      importImages.mockResolvedValue({ batch_id: "1" });
+      on.mockImplementation((_event, processed: (data: unknown) => void) => {
+        queueMicrotask(() => processed({ batch_id: "1", image: { id: 5 } }));
+        return () => {};
+      });
+      const { w } = await stores();
+      w.setState({ results: [wp("a")], selectedWallpapers: new Set(["a"]) });
+
+      if (path === "downloadSelected") await w.getState().downloadSelected();
+      else if (path === "downloadToGallery") await w.getState().downloadToGallery(wp("a"));
+      else await w.getState().downloadImportAndSet(wp("a"), "*", "individual");
+
+      expect(w.getState().downloadedIds.has("a")).toBe(true);
+    },
+  );
 
   it("toasts an error when a download fails", async () => {
     importImages.mockRejectedValue(new Error("boom"));
