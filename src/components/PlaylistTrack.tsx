@@ -1,6 +1,6 @@
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { useDroppable } from "@dnd-kit/react";
-import { AnimatePresence, LayoutGroup, m } from "framer-motion";
+import { AnimatePresence, LayoutGroup, m, useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { cn } from "../utils/cn";
 import { clearGallerySelection } from "../utils/folderNavigation";
@@ -293,14 +293,15 @@ function PlaylistTrack() {
    * card upward (vertical jump). Inner row handles alignment; outer only scrolls on X.
    * overflow-x-scroll keeps the scrollbar lane allocated on classic scrollbars (stable footprint).
    * Never combine overflow-y-hidden here: it clips translateY + shadows on the “raised” card. */
-  const trackScrollOuterClass =
-    playlist.images.length > 0
-      ? cn(
-          "neo-playlist-scroll min-w-0 w-full overflow-x-scroll overflow-y-visible [scrollbar-gutter:stable]",
-          "rounded-[var(--wp-radius-md)] scrollbar-thumb-base-300 scrollbar-track-rounded-sm scrollbar-thumb-rounded-sm",
-          "pt-3 pb-1 [@media(max-height:1080px)]:pt-2 [@media(max-height:1080px)]:pb-0.5",
-        )
-      : "";
+  const trackScrollOuterClass = cn(
+    "neo-playlist-scroll min-h-[5.5rem] min-w-0 w-full overflow-x-scroll overflow-y-visible [scrollbar-gutter:stable]",
+    "rounded-[var(--wp-radius-md)] scrollbar-thumb-base-300 scrollbar-track-rounded-sm scrollbar-thumb-rounded-sm",
+    "pt-3 pb-1 [@media(max-height:1080px)]:pt-2 [@media(max-height:1080px)]:pb-0.5",
+  );
+
+  const reduceMotion = useReducedMotion();
+  const hasImages = playlist.images.length > 0;
+  const emptyStripHeight = showGalleryPlaylistDropChrome ? "5.5rem" : 0;
 
   const editCardClass = "neo-playlist-toolbar @container";
 
@@ -473,11 +474,15 @@ function PlaylistTrack() {
         </div>
       </div>
 
-      <div
+      <m.div
         ref={playlistDropRef}
-        className={`relative w-full min-w-0 overflow-visible transition-all duration-200 rounded-[var(--wp-radius-md)]${
-          playlist.images.length === 0 && showGalleryPlaylistDropChrome ? " min-h-[5.5rem]" : ""
-        }${showDropIndicator ? " ring-2 ring-dashed ring-primary bg-primary/10" : ""}`}
+        initial={false}
+        animate={{ height: hasImages ? "auto" : emptyStripHeight }}
+        transition={{ ...STRIP_TRANSITION, duration: reduceMotion ? 0 : hasImages ? 0.25 : 0.15 }}
+        className={cn(
+          "relative w-full min-w-0 overflow-clip rounded-[var(--wp-radius-md)]",
+          showDropIndicator && "ring-2 ring-dashed ring-primary bg-primary/10",
+        )}
       >
         {showDropIndicator && playlist.images.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -501,7 +506,7 @@ function PlaylistTrack() {
           onClick={(e) => {
             if (!(e.target as Element).closest("[data-playlist-image-id]")) clearGallerySelection();
           }}
-          style={playlist.images.length > 0 ? { scrollbarGutter: "stable" } : undefined}
+          style={{ scrollbarGutter: "stable" }}
           className={cn("relative w-full min-w-0", trackScrollOuterClass)}
         >
           <div className="flex min-w-full items-end">
@@ -544,7 +549,7 @@ function PlaylistTrack() {
             </LayoutGroup>
           </div>
         </m.div>
-      </div>
+      </m.div>
     </div>
   );
 }
