@@ -388,12 +388,7 @@ export function buildGalleryMenuItems(): MenuItem[] {
       type: "action",
       label: "Select page",
       shortcut: "Ctrl+A",
-      onClick: () => useImagesStore.getState().selectAllImagesInCurrentPage(),
-    },
-    {
-      type: "action",
-      label: "Select all pages",
-      onClick: () => useImagesStore.getState().selectAllImagesInGallery(),
+      onClick: () => useImagesStore.getState().toggleSelectPage(),
     },
     { type: "separator" },
     {
