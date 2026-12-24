@@ -38,7 +38,7 @@ type Manager struct {
 	stateStore        store.StateStore
 	historyStore      store.HistoryStore
 	monitorStateStore store.MonitorStateStore
-	registry          backend.Registry
+	registry          *backend.Registry
 	monitorManager    monitor.MonitorManager
 	bus               events.Bus
 	splitter          *image.Splitter
@@ -56,7 +56,7 @@ func NewManager(
 	historyStore store.HistoryStore,
 	imageStore store.ImageStore,
 	monitorStateStore store.MonitorStateStore,
-	registry backend.Registry,
+	registry *backend.Registry,
 	monitorManager monitor.MonitorManager,
 	bus events.Bus,
 	splitter *image.Splitter,

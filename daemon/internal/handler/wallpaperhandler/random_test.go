@@ -40,7 +40,7 @@ func TestRandom_AppliesOnlyToTheListedMonitors(t *testing.T) {
 		},
 	}
 	h := NewWallpaperHandler(images, &testutil.MockHistoryStore{}, &testutil.MockMonitorStateStore{},
-		&testutil.MockRegistry{ActiveFn: func() backend.Backend { return screen }},
+		testutil.NewRegistry(t, screen),
 		monitors, nil, &testutil.MockBus{}, &testutil.MockConfigManager{})
 	req := httptest.NewRequest(http.MethodPost, "/wallpaper/random", strings.NewReader(`{"monitors":["A","B"]}`))
 	w := httptest.NewRecorder()

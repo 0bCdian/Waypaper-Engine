@@ -18,14 +18,10 @@ import (
 )
 
 func TestBackendHandler_List(t *testing.T) {
-	reg := &testutil.MockRegistry{
-		AvailableFn: func() []backend.BackendInfo {
-			return []backend.BackendInfo{
-				{Name: "awww", Available: true, Active: true},
-				{Name: "swaybg", Available: true, Active: false},
-			}
-		},
-	}
+	reg := testutil.NewRegistry(t,
+		&testutil.MockBackend{NameFn: func() string { return "awww" }},
+		&testutil.MockBackend{NameFn: func() string { return "swaybg" }},
+	)
 	bus := &testutil.MockBus{}
 	h := NewBackendHandler(reg, control.NewController(&testutil.MockConfigManager{}, reg, bus, nil))
 
@@ -42,14 +38,10 @@ func TestBackendHandler_List(t *testing.T) {
 }
 
 func TestBackendHandler_Activate_Success(t *testing.T) {
-	mockBackend := &testutil.MockBackend{
-		NameFn:     func() string { return "awww" },
-		ShutdownFn: func(_ context.Context) error { return nil },
-	}
-	reg := &testutil.MockRegistry{
-		ActiveFn:    func() backend.Backend { return mockBackend },
-		SetActiveFn: func(name string) error { return nil },
-	}
+	reg := testutil.NewRegistry(t,
+		&testutil.MockBackend{NameFn: func() string { return "awww" }},
+		&testutil.MockBackend{NameFn: func() string { return "swaybg" }},
+	)
 	bus := &testutil.MockBus{}
 	h := NewBackendHandler(reg, control.NewController(&testutil.MockConfigManager{}, reg, bus, nil))
 
@@ -63,16 +55,7 @@ func TestBackendHandler_Activate_Success(t *testing.T) {
 }
 
 func TestBackendHandler_Activate_NotRegistered(t *testing.T) {
-	mockBackend := &testutil.MockBackend{
-		NameFn:     func() string { return "awww" },
-		ShutdownFn: func(_ context.Context) error { return nil },
-	}
-	reg := &testutil.MockRegistry{
-		ActiveFn: func() backend.Backend { return mockBackend },
-		SetActiveFn: func(name string) error {
-			return errors.New("backend not registered: " + name)
-		},
-	}
+	reg := testutil.NewRegistry(t, &testutil.MockBackend{NameFn: func() string { return "awww" }})
 	bus := &testutil.MockBus{}
 	h := NewBackendHandler(reg, control.NewController(&testutil.MockConfigManager{}, reg, bus, nil))
 
@@ -89,13 +72,7 @@ func TestBackendHandler_Activate_NotRegistered(t *testing.T) {
 }
 
 func TestBackendHandler_Activate_InitializeFailureRollsBack(t *testing.T) {
-	prevBackend := &testutil.MockBackend{
-		NameFn: func() string { return "awww" },
-		InitializeFn: func(_ context.Context) error {
-			return nil
-		},
-		ShutdownFn: func(_ context.Context) error { return nil },
-	}
+	prevBackend := &testutil.MockBackend{NameFn: func() string { return "awww" }}
 	nextBackend := &testutil.MockBackend{
 		NameFn: func() string { return "feh" },
 		InitializeFn: func(_ context.Context) error {
@@ -103,21 +80,7 @@ func TestBackendHandler_Activate_InitializeFailureRollsBack(t *testing.T) {
 		},
 	}
 
-	activeName := "awww"
-	setActiveCalls := make([]string, 0, 2)
-	reg := &testutil.MockRegistry{
-		ActiveFn: func() backend.Backend {
-			if activeName == "feh" {
-				return nextBackend
-			}
-			return prevBackend
-		},
-		SetActiveFn: func(name string) error {
-			setActiveCalls = append(setActiveCalls, name)
-			activeName = name
-			return nil
-		},
-	}
+	reg := testutil.NewRegistry(t, prevBackend, nextBackend)
 
 	bus := &testutil.MockBus{}
 	h := NewBackendHandler(reg, control.NewController(&testutil.MockConfigManager{}, reg, bus, nil))
@@ -128,8 +91,7 @@ func TestBackendHandler_Activate_InitializeFailureRollsBack(t *testing.T) {
 	h.Activate(w, r)
 
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
-	assert.Equal(t, "awww", activeName, "active backend should be rolled back")
-	assert.Equal(t, []string{"feh", "awww"}, setActiveCalls)
+	assert.Equal(t, "awww", reg.Active().Name(), "active backend should be rolled back")
 
 	var apiErr httpjson.APIError
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&apiErr))

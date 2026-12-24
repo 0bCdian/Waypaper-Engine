@@ -31,7 +31,7 @@ type ImageHandler struct {
 	playlistStore     store.PlaylistStore
 	processor         *img.Processor
 	bus               events.Bus
-	registry          backend.Registry
+	registry          *backend.Registry
 	reconcilePlaylist func(ctx context.Context, playlistID int) error
 }
 
@@ -43,7 +43,7 @@ func NewImageHandler(
 	playlistStore store.PlaylistStore,
 	processor *img.Processor,
 	bus events.Bus,
-	registry backend.Registry,
+	registry *backend.Registry,
 	reconcilePlaylist func(ctx context.Context, playlistID int) error,
 ) *ImageHandler {
 	return &ImageHandler{

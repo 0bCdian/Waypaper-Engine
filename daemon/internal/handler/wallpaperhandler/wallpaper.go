@@ -25,7 +25,7 @@ type WallpaperHandler struct {
 	imageStore        store.ImageStore
 	historyStore      store.HistoryStore
 	monitorStateStore store.MonitorStateStore
-	registry          backend.Registry
+	registry          *backend.Registry
 	monitorManager    monitor.MonitorManager
 	splitter          *image.Splitter
 	bus               events.Bus
@@ -44,7 +44,7 @@ func NewWallpaperHandler(
 	imageStore store.ImageStore,
 	historyStore store.HistoryStore,
 	monitorStateStore store.MonitorStateStore,
-	registry backend.Registry,
+	registry *backend.Registry,
 	monitorManager monitor.MonitorManager,
 	splitter *image.Splitter,
 	bus events.Bus,
@@ -64,7 +64,7 @@ func NewWallpaperHandler(
 
 // activeBackendName returns the active backend's name, or "" when no backend
 // is active. registry.Active() returns nil in the degraded no-backend state.
-func activeBackendName(reg backend.Registry) string {
+func activeBackendName(reg *backend.Registry) string {
 	if b := reg.Active(); b != nil {
 		return b.Name()
 	}

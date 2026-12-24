@@ -10,6 +10,7 @@ import (
 	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 func newTargetTestManager(t *testing.T, connected ...string) (*Manager, *inMemPlaylistStore, *inMemStateStore) {
@@ -44,7 +45,7 @@ func newTargetTestManager(t *testing.T, connected ...string) (*Manager, *inMemPl
 			10: {ID: 10, Path: "/a.jpg", MediaType: "image"},
 		}},
 		&noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}},
+		testutil.NewRegistry(t, &recordingBackend{}),
 		&staticMonitorManager{monitors: monitors},
 		&noopBus{},
 		nil,

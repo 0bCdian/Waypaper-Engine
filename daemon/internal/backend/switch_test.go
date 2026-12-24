@@ -68,5 +68,5 @@ func TestSwitchActiveBackend_ConcurrentSwitchesStayConsistent(t *testing.T) {
 
 	assert.LessOrEqual(t, a.maxLive.Load(), int32(1), "alpha was initialized while already live")
 	assert.LessOrEqual(t, b.maxLive.Load(), int32(1), "beta was initialized while already live")
-	assert.True(t, reg.HasActive())
+	assert.NotNil(t, reg.Active())
 }

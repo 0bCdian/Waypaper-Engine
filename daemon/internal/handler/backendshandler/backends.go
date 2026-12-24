@@ -10,11 +10,11 @@ import (
 )
 
 type BackendHandler struct {
-	registry backend.Registry
+	registry *backend.Registry
 	control  *control.Controller
 }
 
-func NewBackendHandler(registry backend.Registry, control *control.Controller) *BackendHandler {
+func NewBackendHandler(registry *backend.Registry, control *control.Controller) *BackendHandler {
 	return &BackendHandler{
 		registry: registry,
 		control:  control,

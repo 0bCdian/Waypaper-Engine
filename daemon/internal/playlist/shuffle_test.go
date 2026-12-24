@@ -11,6 +11,7 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 func newShuffledManager(t *testing.T, order []int) (*Manager, *inMemPlaylistStore, *inMemStateStore) {
@@ -31,7 +32,7 @@ func newShuffledManager(t *testing.T, order []int) (*Manager, *inMemPlaylistStor
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}},
+		testutil.NewRegistry(t, &recordingBackend{}),
 		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}, &noopBus{}, nil, &noopConfig{},
 	)
 	require.NoError(t, mgr.Start(context.Background(), 1, monitor.Target{Monitors: []string{"DP-1"}}))

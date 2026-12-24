@@ -29,12 +29,12 @@ func (e *InvalidBackendConfigError) Unwrap() error {
 
 type Controller struct {
 	cfg      config.ConfigManager
-	registry backend.Registry
+	registry *backend.Registry
 	bus      events.Bus
 	restore  func(ctx context.Context)
 }
 
-func NewController(cfg config.ConfigManager, registry backend.Registry, bus events.Bus, restore func(ctx context.Context)) *Controller {
+func NewController(cfg config.ConfigManager, registry *backend.Registry, bus events.Bus, restore func(ctx context.Context)) *Controller {
 	return &Controller{
 		cfg:      cfg,
 		registry: registry,

@@ -19,7 +19,7 @@ import (
 	"waypaper-engine/daemon/internal/testutil"
 )
 
-func testController(cfg *testutil.MockConfigManager, reg *testutil.MockRegistry, bus *testutil.MockBus) *control.Controller {
+func testController(cfg *testutil.MockConfigManager, reg *backend.Registry, bus *testutil.MockBus) *control.Controller {
 	return control.NewController(cfg, reg, bus, nil)
 }
 
@@ -33,7 +33,7 @@ func TestConfigHandler_GetConfig(t *testing.T) {
 			}, nil
 		},
 	}
-	h := NewConfigHandler(testController(cfg, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/config", nil)
@@ -64,11 +64,10 @@ func TestConfigHandler_GetConfig_MergesBackendSections(t *testing.T) {
 			return json.RawMessage(`{}`), nil
 		},
 	}
-	reg := &testutil.MockRegistry{
-		AvailableFn: func() []backend.BackendInfo {
-			return []backend.BackendInfo{{Name: "awww"}, {Name: "feh"}}
-		},
-	}
+	reg := testutil.NewRegistry(t,
+		&testutil.MockBackend{NameFn: func() string { return "awww" }},
+		&testutil.MockBackend{NameFn: func() string { return "feh" }},
+	)
 	h := NewConfigHandler(testController(cfg, reg, &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
@@ -99,7 +98,7 @@ func TestConfigHandler_GetSection(t *testing.T) {
 			return nil, errors.New("unknown section")
 		},
 	}
-	h := NewConfigHandler(testController(cfg, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/config/app", nil)
@@ -120,7 +119,7 @@ func TestConfigHandler_GetSection_Backend_AliasRemovedNotFound(t *testing.T) {
 			return nil, nil
 		},
 	}
-	h := NewConfigHandler(testController(cfg, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/config/backend", nil)
@@ -139,7 +138,7 @@ func TestConfigHandler_PatchSection(t *testing.T) {
 			return map[string]any{"theme": "light"}, nil
 		},
 	}
-	h := NewConfigHandler(testController(cfg, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPatch, "/config/app",
@@ -160,7 +159,7 @@ func TestConfigHandler_PatchSection_Unknown(t *testing.T) {
 			return errors.New("unknown section: bogus")
 		},
 	}
-	h := NewConfigHandler(testController(cfg, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPatch, "/config/bogus",
@@ -178,7 +177,7 @@ func TestConfigHandler_PatchSection_Backend_AliasRemovedNotFound(t *testing.T) {
 			return nil
 		},
 	}
-	h := NewConfigHandler(testController(cfg, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPatch, "/config/backend",
@@ -198,14 +197,7 @@ func TestConfigHandler_GetNamedBackendConfig(t *testing.T) {
 			return nil, errors.New("no config")
 		},
 	}
-	reg := &testutil.MockRegistry{
-		GetFn: func(name string) (backend.Backend, bool) {
-			if name == "awww" {
-				return &testutil.MockBackend{}, true
-			}
-			return nil, false
-		},
-	}
+	reg := testutil.NewRegistry(t, &testutil.MockBackend{NameFn: func() string { return "awww" }})
 	h := NewConfigHandler(testController(cfg, reg, &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
@@ -218,7 +210,7 @@ func TestConfigHandler_GetNamedBackendConfig(t *testing.T) {
 }
 
 func TestConfigHandler_GetNamedBackendConfig_Unknown(t *testing.T) {
-	h := NewConfigHandler(testController(&testutil.MockConfigManager{}, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(&testutil.MockConfigManager{}, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/config/backends/nope", nil)
@@ -229,7 +221,7 @@ func TestConfigHandler_GetNamedBackendConfig_Unknown(t *testing.T) {
 }
 
 func TestConfigHandler_PostResetNamedBackend_Unknown(t *testing.T) {
-	h := NewConfigHandler(testController(&testutil.MockConfigManager{}, &testutil.MockRegistry{}, &testutil.MockBus{}))
+	h := NewConfigHandler(testController(&testutil.MockConfigManager{}, backend.NewRegistry(), &testutil.MockBus{}))
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodPost, "/config/backends/nope/reset", nil)
@@ -244,11 +236,7 @@ func TestConfigHandler_PostResetNamedBackend_SuccessWritesSingleJSONValue(t *tes
 		NameFn:             func() string { return "feh" },
 		RegisterDefaultsFn: func(v *viper.Viper) { v.SetDefault("backend.feh.bg_mode", "fill") },
 	}
-	reg := &testutil.MockRegistry{
-		GetFn: func(name string) (backend.Backend, bool) {
-			return fehBackend, name == "feh"
-		},
-	}
+	reg := testutil.NewRegistry(t, fehBackend)
 	var replaced string
 	cfg := &testutil.MockConfigManager{
 		GetActiveBackendTypeFn: func() string { return "awww" },
@@ -295,12 +283,7 @@ func TestConfigHandler_PostResetAll_InvokesFactoryReset(t *testing.T) {
 	}
 
 	mb := &testutil.MockBackend{NameFn: func() string { return "awww" }}
-	reg := &testutil.MockRegistry{
-		GetFn: func(name string) (backend.Backend, bool) {
-			return mb, name == "awww"
-		},
-		ActiveFn: func() backend.Backend { return mb },
-	}
+	reg := testutil.NewRegistry(t, mb)
 
 	h := NewConfigHandler(testController(cfg, reg, &testutil.MockBus{}))
 

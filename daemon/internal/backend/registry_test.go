@@ -94,7 +94,6 @@ func TestRegistry_Available(t *testing.T) {
 func TestRegistry_ActiveReturnsNilWhenNoBackendActivated(t *testing.T) {
 	reg := NewRegistry()
 
-	assert.False(t, reg.HasActive())
 	assert.NotPanics(t, func() {
 		assert.Nil(t, reg.Active())
 	})

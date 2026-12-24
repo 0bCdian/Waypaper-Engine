@@ -11,6 +11,7 @@ import (
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 // TestReconcileAfterPlaylistUpdate_InsertAndReorder verifies that after adding
@@ -59,7 +60,7 @@ func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 		&noopHistoryStore{},
 		&stubImageStore{images: images},
 		&noopMonitorStateStore{},
-		&simpleRegistry{active: rec},
+		testutil.NewRegistry(t, rec),
 		monMgr,
 		&noopBus{},
 		nil,
@@ -170,7 +171,7 @@ func TestReconcileAfterPlaylistUpdate_CurrentImageMovedSlot(t *testing.T) {
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: rec}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, rec), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-1"}}))
@@ -258,7 +259,7 @@ func TestReconcileAfterPlaylistUpdate_ShortInterval_TickShowsNextImage(t *testin
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: rec}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, rec), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	require.NoError(t, mgr.Start(ctx, 3, monitor.Target{Monitors: []string{"DP-1"}}))
