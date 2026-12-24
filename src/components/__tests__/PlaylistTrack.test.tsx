@@ -72,7 +72,8 @@ vi.mock("../../stores/images", () => ({
 }));
 
 vi.mock("../../stores/dragStore", () => ({
-  useDragStore: () => false,
+  useDragStore: (selector: Function) =>
+    selector({ isDragging: false, dragType: null, dragIds: [], insertAt: null }),
 }));
 
 vi.mock("../../stores/modalStore", () => ({

@@ -1,6 +1,7 @@
 import { daemonClient } from "@/client";
 import { useFoldersStore, type FolderSpot } from "../stores/foldersStore";
 import { useImagesStore } from "../stores/images";
+import { usePlaylistStore } from "../stores/playlist";
 
 function currentSpot(): FolderSpot {
   return {
@@ -48,6 +49,19 @@ export function stepForward() {
 export function clearGallerySelection() {
   useImagesStore.getState().clearSelection();
   useFoldersStore.setState({ selectedFolderIds: new Set() });
+  usePlaylistStore.setState({ selectedIds: new Set() });
+}
+
+export function selectedStripIds(): number[] {
+  const { playlist, selectedIds } = usePlaylistStore.getState();
+  return playlist.images.flatMap((img) => (selectedIds.has(img.image_id) ? [img.image_id] : []));
+}
+
+export function selectStripImage(imageId: number, isMulti: boolean) {
+  const selectedIds = new Set(isMulti ? usePlaylistStore.getState().selectedIds : []);
+  if (!selectedIds.delete(imageId)) selectedIds.add(imageId);
+  clearGallerySelection();
+  usePlaylistStore.setState({ selectedIds });
 }
 
 export function selectOnlyImage(imageId: number) {

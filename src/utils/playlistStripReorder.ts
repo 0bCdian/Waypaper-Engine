@@ -1,20 +1,4 @@
-import { arrayMove } from "@dnd-kit/helpers";
 import type { PlaylistImage } from "../../electron/daemon-go-types";
-
-/**
- * Applies a sortable strip move (from initialIndex to index) to playlist rows.
- * Returns null if indices are invalid; callers should no-op the store in that case.
- */
-export function reorderPlaylistImagesBySortableMove(
-  images: readonly PlaylistImage[],
-  from: number,
-  to: number,
-): PlaylistImage[] | null {
-  if (from === to || from < 0 || to < 0 || from >= images.length || to >= images.length) {
-    return null;
-  }
-  return arrayMove([...images], from, to);
-}
 
 /**
  * Chronological order for time_of_day rows. Matches daemon scheduling after buildTimeSlots.
@@ -29,20 +13,16 @@ export function sortTimeOfDayPlaylistImages(images: readonly PlaylistImage[]): P
   });
 }
 
-/**
- * Applies a sortable strip move to a time_of_day playlist. Times are slot-bound:
- * the time column stays where it is on screen and images move between slots, so
- * dragging a card past another swaps their times. Returns null on invalid indices.
- */
-export function reorderTimeOfDayPlaylistImages(
+export function movePlaylistImages(
   images: readonly PlaylistImage[],
-  from: number,
-  to: number,
-): PlaylistImage[] | null {
-  const moved = reorderPlaylistImagesBySortableMove(images, from, to);
-  if (moved == null) {
-    return null;
-  }
-  // Reattach each slot's original time to whichever image now occupies that slot.
-  return moved.map((img, slot) => ({ ...img, time: images[slot]?.time ?? null }));
+  movedIds: ReadonlySet<number>,
+  insertAt: number,
+  areTimesSlotBound: boolean,
+): PlaylistImage[] {
+  const moved = images.filter((img) => movedIds.has(img.image_id));
+  const next = images.filter((img) => !movedIds.has(img.image_id));
+  next.splice(insertAt, 0, ...moved);
+  return areTimesSlotBound
+    ? next.map((img, slot) => ({ ...img, time: images[slot]?.time ?? null }))
+    : next;
 }

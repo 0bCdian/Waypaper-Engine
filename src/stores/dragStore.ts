@@ -6,51 +6,72 @@ export interface DragSourceData {
   type: DragType;
   imageId?: number;
   folderId?: number;
-  /** Playlist strip card index: gallery drops insert before this slot */
-  insertIndex?: number;
 }
 
 export interface DropTargetData {
-  type: "folder" | "playlist" | "playlist-item" | "breadcrumb" | "gallery";
+  type: "folder" | "playlist" | "breadcrumb" | "gallery";
   folderId?: number | null;
-  imageId?: number;
-  /** When dropping onto a strip card, insert new images before this index */
-  insertIndex?: number;
 }
 
-interface DragOverTargetSnapshot {
-  type: string;
-  id?: number | null;
-  /** Insert-before index while dragging gallery/folder over the playlist strip (append-at-end = playlist length). */
-  playlistInsertPreviewAt?: number | null;
+export interface DragItem {
+  kind: "image" | "folder";
+  id: number;
+  origin?: { x: number; y: number; width: number };
+  picture?: HTMLImageElement | null;
+}
+
+export interface DragLanding {
+  find: (item: DragItem) => string;
+  isAbsorbed?: boolean;
+}
+
+interface DragStackState {
+  items: DragItem[];
+  pointer: { x: number; y: number };
+  startedAt: number;
+  landing: DragLanding | null;
 }
 
 interface DragState {
   isDragging: boolean;
   dragType: DragType | null;
   dragIds: number[];
-  overDropTarget: DragOverTargetSnapshot | null;
+  insertAt: number | null;
+  stack: DragStackState | null;
 
-  setDragStart: (type: DragType, ids: number[]) => void;
-  setOverTarget: (target: DragOverTargetSnapshot | null) => void;
-  reset: () => void;
+  setDragStart: (
+    type: DragType,
+    ids: number[],
+    items: DragItem[],
+    pointer: DragStackState["pointer"],
+  ) => void;
+  setInsertAt: (insertAt: number | null) => void;
+  finish: (landing: DragLanding) => void;
 }
 
 export const useDragStore = create<DragState>()((set) => ({
   isDragging: false,
   dragType: null,
   dragIds: [],
-  overDropTarget: null,
+  insertAt: null,
+  stack: null,
 
-  setDragStart: (type, ids) => set({ isDragging: true, dragType: type, dragIds: ids }),
-
-  setOverTarget: (target) => set({ overDropTarget: target }),
-
-  reset: () =>
+  setDragStart: (type, ids, items, pointer) =>
     set({
+      isDragging: true,
+      dragType: type,
+      dragIds: ids,
+      stack: { items, pointer, startedAt: Date.now(), landing: null },
+    }),
+
+  setInsertAt: (insertAt) => set((s) => (s.insertAt === insertAt ? s : { insertAt })),
+
+  finish: (landing) =>
+    set(({ stack }) => ({
       isDragging: false,
       dragType: null,
       dragIds: [],
-      overDropTarget: null,
-    }),
+      insertAt: null,
+      stack: stack && { ...stack, landing },
+    })),
 }));

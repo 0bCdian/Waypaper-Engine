@@ -7,7 +7,8 @@ import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useImagesStore } from "../stores/images";
 import { columnsAfterZoom, nextCardIndex } from "../utils/galleryGrid";
 import { deleteSelection } from "../utils/contextMenuItems";
-import { clearGallerySelection } from "../utils/folderNavigation";
+import { usePlaylistStore } from "../stores/playlist";
+import { clearGallerySelection, selectedStripIds } from "../utils/folderNavigation";
 import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 
 const CARD_SELECTOR = "[data-gallery-image-root], [data-folder-card]";
@@ -87,7 +88,30 @@ const isBlocked = () =>
   useImageDetailStore.getState().isOpen ||
   document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]') !== null;
 
+const clearStripSelection = () => {
+  if (usePlaylistStore.getState().selectedIds.size > 0) {
+    usePlaylistStore.setState({ selectedIds: new Set() });
+  }
+};
+
 export function useGalleryControls(gridRef: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const stopImages = useImagesStore.subscribe(({ selectedImages }, before) => {
+      if (selectedImages !== before.selectedImages && selectedImages.size > 0) {
+        clearStripSelection();
+      }
+    });
+    const stopFolders = useFoldersStore.subscribe(({ selectedFolderIds }, before) => {
+      if (selectedFolderIds !== before.selectedFolderIds && selectedFolderIds.size > 0) {
+        clearStripSelection();
+      }
+    });
+    return () => {
+      stopImages();
+      stopFolders();
+    };
+  }, []);
+
   useEffect(() => {
     let wheelDistance = 0;
 
@@ -105,6 +129,7 @@ export function useGalleryControls(gridRef: RefObject<HTMLElement | null>) {
     const onKeyDown = (e: KeyboardEvent) => {
       const grid = gridRef.current;
       if (!grid || e.defaultPrevented || e.altKey || isBlocked()) return;
+      const stripIds = selectedStripIds();
       if (e.ctrlKey || e.metaKey) {
         if (!["+", "=", "-", "0"].includes(e.key)) return;
         e.preventDefault();
@@ -113,7 +138,11 @@ export function useGalleryControls(gridRef: RefObject<HTMLElement | null>) {
         if (e.key === "0") zoomTo(grid, 1, anchor);
         else stepZoom(grid, e.key === "-" ? -1 : 1, anchor);
       } else if (e.key === "Delete" && !isTyping(e.target)) {
-        void deleteSelection();
+        if (stripIds.length > 0) {
+          usePlaylistStore.getState().removeImagesFromPlaylist(new Set(stripIds));
+        } else {
+          void deleteSelection();
+        }
       } else if (e.key.startsWith("Arrow") && !isTyping(e.target)) {
         e.preventDefault();
         moveToCard(grid, e);

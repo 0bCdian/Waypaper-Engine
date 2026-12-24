@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useFoldersStore } from "../../stores/foldersStore";
 import { useImagesStore } from "../../stores/images";
 import { usePlaylistStore } from "../../stores/playlist";
-import { buildGalleryMenuItems, buildImageMenuItems } from "../contextMenuItems";
+import {
+  buildGalleryMenuItems,
+  buildImageMenuItems,
+  buildPlaylistCardMenuItems,
+} from "../contextMenuItems";
 
 const image = { id: 1, name: "a.png", path: "/a.png", media_type: "image" } as never;
 const onSet = vi.fn();
@@ -44,5 +48,20 @@ describe("context menus", () => {
     expect(labels(imageMenu())).not.toContain("Rename");
     useFoldersStore.setState({ selectedFolderIds: new Set([5]) });
     expect(labels(buildGalleryMenuItems())).toContain("Delete 3 items");
+  });
+
+  it("moves and removes every selected playlist image", () => {
+    const run = (label: string) => {
+      for (const item of buildPlaylistCardMenuItems([])) {
+        if (item.type === "action" && item.label === label) item.onClick();
+      }
+      return usePlaylistStore.getState().playlist.images.map((img) => img.image_id);
+    };
+    usePlaylistStore.getState().addImagesToPlaylist([1, 2, 3, 4]);
+    usePlaylistStore.setState({ selectedIds: new Set([4, 2]) });
+    expect(labels(buildPlaylistCardMenuItems([]))).not.toContain("Set on");
+    expect(run("Move to start")).toEqual([2, 4, 1, 3]);
+    expect(run("Remove 2 images")).toEqual([1, 3]);
+    expect(usePlaylistStore.getState().selectedIds.size).toBe(0);
   });
 });

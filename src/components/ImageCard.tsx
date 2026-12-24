@@ -17,9 +17,9 @@ import { clearGallerySelection, selectOnlyImage } from "../utils/folderNavigatio
 import { webPreviewPlaybackKind } from "../utils/webPreviewPlayback";
 import { playMutedVideoWhenReady } from "../utils/videoPreview";
 import { useInlineRename } from "../hooks/useInlineRename";
-import { notifyWallpaperApplyFailed } from "../utils/daemonUserFacingError";
+import { applyToSelectedMonitors } from "../utils/applyWallpaper";
 import { logger } from "../utils/logger";
-import type { DragSourceData } from "../stores/dragStore";
+import { useDragStore, type DragSourceData } from "../stores/dragStore";
 import type { Image as DaemonImage } from "../../electron/daemon-go-types";
 import { daemonClient } from "@/client";
 import { Card } from "./ui/Card";
@@ -104,34 +104,13 @@ function ImageCard({ Image }: ImageCardProps) {
     [Image.id],
   );
 
-  const { ref: dragRef, isDragging } = useDraggable({
+  const isDragging = useDragStore((s) => s.dragType === "image" && s.dragIds.includes(Image.id));
+  const { ref: dragRef } = useDraggable({
     id: `image-${Image.id}`,
     data: dragData,
   });
 
-  const handleDoubleClick = () => {
-    if (!Image.id) {
-      logger.error("Cannot set image - missing id", { Image });
-      return;
-    }
-
-    const { monitorSelection } = useMonitorStore.getState();
-    const monitor =
-      monitorSelection.selectedMonitors.length === 1 ? monitorSelection.selectedMonitors[0] : "*";
-
-    const media = (Image.media_type || "image").toLowerCase();
-    const requestedMode = monitorSelection.mode;
-    // Engine splits extend only for static raster "image"; gif/video/web use clone on the wire.
-    const mode = requestedMode === "extend" && media !== "image" ? "clone" : requestedMode;
-    if (requestedMode === "extend" && mode === "clone") {
-      addToast(
-        "Extend spans static images only. Using the same wallpaper on each display (clone).",
-        "info",
-        3200,
-      );
-    }
-    void daemonClient.setWallpaper(Image.id, monitor, mode).catch(notifyWallpaperApplyFailed);
-  };
+  const handleDoubleClick = () => applyToSelectedMonitors(Image.id);
 
   const handleCheckboxChange = (event: ChangeEvent<HTMLInputElement>) => {
     event.stopPropagation();

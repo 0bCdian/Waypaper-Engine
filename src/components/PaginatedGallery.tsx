@@ -6,12 +6,13 @@ import FolderCard from "./FolderCard";
 import { useGalleryControls } from "../hooks/useGalleryControls";
 import { useImagePagination } from "../hooks/useImagePagination";
 import { galleryHasActiveFilters } from "../utils/galleryFilterTokens";
-import { LazyMotion, m, AnimatePresence, domAnimation } from "framer-motion";
+import { LazyMotion, m, AnimatePresence, domMax } from "framer-motion";
 import { useImagesStore } from "../stores/images";
 import { useFoldersStore } from "../stores/foldersStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
 import { buildGalleryMenuItems } from "../utils/contextMenuItems";
-import type { DropTargetData } from "../stores/dragStore";
+import { cn } from "../utils/cn";
+import { useDragStore, type DropTargetData } from "../stores/dragStore";
 
 function GalleryDropZone({
   children,
@@ -21,6 +22,7 @@ function GalleryDropZone({
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   const dropData = useMemo<DropTargetData>(() => ({ type: "gallery" }), []);
+  const isDragging = useDragStore((s) => s.isDragging);
   const { ref } = useDroppable({
     id: "gallery-area",
     data: dropData,
@@ -32,7 +34,10 @@ function GalleryDropZone({
       ref={ref}
       onPointerDown={onPointerDown}
       data-gallery-scroll=""
-      className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-track-transparent scrollbar-thumb-base-300 scrollbar-thumb-rounded-sm p-[length:var(--wp-gallery-scroll-padding)]"
+      className={cn(
+        "flex-1 min-h-0 overflow-x-hidden scrollbar-thin scrollbar-track-transparent scrollbar-thumb-base-300 scrollbar-thumb-rounded-sm p-[length:var(--wp-gallery-scroll-padding)]",
+        isDragging ? "overflow-y-hidden" : "overflow-y-auto",
+      )}
       style={{ scrollbarGutter: "stable" }}
     >
       {children}
@@ -97,7 +102,7 @@ function PaginatedGallery({ onMarqueePointerDown, gridRef, marqueeRef }: Paginat
       : [];
 
   return (
-    <LazyMotion features={domAnimation}>
+    <LazyMotion features={domMax}>
       <AnimatePresence>
         <m.div
           ref={ref}

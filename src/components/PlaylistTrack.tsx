@@ -1,9 +1,9 @@
 import { CollisionPriority } from "@dnd-kit/abstract";
 import { useDroppable } from "@dnd-kit/react";
-import { LayoutGroup, m } from "framer-motion";
-import type { ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, m } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { cn } from "../utils/cn";
+import { clearGallerySelection } from "../utils/folderNavigation";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
 import openImagesStore from "../hooks/useOpenImages";
@@ -11,7 +11,6 @@ import { useShallow } from "zustand/react/shallow";
 
 import { useMonitorStore } from "../stores/monitors";
 import type { openFileAction } from "../../shared/types";
-import type { PLAYLIST_TYPES_TYPE } from "../../shared/types/playlist";
 import { useSetLastActivePlaylist } from "../hooks/useSetLastActivePlaylist";
 import { useInlineRename } from "../hooks/useInlineRename";
 import { useViewportCompactHeight } from "../hooks/useViewportCompactHeight";
@@ -20,7 +19,7 @@ import { useDragStore } from "../stores/dragStore";
 import type { DropTargetData } from "../stores/dragStore";
 import { useModalStore } from "../stores/modalStore";
 import { useActivePlaylistStore } from "../stores/activePlaylistStore";
-import { miniPlaylistStripTileWidths } from "../utils/playlistMiniCardLayout";
+import { STRIP_TRANSITION, miniPlaylistStripTileWidths } from "../utils/playlistMiniCardLayout";
 import { playlistGalleryDragAddsImages } from "../utils/playlistGalleryDrag";
 
 import MiniPlaylistCard from "./MiniPlaylistCard";
@@ -35,70 +34,37 @@ async function stopPlaylistSilent(playlistId: number) {
   }
 }
 
-/** Opening gap in the strip while dragging gallery/folder — mirrors sortable shift timing (see MiniPlaylistCard layout). */
-function PlaylistGalleryInsertionGhost({
+function InsertionGap({
   viewportCompact,
-  playlistType,
+  hasCaption,
+  order,
+  layoutKey,
 }: {
   viewportCompact: boolean;
-  playlistType: PLAYLIST_TYPES_TYPE;
+  hasCaption: boolean;
+  order: number;
+  layoutKey: string;
 }) {
-  const widths = miniPlaylistStripTileWidths(viewportCompact);
-  const needsCaptionSpace = playlistType === "time_of_day" || playlistType === "day_of_week";
-
   return (
     <m.div
-      layout
-      transition={{
-        layout: {
-          duration: 0.25,
-          ease: [0.25, 1, 0.5, 1],
-        },
-      }}
+      layout="position"
+      layoutDependency={layoutKey}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={STRIP_TRANSITION}
+      style={{ order }}
       className="shrink-0 self-end"
+      aria-hidden
     >
-      <div className={cn("mx-1 mb-2 flex flex-col justify-end", widths)}>
-        <div
-          className={cn(
-            "aspect-[3/2] w-full border-2 border-dashed border-primary/60 bg-primary/10 shadow-inner",
-            "rounded-[var(--wp-radius-sm)] border-[var(--wp-border-color)]",
-          )}
-          aria-hidden
-        />
-        {needsCaptionSpace ? <div className="h-9 min-h-[2.25rem] shrink-0" aria-hidden /> : null}
+      <div className={cn("mx-1 mb-2", miniPlaylistStripTileWidths(viewportCompact))}>
+        <div className="aspect-[3/2] w-full rounded-[var(--wp-radius-md)] border-2 border-dashed border-primary/60 bg-primary/10" />
+        {hasCaption && <div className="h-9" />}
       </div>
     </m.div>
   );
 }
 
-function PlaylistAppendTailDropZone({ insertIndex }: { insertIndex: number }) {
-  const appendTailDisabled = useDragStore((s) => {
-    if (!s.isDragging) return true;
-    if (s.dragType === "playlist-item") return true;
-    if (s.dragType === "image" || s.dragType === "folder") {
-      return !playlistGalleryDragAddsImages(s.dragType, s.dragIds);
-    }
-    return true;
-  });
-  const dropData = useMemo<DropTargetData>(
-    () => ({ type: "playlist-item", insertIndex }),
-    [insertIndex],
-  );
-  const { ref } = useDroppable({
-    id: "playlist-append-tail",
-    data: dropData,
-    /** Prefer this zone over strip tiles when dropping gallery/folder (cards stay Normal). */
-    collisionPriority: CollisionPriority.High,
-    disabled: appendTailDisabled,
-  });
-  return (
-    <div
-      ref={ref}
-      className="min-h-[5rem] min-w-[72px] grow shrink-0 basis-[72px] self-end"
-      aria-hidden
-    />
-  );
-}
+const NO_IDS: number[] = [];
 
 function ButtonIcon({ path }: { path: string }) {
   return (
@@ -204,7 +170,7 @@ function PlaylistTrack() {
         const el = root.querySelector<HTMLElement>(`[data-playlist-image-id="${String(oneShot)}"]`);
         if (el) {
           el.scrollIntoView({
-            inline: "center",
+            inline: "nearest",
             block: "nearest",
             behavior: "smooth",
           });
@@ -240,7 +206,6 @@ function PlaylistTrack() {
     activePlaylist?.current_image_id,
     activePlaylist?.current_index,
     activePlaylist?.paused,
-    playlistImageIdsKey,
     clearStripScrollIntent,
   ]);
 
@@ -292,71 +257,24 @@ function PlaylistTrack() {
     }
   }, [playlist.images, imagesMap]);
 
-  const playlistGalleryInsertPreviewAt = useDragStore((s) =>
-    s.isDragging && (s.dragType === "image" || s.dragType === "folder")
-      ? (s.overDropTarget?.playlistInsertPreviewAt ?? null)
-      : null,
-  );
+  const insertAt = useDragStore((s) => s.insertAt);
+  const liftedIds = useDragStore((s) => (s.dragType === "playlist-item" ? s.dragIds : NO_IDS));
 
-  const playlistStripChildren = useMemo(() => {
-    const len = playlist.images.length;
-    const lastIdx = len - 1;
-    const rows: ReactNode[] = [];
-    playlist.images.forEach((img, index) => {
-      if (playlistGalleryInsertPreviewAt === index) {
-        rows.push(
-          <PlaylistGalleryInsertionGhost
-            key={`gallery-drop-insert-before-${img.image_id}`}
-            viewportCompact={viewportCompact}
-            playlistType={playlist.configuration.type}
-          />,
-        );
-      }
-      const isLast =
-        playlist.configuration.type === "time_of_day"
-          ? lastAddedImageID === img.image_id
-          : index === lastIdx;
-      const isCurrentTrack =
-        isThisPlaylistActive && activePlaylist?.current_image_id === img.image_id;
-      rows.push(
-        <MiniPlaylistCard
-          key={img.image_id}
-          isLast={isLast}
-          reorderSortingCriteria={reorderSortingCriteria}
-          type={playlist.configuration.type}
-          index={index}
-          playlistImage={img}
-          isCurrentTrack={isCurrentTrack}
-          viewportCompact={viewportCompact}
-        />,
-      );
+  const { cards, layoutKey } = useMemo(() => {
+    let slot = 0;
+    const cards = playlist.images.map((img, index) => {
+      const isLifted = liftedIds.includes(img.image_id);
+      return { img, index, isLifted, slot: isLifted ? slot : slot++ };
     });
-    if (playlistGalleryInsertPreviewAt === len && len > 0) {
-      rows.push(
-        <PlaylistGalleryInsertionGhost
-          key="gallery-drop-insert-end"
-          viewportCompact={viewportCompact}
-          playlistType={playlist.configuration.type}
-        />,
-      );
-    }
-    return rows;
-  }, [
-    playlist.images,
-    playlist.configuration.type,
-    playlistGalleryInsertPreviewAt,
-    viewportCompact,
-    reorderSortingCriteria,
-    isThisPlaylistActive,
-    activePlaylist?.current_image_id,
-    lastAddedImageID,
-  ]);
+    return { cards, layoutKey: [playlistImageIdsKey, liftedIds.join(), insertAt].join("|") };
+  }, [playlist.images, playlistImageIdsKey, liftedIds, insertAt]);
+
+  const { type } = playlist.configuration;
 
   const dropData = useMemo<DropTargetData>(() => ({ type: "playlist" }), []);
   const { ref: playlistDropRef, isDropTarget } = useDroppable({
     id: "playlist-drop",
     data: dropData,
-    /** Let per-card sortable targets win so reorder resolves to `playlist-item`, not this strip. */
     collisionPriority: CollisionPriority.Lowest,
   });
 
@@ -575,22 +493,56 @@ function PlaylistTrack() {
             </svg>
           </div>
         )}
-        <div
+        <m.div
+          layoutScroll
+          data-playlist-strip=""
           ref={trackScrollRef}
+          onClick={(e) => {
+            if (!(e.target as Element).closest("[data-playlist-image-id]")) clearGallerySelection();
+          }}
           style={playlist.images.length > 0 ? { scrollbarGutter: "stable" } : undefined}
-          className={cn("w-full min-w-0", trackScrollOuterClass)}
+          className={cn("relative w-full min-w-0", trackScrollOuterClass)}
         >
-          {playlist.images.length > 0 ? (
-            <div className="flex min-w-full items-end">
-              <LayoutGroup
-                id={playlist.id != null ? `playlist-strip-${playlist.id}` : "playlist-strip-local"}
-              >
-                <div className="flex min-w-min items-end">{playlistStripChildren}</div>
-              </LayoutGroup>
-              <PlaylistAppendTailDropZone insertIndex={playlist.images.length} />
-            </div>
-          ) : null}
-        </div>
+          <div className="flex min-w-full items-end">
+            <LayoutGroup
+              id={playlist.id != null ? `playlist-strip-${playlist.id}` : "playlist-strip-local"}
+            >
+              <div className="flex min-w-min items-end">
+                <AnimatePresence initial={false}>
+                  {cards.map(({ img, index, isLifted, slot }) => (
+                    <MiniPlaylistCard
+                      key={img.image_id}
+                      isLast={
+                        type === "time_of_day"
+                          ? lastAddedImageID === img.image_id
+                          : index === cards.length - 1
+                      }
+                      reorderSortingCriteria={reorderSortingCriteria}
+                      type={type}
+                      index={index}
+                      playlistImage={img}
+                      isCurrentTrack={
+                        isThisPlaylistActive && activePlaylist?.current_image_id === img.image_id
+                      }
+                      viewportCompact={viewportCompact}
+                      isLifted={isLifted}
+                      order={insertAt === null ? undefined : slot * 2 + 1}
+                      layoutKey={layoutKey}
+                    />
+                  ))}
+                </AnimatePresence>
+                {insertAt !== null && cards.length > 0 && (
+                  <InsertionGap
+                    viewportCompact={viewportCompact}
+                    hasCaption={type === "time_of_day" || type === "day_of_week"}
+                    order={insertAt * 2}
+                    layoutKey={layoutKey}
+                  />
+                )}
+              </div>
+            </LayoutGroup>
+          </div>
+        </m.div>
       </div>
     </div>
   );

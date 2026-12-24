@@ -1,12 +1,11 @@
-import { CollisionPriority } from "@dnd-kit/abstract";
-import { useSortable } from "@dnd-kit/react/sortable";
+import { useDraggable } from "@dnd-kit/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PLAYLIST_TYPES_TYPE } from "../../shared/types/playlist";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
 import { useMonitorStore } from "../stores/monitors";
 import { useShallow } from "zustand/react/shallow";
-import { LazyMotion, m, domAnimation, useReducedMotion } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import useDebounceCallback from "../hooks/useDebounceCallback";
 import type { PlaylistImage } from "../../electron/daemon-go-types";
 import type { DragSourceData } from "../stores/dragStore";
@@ -14,9 +13,11 @@ import { useContextMenuStore } from "../stores/contextMenuStore";
 import { useLiveWallpaperStore } from "../stores/liveWallpaperStore";
 import { cn } from "../utils/cn";
 import { Card } from "./ui/Card";
+import { playFromImage } from "../utils/applyWallpaper";
 import { buildPlaylistCardMenuItems } from "../utils/contextMenuItems";
+import { selectStripImage } from "../utils/folderNavigation";
 import { getThumbnailSrc } from "../utils/utilities";
-import { miniPlaylistStripTileWidths } from "../utils/playlistMiniCardLayout";
+import { STRIP_TRANSITION, miniPlaylistStripTileWidths } from "../utils/playlistMiniCardLayout";
 
 const daysOfWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -36,6 +37,9 @@ function MiniPlaylistCard({
   reorderSortingCriteria,
   isCurrentTrack,
   viewportCompact = false,
+  isLifted,
+  order,
+  layoutKey,
 }: {
   playlistImage: PlaylistImage;
   type: PLAYLIST_TYPES_TYPE;
@@ -45,6 +49,9 @@ function MiniPlaylistCard({
   isCurrentTrack: boolean;
   /** Shorter viewports (e.g. 1080p): narrower strip tiles + less vertical lift */
   viewportCompact?: boolean;
+  isLifted: boolean;
+  order: number | undefined;
+  layoutKey: string;
 }) {
   const { removeImagesFromPlaylist, playlistImagesTimeSet, updateImageTime } = usePlaylistStore(
     useShallow((s) => ({
@@ -55,6 +62,7 @@ function MiniPlaylistCard({
   );
   const imagesMap = useImagesStore((s) => s.imagesMap);
   const isOnScreen = useLiveWallpaperStore((s) => s.displaysByImage.has(playlistImage.image_id));
+  const isSelected = usePlaylistStore((s) => s.selectedIds.has(playlistImage.image_id));
   const reduceMotion = useReducedMotion();
   const openContextMenu = useContextMenuStore((s) => s.open);
   const monitorsList = useMonitorStore((s) => s.monitorsList);
@@ -69,26 +77,11 @@ function MiniPlaylistCard({
   const rawThumb = imageInfo ? getThumbnailSrc(imageInfo) : "";
   const imageSrc = rawThumb.trim() ? rawThumb : undefined;
 
-  const sortableData = useMemo<DragSourceData>(
-    () => ({
-      type: "playlist-item",
-      imageId: playlistImage.image_id,
-      insertIndex: index,
-    }),
-    [playlistImage.image_id, index],
+  const dragData = useMemo<DragSourceData>(
+    () => ({ type: "playlist-item", imageId: playlistImage.image_id }),
+    [playlistImage.image_id],
   );
-  const {
-    ref: sortableRef,
-    targetRef,
-    isDragging,
-  } = useSortable({
-    id: playlistImage.image_id,
-    index,
-    /** Shared sortable group so indices ↔ neighbours ; pairs with strip droppable Lowest priority. */
-    group: "playlist-edit-strip",
-    data: sortableData,
-    collisionPriority: CollisionPriority.Normal,
-  });
+  const { ref: dragRef } = useDraggable({ id: `strip-${playlistImage.image_id}`, data: dragData });
 
   const day = daysOfWeek[index] ?? "";
   const text = isLast === undefined && index < 6 ? `${day}-Sunday` : day;
@@ -98,8 +91,27 @@ function MiniPlaylistCard({
   };
 
   const handleContextMenu = (e: React.MouseEvent) => {
-    const items = buildPlaylistCardMenuItems(playlistImage, playlistImage.image_id, monitorsList);
-    openContextMenu(e, items);
+    if (!isSelected) selectStripImage(playlistImage.image_id, false);
+    openContextMenu(e, buildPlaylistCardMenuItems(monitorsList));
+  };
+
+  const isOnControl = (e: React.SyntheticEvent) =>
+    (e.target as Element).closest("button, input") !== null;
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (isOnControl(e)) return;
+    selectStripImage(playlistImage.image_id, e.ctrlKey || e.metaKey);
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    if (isOnControl(e) || e.ctrlKey || e.metaKey) return;
+    void playFromImage(playlistImage.image_id);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || isOnControl(e)) return;
+    e.preventDefault();
+    void playFromImage(playlistImage.image_id);
   };
 
   const reOrderDebounced = useDebounceCallback(() => {
@@ -155,7 +167,7 @@ function MiniPlaylistCard({
     <button
       type="button"
       onClick={onRemove}
-      className="neo-remove-btn absolute right-0 top-0 cursor-default rounded-[var(--wp-radius-sm)] opacity-0 transition-all hover:bg-error hover:opacity-100 group-hover:opacity-100"
+      className="neo-remove-btn absolute right-0 top-0 z-10 cursor-default rounded-[var(--wp-radius-sm)] opacity-0 transition-all hover:bg-error hover:opacity-100 group-hover:opacity-100"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -180,93 +192,112 @@ function MiniPlaylistCard({
   const liftPx = viewportCompact ? 8 : 12;
 
   return (
-    <LazyMotion features={domAnimation}>
+    <m.div
+      layout="position"
+      layoutDependency={layoutKey}
+      data-strip-slot={playlistImage.image_id}
+      style={{ order }}
+      initial={reduceMotion ? false : { opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.8, width: 0, overflowX: "clip" }}
+      transition={reduceMotion ? { duration: 0 } : STRIP_TRANSITION}
+      ref={dragRef}
+      className={cn("shrink-0", isLifted && "invisible absolute **:transition-none!")}
+      aria-label={imageName}
+      onKeyDown={handleKeyDown}
+    >
+      {/* Y-lift here (not CSS translate): layout + dnd-kit also use transform on the outer node; Framer animates y reliably on a child. */}
       <m.div
-        layout="position"
-        key={playlistImage.image_id}
+        animate={{ y: isCurrentTrack ? -liftPx : 0 }}
         transition={{
-          layout: { duration: 0.25, ease: [0.25, 1, 0.5, 1] },
+          y: {
+            duration: reduceMotion ? 0 : 0.28,
+            ease: [0.22, 1, 0.36, 1],
+          },
         }}
-        ref={sortableRef}
-        className="shrink-0"
       >
-        {/* Y-lift here (not CSS translate): layout + dnd-kit also use transform on the outer node; Framer animates y reliably on a child. */}
-        <m.div
-          animate={{ y: isCurrentTrack ? -liftPx : 0 }}
-          transition={{
-            y: {
-              duration: reduceMotion ? 0 : 0.28,
-              ease: [0.22, 1, 0.36, 1],
-            },
-          }}
+        <Card
+          elevation={0}
+          className={cardClass}
+          onClick={handleClick}
+          onDoubleClick={handleDoubleClick}
+          onContextMenu={handleContextMenu}
+          aria-selected={isSelected}
+          aria-current={isCurrentTrack ? "true" : undefined}
+          data-active-playlist-item={isCurrentTrack ? "true" : undefined}
+          data-playlist-image-id={playlistImage.image_id}
+          title={isOnScreen ? "Current wallpaper" : undefined}
         >
-          <Card
-            ref={targetRef}
-            elevation={0}
-            className={`${cardClass}${isDragging ? " opacity-50" : ""}`}
-            onContextMenu={handleContextMenu}
-            aria-current={isCurrentTrack ? "true" : undefined}
-            data-active-playlist-item={isCurrentTrack ? "true" : undefined}
-            data-playlist-image-id={playlistImage.image_id}
-            title={isOnScreen ? "Current wallpaper" : undefined}
+          {removeButton}
+          <div
+            className={cn(
+              "relative overflow-hidden",
+              hasCaption ? "rounded-t-[var(--wp-radius-md)]" : "rounded-[var(--wp-radius-md)]",
+            )}
           >
-            {removeButton}
-            <div className="overflow-hidden">
-              {imageSrc ? (
-                <img
-                  src={imageSrc}
-                  alt={imageName}
-                  className={imgClass}
-                  ref={imageRef}
-                  loading="lazy"
-                />
-              ) : (
-                <div
-                  className={`${imgClass} bg-base-300 flex items-center justify-center text-2xs font-semibold uppercase text-faint`}
-                  aria-hidden
-                >
-                  {imageInfo?.media_type === "web"
-                    ? "web"
-                    : imageInfo?.media_type === "video"
-                      ? "video"
-                      : "—"}
-                </div>
+            {imageSrc ? (
+              <img
+                src={imageSrc}
+                alt={imageName}
+                className={imgClass}
+                ref={imageRef}
+                loading="lazy"
+                draggable={false}
+              />
+            ) : (
+              <div
+                className={`${imgClass} bg-base-300 flex items-center justify-center text-2xs font-semibold uppercase text-faint`}
+                aria-hidden
+              >
+                {imageInfo?.media_type === "web"
+                  ? "web"
+                  : imageInfo?.media_type === "video"
+                    ? "video"
+                    : "—"}
+              </div>
+            )}
+            <div
+              data-selected={isSelected}
+              className="pointer-events-none absolute inset-0 bg-primary opacity-0 transition-opacity data-[selected=true]:opacity-45"
+              aria-hidden
+            />
+            <p className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-base-content/75 px-2 py-1 text-xs font-medium text-base-100 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+              {imageName}
+            </p>
+          </div>
+
+          {/* Polaroid-style caption below the image */}
+          {type === "time_of_day" && (
+            <div className={captionClass}>
+              <input
+                type="time"
+                value={localTime}
+                className="input input-xs w-full text-center invalid:bg-error focus:outline-hidden"
+                onChange={(e) => setLocalTime(e.currentTarget.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.currentTarget.blur();
+                  }
+                }}
+                onBlur={commitTime}
+              />
+              {isInvalid && (
+                <span className="text-2xs font-semibold italic text-error leading-tight">
+                  Duplicate time
+                </span>
               )}
             </div>
-
-            {/* Polaroid-style caption below the image */}
-            {type === "time_of_day" && (
-              <div className={captionClass}>
-                <input
-                  type="time"
-                  value={localTime}
-                  className="input input-xs w-full text-center invalid:bg-error focus:outline-hidden"
-                  onChange={(e) => setLocalTime(e.currentTarget.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.currentTarget.blur();
-                    }
-                  }}
-                  onBlur={commitTime}
-                />
-                {isInvalid && (
-                  <span className="text-2xs font-semibold italic text-error leading-tight">
-                    Duplicate time
-                  </span>
-                )}
-              </div>
-            )}
-            {type === "day_of_week" && (
-              <div className={captionClass}>
-                <span className="w-full truncate text-center text-2xs font-bold uppercase tracking-wide text-base-content">
-                  {text}
-                </span>
-              </div>
-            )}
-          </Card>
-        </m.div>
+          )}
+          {type === "day_of_week" && (
+            <div className={captionClass}>
+              <span className="w-full truncate text-center text-2xs font-bold uppercase tracking-wide text-base-content">
+                {text}
+              </span>
+            </div>
+          )}
+        </Card>
       </m.div>
-    </LazyMotion>
+    </m.div>
   );
 }
 

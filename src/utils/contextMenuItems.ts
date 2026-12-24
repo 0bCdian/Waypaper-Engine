@@ -1,6 +1,6 @@
 import type { MenuItem } from "../stores/contextMenuStore";
 import type { rendererImage } from "../types/rendererTypes";
-import type { Monitor, PlaylistImage, Folder, Image } from "../../electron/daemon-go-types";
+import type { Monitor, Folder, Image } from "../../electron/daemon-go-types";
 import { useImagesStore } from "../stores/images";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImageDetailStore } from "../stores/imageDetailStore";
@@ -11,7 +11,9 @@ import openImagesStore from "../hooks/useOpenImages";
 import { notifyWallpaperApplyFailed } from "./daemonUserFacingError";
 import { buildWallpaperSubmenu } from "./sharedContextMenuHelpers";
 import { useToastStore } from "../stores/toastStore";
-import { clearGallerySelection, moveItems, openFolder } from "./folderNavigation";
+import { clearGallerySelection, moveItems, openFolder, selectedStripIds } from "./folderNavigation";
+import { canPlayFromImage, playFromImage } from "./applyWallpaper";
+import { movePlaylistImages } from "./playlistStripReorder";
 import { daemonClient } from "@/client";
 
 async function exportWallpapersFromRenderer(images: rendererImage[]) {
@@ -284,55 +286,55 @@ export function buildImageMenuItems(
   ];
 }
 
-export function buildPlaylistCardMenuItems(
-  playlistImage: PlaylistImage,
-  imageId: number,
-  monitors: Monitor[],
-): MenuItem[] {
-  const items: MenuItem[] = [
+export function buildPlaylistCardMenuItems(monitors: Monitor[]): MenuItem[] {
+  const ids = selectedStripIds();
+  const count = ids.length > 1 ? ` ${ids.length} images` : "";
+  const moveTo = (label: string, insertAt: number): MenuItem => ({
+    type: "action",
+    label,
+    onClick: () => {
+      const { playlist, movePlaylistArrayOrder } = usePlaylistStore.getState();
+      movePlaylistArrayOrder(
+        movePlaylistImages(
+          playlist.images,
+          new Set(ids),
+          insertAt,
+          playlist.configuration.type === "time_of_day",
+        ),
+      );
+    },
+  });
+
+  const single: MenuItem[] = [
+    {
+      type: "action",
+      label: canPlayFromImage() ? "Play from here" : "Set as wallpaper",
+      shortcut: "Enter",
+      onClick: () => void playFromImage(ids[0]!),
+    },
     {
       type: "submenu",
       label: "Set on",
       children: buildWallpaperSubmenu(monitors, (monitor, mode) => {
-        void daemonClient.setWallpaper(imageId, monitor, mode).catch(notifyWallpaperApplyFailed);
+        void daemonClient.setWallpaper(ids[0]!, monitor, mode).catch(notifyWallpaperApplyFailed);
       }),
     },
-    {
-      type: "action",
-      label: "Move to top",
-      onClick: () => {
-        const { playlist, movePlaylistArrayOrder } = usePlaylistStore.getState();
-        const idx = playlist.images.findIndex((img) => img.image_id === playlistImage.image_id);
-        if (idx <= 0) return;
-        const newArr = [...playlist.images];
-        newArr.unshift(...newArr.splice(idx, 1));
-        movePlaylistArrayOrder(newArr);
-      },
-    },
-    {
-      type: "action",
-      label: "Move to bottom",
-      onClick: () => {
-        const { playlist, movePlaylistArrayOrder } = usePlaylistStore.getState();
-        const idx = playlist.images.findIndex((img) => img.image_id === playlistImage.image_id);
-        if (idx < 0 || idx === playlist.images.length - 1) return;
-        const newArr = [...playlist.images];
-        newArr.push(...newArr.splice(idx, 1));
-        movePlaylistArrayOrder(newArr);
-      },
-    },
+    { type: "separator" },
+  ];
+
+  return [
+    ...(ids.length === 1 ? single : []),
+    moveTo("Move to start", 0),
+    moveTo("Move to end", Infinity),
     { type: "separator" },
     {
       type: "action",
-      label: "Remove from playlist",
+      label: `Remove${count || " from playlist"}`,
+      shortcut: "Del",
       danger: true,
-      onClick: () => {
-        usePlaylistStore.getState().removeImagesFromPlaylist(new Set([playlistImage.image_id]));
-      },
+      onClick: () => usePlaylistStore.getState().removeImagesFromPlaylist(new Set(ids)),
     },
   ];
-
-  return items;
 }
 
 export function buildGalleryMenuItems(): MenuItem[] {
