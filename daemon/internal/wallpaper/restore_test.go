@@ -273,3 +273,21 @@ func TestRestore_RewritesMonitorStateBackend(t *testing.T) {
 		assert.Equal(t, 1, saved[name].ImageID, "monitor %s image should be preserved", name)
 	}
 }
+
+func TestRestore_WithoutActiveBackendDoesNothing(t *testing.T) {
+	reg := &testutil.MockRegistry{ActiveFn: func() backend.Backend { return nil }}
+	mss := &testutil.MockMonitorStateStore{
+		GetAllFn: func(context.Context) ([]store.MonitorState, error) {
+			return []store.MonitorState{{MonitorName: "A", ImageID: 1, ImagePath: "/a.png"}}, nil
+		},
+	}
+	mm := &testutil.MockMonitorManager{
+		GetMonitorsFn: func(context.Context) ([]monitor.Monitor, error) {
+			return []monitor.Monitor{{Name: "A"}}, nil
+		},
+	}
+
+	assert.NotPanics(t, func() {
+		wallpaper.Restore(context.Background(), mss, &testutil.MockStateStore{}, reg, &testutil.MockConfigManager{}, mm, &testutil.MockImageStore{}, nil, nil)
+	})
+}
