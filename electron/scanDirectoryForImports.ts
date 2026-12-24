@@ -1,8 +1,10 @@
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../shared/mediaExtensions";
 
-const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg"]);
-const VIDEO_EXTENSIONS = new Set([".mp4", ".webm", ".mkv", ".avi", ".mov"]);
+const MEDIA_EXTENSIONS = new Set(
+  [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS].map((ext) => `.${ext}`),
+);
 
 const WEB_MANIFEST_NAMES = new Set(["waypaper.json", "project.json"]);
 
@@ -55,7 +57,7 @@ export async function scanDirectoryForImports(
           await scan(fullPath);
         } else if (stats.isFile()) {
           const ext = fileExtLower(entry);
-          if (IMAGE_EXTENSIONS.has(ext) || VIDEO_EXTENSIONS.has(ext)) {
+          if (MEDIA_EXTENSIONS.has(ext)) {
             mediaFiles.push(fullPath);
           }
         }

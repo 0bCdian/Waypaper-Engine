@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { openFileAction } from "../../shared/types";
+import { useToastStore } from "../stores/toastStore";
 import { useFoldersStore } from "../stores/foldersStore";
 import { notifyWebWallpaperImportFailed } from "../utils/daemonUserFacingError";
 import { logger } from "../utils/logger";
@@ -102,6 +103,8 @@ const openImagesStore = create<State & Actions>((set, get) => ({
       result = await scanDirectory(dirPath);
     } catch (error) {
       logger.error("useOpenImages: scanDirectory failed for", dirPath, error);
+      const name = dirPath.slice(dirPath.lastIndexOf("/") + 1);
+      useToastStore.getState().addToast(`Can't import ${name}`, "error");
       return;
     }
     const webRoots = result.webRoots ?? [];

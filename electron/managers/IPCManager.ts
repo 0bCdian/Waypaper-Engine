@@ -20,6 +20,7 @@ import { logger } from "../logger";
 import type { Image } from "../daemon-go-types";
 import type { DaemonRequest } from "../ipc-types";
 import { scanDirectoryForImports } from "../scanDirectoryForImports";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../shared/mediaExtensions";
 import {
   buildShaderMultipassWebWallpaperFiles,
   buildShaderWebWallpaperFiles,
@@ -188,7 +189,7 @@ export class IPCManager {
             filters: [
               {
                 name: "Images",
-                extensions: ["jpg", "jpeg", "png", "gif", "bmp", "webp", "svg"],
+                extensions: IMAGE_EXTENSIONS,
               },
               { name: "All Files", extensions: ["*"] },
             ],
@@ -200,7 +201,7 @@ export class IPCManager {
             filters: [
               {
                 name: "Videos",
-                extensions: ["mp4", "webm", "mkv", "avi", "mov"],
+                extensions: VIDEO_EXTENSIONS,
               },
               { name: "All Files", extensions: ["*"] },
             ],
@@ -692,12 +693,11 @@ export class IPCManager {
   }
 
   private async downloadToTemp(url: string, prefix = "download"): Promise<string> {
-    const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"]);
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Download failed: ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
     const [rawExt = ""] = url.slice(url.lastIndexOf(".")).toLowerCase().split("?");
-    const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
+    const ext = IMAGE_EXTENSIONS.includes(rawExt.slice(1)) ? rawExt : ".jpg";
     const tmpPath = join(tmpdir(), `${prefix}-${randomUUID()}${ext}`);
     await writeFile(tmpPath, buf);
     return tmpPath;

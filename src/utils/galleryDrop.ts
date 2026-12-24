@@ -3,20 +3,12 @@ import { useFoldersStore } from "../stores/foldersStore";
 import { notifyWebWallpaperImportFailed } from "./daemonUserFacingError";
 import { logger } from "./logger";
 import { isLibraryFile } from "./wallpaperFiles";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../shared/mediaExtensions";
 import { daemonClient } from "@/client";
 
-const IMAGE_EXTENSIONS = new Set([
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".gif",
-  ".webp",
-  ".bmp",
-  ".svg",
-  ".tiff",
-  ".tif",
-]);
-const VIDEO_EXTENSIONS = new Set([".mp4", ".webm", ".mkv", ".avi", ".mov"]);
+const MEDIA_EXTENSIONS = new Set(
+  [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS].map((ext) => `.${ext}`),
+);
 
 function fileBasename(filePath: string): string {
   const i = Math.max(filePath.lastIndexOf("/"), filePath.lastIndexOf("\\"));
@@ -37,7 +29,7 @@ function classifyDroppedPath(filePath: string): {
   if (base === "waypaper.json" || base === "project.json") return { kind: "manifest" };
   const dot = filePath.lastIndexOf(".");
   const ext = dot >= 0 ? filePath.slice(dot).toLowerCase() : "";
-  if (IMAGE_EXTENSIONS.has(ext) || VIDEO_EXTENSIONS.has(ext)) return { kind: "media" };
+  if (MEDIA_EXTENSIONS.has(ext)) return { kind: "media" };
   if (ext === ".json") return { kind: "shadertoy" };
   return { kind: "other" };
 }
@@ -113,7 +105,7 @@ export async function importMediaDrop(
     });
   }
   if (mediaPaths.length > 0) {
-    await daemonClient.importImages(mediaPaths);
+    await daemonClient.importImages(mediaPaths, folderId);
   }
   for (const p of otherPaths) {
     void openImagesStore.getState().importDroppedDirectory(p);
@@ -121,6 +113,7 @@ export async function importMediaDrop(
 }
 
 export async function downloadAndImportUrls(urls: string[]): Promise<void> {
+  const folderId = useFoldersStore.getState().currentFolderId ?? undefined;
   const results = await Promise.all(
     urls.map(async (url) => {
       try {
@@ -133,6 +126,6 @@ export async function downloadAndImportUrls(urls: string[]): Promise<void> {
   );
   const downloadedPaths = results.filter((p): p is string => p !== null);
   if (downloadedPaths.length > 0) {
-    await daemonClient.importImages(downloadedPaths);
+    await daemonClient.importImages(downloadedPaths, folderId);
   }
 }
