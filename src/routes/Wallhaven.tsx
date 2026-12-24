@@ -7,6 +7,7 @@ import {
   type WallhavenCategory,
   type WallhavenPurity,
   type WallhavenSorting,
+  type WallhavenTopRange,
   type WallhavenScrollMode,
   type WallhavenWallpaper,
   WALLHAVEN_RATIO_GROUPS,
@@ -37,7 +38,23 @@ const SORTING_OPTIONS: { value: WallhavenSorting; label: string }[] = [
   { value: "views", label: "Views" },
   { value: "favorites", label: "Favorites" },
   { value: "toplist", label: "Top List" },
+  { value: "hot", label: "Hot" },
 ];
+
+const ORDERABLE_SORTINGS: WallhavenSorting[] = ["date_added", "relevance", "views", "favorites"];
+
+const TOP_RANGES: { value: WallhavenTopRange; label: string }[] = [
+  { value: "1d", label: "Last Day" },
+  { value: "3d", label: "Last 3 Days" },
+  { value: "1w", label: "Last Week" },
+  { value: "1M", label: "Last Month" },
+  { value: "3M", label: "Last 3 Months" },
+  { value: "6M", label: "Last 6 Months" },
+  { value: "1y", label: "Last Year" },
+];
+
+const SELECT_CLASS =
+  "select select-sm w-auto shrink-0 rounded-[var(--wp-radius-md)] border-transparent bg-[var(--wp-control)] text-xs font-semibold";
 
 const CATEGORIES: { value: WallhavenCategory; label: string }[] = [
   { value: "general", label: "General" },
@@ -70,6 +87,8 @@ function WallhavenPage() {
     toggleCategory,
     togglePurity,
     setSorting,
+    setOrder,
+    setTopRange,
     setPage,
     search,
     loadNextPage,
@@ -102,6 +121,8 @@ function WallhavenPage() {
       toggleCategory: s.toggleCategory,
       togglePurity: s.togglePurity,
       setSorting: s.setSorting,
+      setOrder: s.setOrder,
+      setTopRange: s.setTopRange,
       setPage: s.setPage,
       search: s.search,
       loadNextPage: s.loadNextPage,
@@ -352,7 +373,7 @@ function WallhavenPage() {
           <div className="flex min-w-0 flex-[1_1_44rem] flex-wrap items-center justify-center gap-2">
             <select
               aria-label="Sort"
-              className="select select-sm w-auto shrink-0 rounded-[var(--wp-radius-md)] border-transparent bg-[var(--wp-control)] text-xs font-semibold"
+              className={SELECT_CLASS}
               value={filters.sorting}
               onChange={(e) => {
                 const sorting = e.target.value as WallhavenSorting;
@@ -365,6 +386,49 @@ function WallhavenPage() {
                 </option>
               ))}
             </select>
+
+            {ORDERABLE_SORTINGS.includes(filters.sorting) && (
+              <button
+                type="button"
+                className="btn btn-sm btn-square btn-control rounded-[var(--wp-radius-md)]"
+                aria-label={filters.order === "desc" ? "Descending" : "Ascending"}
+                title={filters.order === "desc" ? "Descending" : "Ascending"}
+                onClick={() =>
+                  applyFilter(() => setOrder(filters.order === "desc" ? "asc" : "desc"))
+                }
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={cn("size-4", filters.order === "asc" && "rotate-180")}
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M6 13l6 6 6-6" />
+                </svg>
+              </button>
+            )}
+
+            {filters.sorting === "toplist" && (
+              <select
+                aria-label="Top list period"
+                className={SELECT_CLASS}
+                value={filters.topRange}
+                onChange={(e) => {
+                  const topRange = e.target.value as WallhavenTopRange;
+                  applyFilter(() => setTopRange(topRange));
+                }}
+              >
+                {TOP_RANGES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <div className="flex shrink-0 items-center">
               <button
@@ -422,7 +486,7 @@ function WallhavenPage() {
 
             <form
               onSubmit={handleSearchSubmit}
-              className="neo-rs-control-wrapper flex min-h-10 min-w-0 flex-[1_1_14rem] items-center rounded-[var(--wp-radius-lg)] border border-base-content/15 bg-stage focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100"
+              className="neo-rs-control-wrapper flex min-h-10 min-w-0 flex-[1_1_10rem] items-center rounded-[var(--wp-radius-lg)] border border-base-content/15 bg-stage focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-1 focus-within:ring-offset-base-100"
             >
               <svg
                 className="neo-search-inline-icon ml-3 size-4 shrink-0 text-faint"

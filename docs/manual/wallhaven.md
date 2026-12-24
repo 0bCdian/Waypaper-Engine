@@ -31,7 +31,9 @@ Type what you'd type on Wallhaven and press Enter. `#tag` becomes a required tag
 | --- | --- |
 | Category | General, Anime, People (all on by default) |
 | Purity | SFW (default), Sketchy, NSFW (needs an API key) |
-| Sort | Date Added, Relevance, Random, Views, Favorites, Top List |
+| Sort | Date Added, Relevance, Random, Views, Favorites, Top List, Hot |
+| Direction | Descending or ascending, for Date Added, Relevance, Views and Favorites |
+| Period | Last day to last year, for Top List |
 | Ratio | Wide (16x9, 16x10), Ultrawide (21x9, 32x9, 48x9), Portrait (9x16, 10x16), Square (1x1, 3x2, 4x3, 5x4); any combination |
 | Color | One of Wallhaven's fixed swatches; the x clears it |
 

@@ -96,6 +96,19 @@ describe("wallhavenStore paging", () => {
     expect(ids(store.getState().results)).toEqual(["p5"]);
   });
 
+  it("sends the direction, and the period only for the top list", async () => {
+    const store = await loadStore();
+    store.setState({ requestsPerPage: 1 });
+    store.getState().setOrder("asc");
+    store.getState().setTopRange("1w");
+    await store.getState().search();
+    expect(search.mock.lastCall?.[0]).toMatchObject({ order: "asc" });
+    expect(search.mock.lastCall?.[0]).not.toHaveProperty("topRange");
+    store.getState().setSorting("toplist");
+    await store.getState().search();
+    expect(search.mock.lastCall?.[0]).toMatchObject({ sorting: "toplist", topRange: "1w" });
+  });
+
   it("continues infinite scroll after a combined page, even when the next one is cached", async () => {
     const store = await loadStore();
     await openPage(store, 2);

@@ -61,7 +61,11 @@ export type WallhavenSorting =
   | "random"
   | "views"
   | "favorites"
-  | "toplist";
+  | "toplist"
+  | "hot";
+
+export type WallhavenOrder = "desc" | "asc";
+export type WallhavenTopRange = "1d" | "3d" | "1w" | "1M" | "3M" | "6M" | "1y";
 
 export type WallhavenScrollMode = "paginated" | "infinite";
 
@@ -140,6 +144,8 @@ interface WallhavenFilters {
   categories: Record<WallhavenCategory, boolean>;
   purity: Record<WallhavenPurity, boolean>;
   sorting: WallhavenSorting;
+  order: WallhavenOrder;
+  topRange: WallhavenTopRange;
   page: number;
   ratios: string[];
   color: string | null;
@@ -156,6 +162,8 @@ function buildCacheKey(filters: WallhavenFilters): string {
     c: filters.categories,
     p: filters.purity,
     s: filters.sorting,
+    o: filters.order,
+    t: filters.topRange,
     r: filters.ratios,
     col: filters.color,
   });
@@ -195,6 +203,8 @@ interface WallhavenActions {
   toggleCategory: (cat: WallhavenCategory) => void;
   togglePurity: (pur: WallhavenPurity) => void;
   setSorting: (sorting: WallhavenSorting) => void;
+  setOrder: (order: WallhavenOrder) => void;
+  setTopRange: (topRange: WallhavenTopRange) => void;
   setPage: (page: number) => void;
   setRequestsPerPage: (count: number) => void;
   search: () => Promise<void>;
@@ -244,6 +254,7 @@ function buildSearchParams(filters: WallhavenFilters, page: number): Record<stri
     categories: buildCategoryString(filters.categories),
     purity: buildPurityString(filters.purity),
     sorting: filters.sorting,
+    order: filters.order,
     page: String(page),
   };
   const query = preprocessQuery(filters.query);
@@ -252,6 +263,7 @@ function buildSearchParams(filters: WallhavenFilters, page: number): Record<stri
     (label) => WALLHAVEN_RATIO_GROUPS.find((g) => g.label === label)?.ratios ?? [],
   );
   if (ratios.length > 0) params.ratios = ratios.join(",");
+  if (filters.sorting === "toplist") params.topRange = filters.topRange;
   if (filters.color) params.colors = filters.color;
   return params;
 }
@@ -265,6 +277,8 @@ const defaultFilters: WallhavenFilters = {
   categories: { general: true, anime: true, people: true },
   purity: { sfw: true, sketchy: false, nsfw: false },
   sorting: "date_added",
+  order: "desc",
+  topRange: "1M",
   page: 1,
   ratios: [],
   color: null,
@@ -415,6 +429,30 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
   setSorting: (sorting) =>
     set((s) => {
       const newFilters = { ...s.filters, sorting, page: 1 };
+      return {
+        filters: newFilters,
+        cacheKey: buildCacheKey(newFilters),
+        infiniteResults: [],
+        infiniteHighestPage: 0,
+        selectedWallpapers: new Set(),
+      };
+    }),
+
+  setOrder: (order) =>
+    set((s) => {
+      const newFilters = { ...s.filters, order, page: 1 };
+      return {
+        filters: newFilters,
+        cacheKey: buildCacheKey(newFilters),
+        infiniteResults: [],
+        infiniteHighestPage: 0,
+        selectedWallpapers: new Set(),
+      };
+    }),
+
+  setTopRange: (topRange) =>
+    set((s) => {
+      const newFilters = { ...s.filters, topRange, page: 1 };
       return {
         filters: newFilters,
         cacheKey: buildCacheKey(newFilters),
