@@ -59,10 +59,6 @@ Section patches (`app`, `daemon`, `monitors`, `wallhaven`) aren't range-checked.
 | `log_max_backups` | `3` | Rotated files to keep (> 0). |
 | `compositor` | `"auto"` | `auto`, `wayland`, `x11`. `auto` detects from the session environment. |
 
-::: tip
-The `waypaper-daemon` CLI always uses the default socket path. If you change `socket_path`, use `curl --unix-socket`. See [Paths & files](/reference/paths).
-:::
-
 ## `[backend]`
 
 Which setter is active ([Backends](/manual/backends)).

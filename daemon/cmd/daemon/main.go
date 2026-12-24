@@ -39,7 +39,7 @@ func run() error {
 	return rootCmd.Execute()
 }
 
-func startDaemon(configPath string, logLevel string) error {
+func startDaemon(logLevel string) error {
 	lp := lockPath
 	if lp == "" {
 		lp = system.DefaultLockPath()
@@ -54,9 +54,7 @@ func startDaemon(configPath string, logLevel string) error {
 		}
 	}()
 
-	if configPath == "" {
-		configPath = system.DefaultConfigPath()
-	}
+	configPath := resolveConfigPath()
 	cfg, err := config.NewViperManager(configPath)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)

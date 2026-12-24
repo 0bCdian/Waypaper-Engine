@@ -12,15 +12,16 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"waypaper-engine/daemon/internal/config"
 	"waypaper-engine/daemon/internal/system"
 )
 
+var configPath string
 var jsonOutput bool
 var lockPath string
 
 // buildCLI creates the root command and subcommands.
 func buildCLI() *cobra.Command {
-	var configPath string
 	var logLevel string
 
 	rootCmd := &cobra.Command{
@@ -34,7 +35,7 @@ playlists, images, monitors, and configuration.
 Run without a subcommand to start the daemon. Use subcommands to interact
 with a running daemon instance.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return startDaemon(configPath, logLevel)
+			return startDaemon(logLevel)
 		},
 	}
 
@@ -43,7 +44,7 @@ with a running daemon instance.`,
 	rootCmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "output raw compact JSON (for scripting)")
 	rootCmd.PersistentFlags().StringVar(&lockPath, "lock-path", "", "override PID lock file path (for testing)")
 	// Daemon lifecycle commands.
-	rootCmd.AddCommand(buildStartCmd(&configPath, &logLevel))
+	rootCmd.AddCommand(buildStartCmd(&logLevel))
 	rootCmd.AddCommand(buildStopCmd())
 	rootCmd.AddCommand(buildStatusCmd())
 	rootCmd.AddCommand(buildVersionCmd())
@@ -69,12 +70,12 @@ with a running daemon instance.`,
 
 // --- Daemon lifecycle commands ---
 
-func buildStartCmd(configPath *string, logLevel *string) *cobra.Command {
+func buildStartCmd(logLevel *string) *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
 		Short: "Start the daemon (default action)",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return startDaemon(*configPath, *logLevel)
+			return startDaemon(*logLevel)
 		},
 	}
 }
@@ -155,9 +156,19 @@ func buildPreviousCmd() *cobra.Command {
 
 // --- Shared HTTP helpers ---
 
+func resolveConfigPath() string {
+	if configPath == "" {
+		return system.DefaultConfigPath()
+	}
+	return configPath
+}
+
 // doRequest sends an HTTP request to the daemon's Unix socket.
 func doRequest(method, path string, body io.Reader) (*http.Response, error) {
-	socketPath := system.DefaultSocketPath()
+	socketPath, err := config.SocketPath(resolveConfigPath())
+	if err != nil {
+		return nil, err
+	}
 
 	client := &http.Client{
 		Transport: &http.Transport{
