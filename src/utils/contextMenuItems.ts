@@ -14,6 +14,7 @@ import { useToastStore } from "../stores/toastStore";
 import { clearGallerySelection, moveItems, openFolder, selectedStripIds } from "./folderNavigation";
 import { canPlayFromImage, playFromImage } from "./applyWallpaper";
 import { movePlaylistImages } from "./playlistStripReorder";
+import { copyImages, toFilesystemPath } from "./wallpaperFiles";
 import { daemonClient } from "@/client";
 
 async function exportWallpapersFromRenderer(images: rendererImage[]) {
@@ -48,11 +49,6 @@ function getParentFolderId(): number | null | undefined {
   const { currentFolderId, breadcrumbPath } = useFoldersStore.getState();
   if (currentFolderId === null) return undefined;
   return breadcrumbPath.at(-2)?.id ?? null;
-}
-
-function toFilesystemPath(path: string): string {
-  if (path?.startsWith("atom://")) return `/${path.slice("atom://".length)}`;
-  return path;
 }
 
 function getSelection(): { imageIds: number[]; folderIds: number[] } {
@@ -122,6 +118,15 @@ function moveToParentItems(imageIds: number[], folderIds: number[]): MenuItem[] 
   ];
 }
 
+function copyItem(imageIds: number[]): MenuItem {
+  return {
+    type: "action",
+    label: imageIds.length > 1 ? `Copy ${imageIds.length} images` : "Copy",
+    shortcut: "Ctrl+C",
+    onClick: () => void copyImages(imageIds),
+  };
+}
+
 function selectionItems(): MenuItem[] {
   const { imageIds, folderIds } = getSelection();
   const total = imageIds.length + folderIds.length;
@@ -172,7 +177,7 @@ function selectionItems(): MenuItem[] {
     ...moveToParentItems(imageIds, folderIds),
   );
   if (imageIds.length > 0) {
-    items.push({
+    items.push(copyItem(imageIds), {
       type: "action",
       label: "Export to folder…",
       onClick: () =>
@@ -269,6 +274,7 @@ export function buildImageMenuItems(
       onClick: () => useImageDetailStore.getState().open(image as unknown as Image),
     },
     { type: "action", label: "Rename", shortcut: "F2", onClick: onRename },
+    copyItem([image.id]),
     {
       type: "action",
       label: "Move to folder…",
@@ -326,6 +332,8 @@ export function buildPlaylistCardMenuItems(monitors: Monitor[]): MenuItem[] {
     ...(ids.length === 1 ? single : []),
     moveTo("Move to start", 0),
     moveTo("Move to end", Infinity),
+    { type: "separator" },
+    copyItem(ids),
     { type: "separator" },
     {
       type: "action",

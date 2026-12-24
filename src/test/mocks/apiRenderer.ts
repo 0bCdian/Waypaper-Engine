@@ -188,6 +188,9 @@ export function createMockAPI(): Window["API_RENDERER"] {
       failed: 0,
     }),
 
+    copyFiles: vi.fn().mockResolvedValue(undefined),
+    startFileDrag: vi.fn().mockResolvedValue(undefined),
+
     logToMain: vi.fn(),
   };
 }

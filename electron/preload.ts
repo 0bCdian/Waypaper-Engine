@@ -193,6 +193,11 @@ const electronAPI = {
     failed: number;
   }> => invokeWrapped("export-wallpapers-to-folder", items),
 
+  copyFiles: (paths: string[]) => invokeWrapped<void>("copy-files", paths),
+
+  startFileDrag: (payload: { paths: string[]; icon: string; scaleFactor: number }) =>
+    invokeWrapped<void>("start-file-drag", payload),
+
   // LOGGING
   logToMain: (
     level: "debug" | "info" | "warn" | "error",

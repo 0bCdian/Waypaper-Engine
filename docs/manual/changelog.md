@@ -4,6 +4,7 @@ User-facing changes, newest first. Downloads are on [GitHub Releases](https://gi
 
 ## Unreleased
 
+- Drag images out of the gallery or the playlist strip into other apps, or copy them with `Ctrl+C`.
 - The playlist strip works like the gallery: click and `Ctrl`+click to select, drag several at once, double-click to play from an image, hover for its name.
 - New endpoint `POST /playlists/{id}/jump` shows a given image of a running playlist.
 - Breaking for custom themes: CSS theme files no longer load. Themes in `~/.config/waypaper-engine/themes/` are now JSON and need a `category` of `light` or `dark`. See [Themes](/manual/themes).

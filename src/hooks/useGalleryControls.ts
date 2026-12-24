@@ -7,6 +7,7 @@ import { useImageDetailStore } from "../stores/imageDetailStore";
 import { useImagesStore } from "../stores/images";
 import { columnsAfterZoom, nextCardIndex } from "../utils/galleryGrid";
 import { deleteSelection } from "../utils/contextMenuItems";
+import { copyImages } from "../utils/wallpaperFiles";
 import { usePlaylistStore } from "../stores/playlist";
 import { clearGallerySelection, selectedStripIds } from "../utils/folderNavigation";
 import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
@@ -130,7 +131,12 @@ export function useGalleryControls(gridRef: RefObject<HTMLElement | null>) {
       const grid = gridRef.current;
       if (!grid || e.defaultPrevented || e.altKey || isBlocked()) return;
       const stripIds = selectedStripIds();
-      if (e.ctrlKey || e.metaKey) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "c") {
+        const ids = stripIds.length > 0 ? stripIds : [...useImagesStore.getState().selectedImages];
+        if (ids.length === 0 || isTyping(e.target) || getSelection()?.toString()) return;
+        e.preventDefault();
+        void copyImages(ids);
+      } else if (e.ctrlKey || e.metaKey) {
         if (!["+", "=", "-", "0"].includes(e.key)) return;
         e.preventDefault();
         const anchor =

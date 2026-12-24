@@ -7,6 +7,7 @@ import { useImagesStore } from "../stores/images";
 import { useFoldersStore } from "../stores/foldersStore";
 import { galleryHasActiveFilters } from "../utils/galleryFilterTokens";
 import { collectDroppedPaths, importMediaDrop, downloadAndImportUrls } from "../utils/galleryDrop";
+import { useDragStore } from "../stores/dragStore";
 import { useDropZone } from "../hooks/useDropZone";
 import { UrlImportWarningModal } from "./UrlImportWarningModal";
 import AddImagesCard from "./AddImagesCard";
@@ -92,6 +93,7 @@ function Gallery() {
   }, []);
 
   const { isDragging, handlers } = useDropZone(handleDrop);
+  const isDraggingOut = useDragStore((s) => s.isDraggingOut);
 
   const handleUrlImportConfirm = useCallback(
     (dontShowAgain: boolean) => {
@@ -154,7 +156,7 @@ function Gallery() {
   return (
     <div className="h-full flex flex-col overflow-hidden relative bg-stage" {...handlers}>
       <div className="relative z-[1] flex flex-1 min-h-0 flex-col overflow-hidden">
-        {isDragging && (
+        {isDragging && !isDraggingOut && (
           <div className="absolute inset-0 z-[200] flex items-center justify-center bg-base-300/80 backdrop-blur-sm pointer-events-none">
             <div className="flex flex-col items-center gap-4 p-8 rounded-xl border-2 border-dashed border-primary">
               <svg

@@ -13,6 +13,7 @@ import { useFoldersStore, getAllImageIdsInFolder } from "../stores/foldersStore"
 import { useImagesStore } from "../stores/images";
 import { usePlaylistStore } from "../stores/playlist";
 import DragStack from "./DragStack";
+import { useDragOut } from "../hooks/useDragOut";
 import { isInView, STACK_MAX_CARDS } from "../utils/dragStack";
 import { logger } from "../utils/logger";
 import { moveItems, selectedStripIds } from "../utils/folderNavigation";
@@ -116,6 +117,11 @@ function findInsertAt({ source, target, position }: Operation): number | null {
 const trackInsertion = ({ operation }: { operation: Operation }) =>
   useDragStore.getState().setInsertAt(findInsertAt(operation));
 
+function DragOut() {
+  useDragOut();
+  return null;
+}
+
 export default function AppDragDropProvider({ children }: { children: ReactNode }) {
   return (
     <DragDropProvider
@@ -159,6 +165,7 @@ export default function AppDragDropProvider({ children }: { children: ReactNode 
       {children}
       <DragOverlay dropAnimation={null}>{null}</DragOverlay>
       <DragStack />
+      <DragOut />
     </DragDropProvider>
   );
 }

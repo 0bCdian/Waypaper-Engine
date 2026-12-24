@@ -2,6 +2,7 @@ import openImagesStore from "../hooks/useOpenImages";
 import { useFoldersStore } from "../stores/foldersStore";
 import { notifyWebWallpaperImportFailed } from "./daemonUserFacingError";
 import { logger } from "./logger";
+import { isLibraryFile } from "./wallpaperFiles";
 import { daemonClient } from "@/client";
 
 const IMAGE_EXTENSIONS = new Set([
@@ -54,6 +55,7 @@ export function collectDroppedPaths(
   const otherPaths: string[] = [];
 
   function addPath(filePath: string) {
+    if (isLibraryFile(filePath)) return;
     const { kind } = classifyDroppedPath(filePath);
     if (kind === "media") mediaPaths.push(filePath);
     else if (kind === "manifest") manifestPaths.push(filePath);

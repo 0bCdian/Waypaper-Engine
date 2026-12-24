@@ -38,6 +38,7 @@ interface DragState {
   dragIds: number[];
   insertAt: number | null;
   stack: DragStackState | null;
+  isDraggingOut: boolean;
 
   setDragStart: (
     type: DragType,
@@ -55,6 +56,7 @@ export const useDragStore = create<DragState>()((set) => ({
   dragIds: [],
   insertAt: null,
   stack: null,
+  isDraggingOut: false,
 
   setDragStart: (type, ids, items, pointer) =>
     set({
