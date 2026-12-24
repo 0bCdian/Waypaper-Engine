@@ -218,6 +218,7 @@ interface WallhavenActions {
     wp: WallhavenWallpaper,
     monitor: string,
     mode: MonitorMode,
+    monitors?: string[],
   ) => Promise<void>;
   setScrollMode: (mode: WallhavenScrollMode) => void;
 
@@ -609,7 +610,7 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
     }
   },
 
-  downloadImportAndSet: async (wp, monitor, mode) => {
+  downloadImportAndSet: async (wp, monitor, mode, monitors) => {
     const { downloadingIds } = get();
     if (downloadingIds.has(wp.id)) return;
 
@@ -617,7 +618,7 @@ export const useWallhavenStore = create<WallhavenState & WallhavenActions>()((se
 
     try {
       const imageId = await downloadAndImportWallpaper(wp);
-      await daemonClient.setWallpaper(imageId, monitor, mode);
+      await daemonClient.setWallpaper(imageId, monitor, mode, monitors);
     } catch (err) {
       logger.error("Wallhaven download+set failed:", err);
       notifyWallpaperApplyFailed(err);

@@ -486,6 +486,7 @@ export class IPCManager {
           return await goDaemonClient.wallpaper.setRandomWallpaper(
             req.monitor || "*",
             req.mode || "individual",
+            req.monitors,
           );
 
         case "get_playlists":

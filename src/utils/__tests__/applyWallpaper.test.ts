@@ -3,7 +3,8 @@ import { useActivePlaylistStore } from "../../stores/activePlaylistStore";
 import { usePlaylistStore } from "../../stores/playlist";
 import { useToastStore } from "../../stores/toastStore";
 import type { ActivePlaylistInstance, Playlist } from "../../../electron/daemon-go-types";
-import { playFromImage } from "../applyWallpaper";
+import { applyToSelectedMonitors, playFromImage } from "../applyWallpaper";
+import { useMonitorStore } from "../../stores/monitors";
 
 const daemon = () => vi.mocked(window.API_RENDERER.goDaemon);
 
@@ -43,5 +44,18 @@ describe("playFromImage", () => {
     await playFromImage(1);
     expect(daemon().setWallpaper).not.toHaveBeenCalled();
     expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+});
+
+describe("applyToSelectedMonitors", () => {
+  it("sets the wallpaper on exactly the selected monitors", () => {
+    useMonitorStore.setState({
+      monitorSelection: { selectedMonitors: ["A", "B"], mode: "clone" },
+    });
+    daemon().setWallpaper.mockResolvedValue(undefined as never);
+
+    applyToSelectedMonitors(3);
+
+    expect(daemon().setWallpaper).toHaveBeenLastCalledWith(3, undefined, "clone", ["A", "B"]);
   });
 });

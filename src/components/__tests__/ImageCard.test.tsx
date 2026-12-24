@@ -193,8 +193,9 @@ describe("ImageCard", () => {
 
     expect(window.API_RENDERER.goDaemon.setWallpaper).toHaveBeenCalledWith(
       1,
-      "HDMI-A-1",
+      undefined,
       "individual",
+      ["HDMI-A-1"],
     );
   });
 

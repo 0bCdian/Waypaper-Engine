@@ -387,11 +387,11 @@ function PlaylistTrack() {
               title="Random Image"
               type="button"
               onClick={() => {
-                const monitor =
-                  monitorSelection.selectedMonitors.length === 1
-                    ? monitorSelection.selectedMonitors[0]
-                    : "*";
-                daemonClient.setRandomWallpaper(monitor, monitorSelection.mode);
+                daemonClient.setRandomWallpaper(
+                  undefined,
+                  monitorSelection.mode,
+                  monitorSelection.selectedMonitors,
+                );
               }}
               className={btnClass}
             >

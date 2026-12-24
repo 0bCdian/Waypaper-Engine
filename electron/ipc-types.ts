@@ -41,7 +41,10 @@ type DaemonOps = {
     req: { image_id: number; monitor?: string; mode?: MonitorMode; monitors?: string[] };
     res: WallpaperSetResult;
   };
-  random_wallpaper: { req: { monitor?: string; mode?: MonitorMode }; res: WallpaperSetResult };
+  random_wallpaper: {
+    req: { monitor?: string; mode?: MonitorMode; monitors?: string[] };
+    res: WallpaperSetResult;
+  };
 
   get_playlists: { req: {}; res: Playlist[] };
   get_playlist: { req: { id: number }; res: Playlist };
