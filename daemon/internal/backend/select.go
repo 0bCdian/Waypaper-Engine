@@ -5,19 +5,11 @@ import (
 	"fmt"
 	"strings"
 	"waypaper-engine/daemon/internal/config"
-	"waypaper-engine/daemon/internal/media"
 )
 
 func EnsureBackendForMedia(ctx context.Context, reg Registry, cfg config.ConfigManager, mediaType string) error {
 	mode := cfg.GetSelectionMode()
-	prio := cfg.GetAutoPriorities()
-	priorities := map[string][]string{
-		"image": prio.Image,
-		"video": prio.Video,
-		"web":   prio.Web,
-	}
-
-	targetName, err := PickBackend(reg, mode, mediaType, priorities)
+	targetName, err := PickBackend(reg, mode, mediaType, cfg.GetAutoPriorities())
 	if err != nil {
 		return err
 	}
@@ -33,7 +25,7 @@ func EnsureBackendForMedia(ctx context.Context, reg Registry, cfg config.ConfigM
 	return err
 }
 
-func PickBackend(reg Registry, mode string, mediaType string, priorities map[string][]string) (string, error) {
+func PickBackend(reg Registry, mode string, mediaType string, priorities config.AutoPriorities) (string, error) {
 	if mode != "auto" {
 		active := reg.Active()
 		if active == nil {
@@ -42,9 +34,8 @@ func PickBackend(reg Registry, mode string, mediaType string, priorities map[str
 		return active.Name(), nil
 	}
 
-	category := mediaCategoryKey(mediaType)
-	prio, ok := priorities[category]
-	if !ok || len(prio) == 0 {
+	category, prio := prioritiesForMedia(priorities, mediaType)
+	if len(prio) == 0 {
 		return "", fmt.Errorf("no priority list configured for media category %q", category)
 	}
 
@@ -64,14 +55,13 @@ func PickBackend(reg Registry, mode string, mediaType string, priorities map[str
 	return "", fmt.Errorf("no available backend supports %q media (tried: %s)", mediaType, strings.Join(prio, ", "))
 }
 
-func mediaCategoryKey(mediaType string) string {
-	mt := strings.ToLower(strings.TrimSpace(mediaType))
-	switch mt {
-	case string(media.MediaTypeVideo):
-		return "video"
-	case string(media.MediaTypeWeb):
-		return "web"
+func prioritiesForMedia(priorities config.AutoPriorities, mediaType string) (category string, names []string) {
+	switch KindForMedia(mediaType) {
+	case KindVideo:
+		return "video", priorities.Video
+	case KindWebWallpaper:
+		return "web", priorities.Web
 	default:
-		return "image"
+		return "image", priorities.Image
 	}
 }

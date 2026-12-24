@@ -42,8 +42,8 @@ func Apply(ctx context.Context, opts ApplyOpts) error {
 	opts.Mode = monitor.NormalizeMode(opts.Mode, len(opts.Monitors))
 
 	// Reject invalid requests before the gate so they never preempt an in-flight apply.
-	kind := mediaTypeToKind(opts.Image.MediaType)
-	if !supportsKind(opts.Backend.Capabilities(), kind) {
+	kind := backend.KindForMedia(opts.Image.MediaType)
+	if !backend.SupportsMedia(opts.Backend.Capabilities(), opts.Image.MediaType) {
 		return fmt.Errorf("%w: kind=%s backend=%s", ErrContentKindUnsupported, kind, opts.Backend.Name())
 	}
 	if len(opts.Monitors) == 0 {
@@ -54,7 +54,7 @@ func Apply(ctx context.Context, opts ApplyOpts) error {
 	// directory, so two concurrent applies of the same image must not split at once.
 	var backendErr error
 	err := withApplyGate(ctx, opts.Backend.Name(), func(gateCtx context.Context) error {
-		snap, err := buildApplySnapshot(opts, kind)
+		snap, err := buildApplySnapshot(opts)
 		if err != nil {
 			return err
 		}
@@ -144,24 +144,17 @@ func Apply(ctx context.Context, opts ApplyOpts) error {
 
 // buildApplySnapshot builds the Snapshot for the Apply flow.
 // The image is already resolved by the caller; no DB lookup or orphan detection needed.
-func buildApplySnapshot(opts ApplyOpts, kind backend.ContentKind) (backend.Snapshot, error) {
+func buildApplySnapshot(opts ApplyOpts) (backend.Snapshot, error) {
 	img := opts.Image
 
-	// For extend mode with static images and multiple monitors, split the image.
-	var splitPaths map[string]string
-	isExtend := opts.Mode == monitor.ModeExtend
-	if isExtend && kind == backend.KindStaticImage && len(opts.Monitors) > 1 && opts.Splitter != nil {
-		var splitErr error
-		splitPaths, splitErr = opts.Splitter.Split(img.Path, img.ID, opts.Monitors)
-		if splitErr != nil {
-			return backend.Snapshot{}, fmt.Errorf("split image: %w", splitErr)
-		}
+	splitPaths, err := splitForMode(img, opts.Mode, opts.Monitors, opts.Splitter)
+	if err != nil {
+		return backend.Snapshot{}, fmt.Errorf("split image: %w", err)
 	}
-	// Non-image extend degrades to clone (splitPaths remains nil).
 
 	var snap backend.Snapshot
 	for _, mon := range opts.Monitors {
-		content, err := buildApplyContent(img, kind, mon, splitPaths, opts.VideoAudioDefault)
+		content, err := buildContent(img, mon, splitPaths, opts.VideoAudioDefault)
 		if err != nil {
 			return backend.Snapshot{}, err
 		}
@@ -172,43 +165,6 @@ func buildApplySnapshot(opts ApplyOpts, kind backend.ContentKind) (backend.Snaps
 	}
 
 	return snap, nil
-}
-
-// buildApplyContent returns the Content for a single monitor in the Apply flow.
-func buildApplyContent(img *store.Image, kind backend.ContentKind, mon monitor.Monitor, splitPaths map[string]string, videoAudioDefault bool) (backend.Content, error) {
-	switch kind {
-	case backend.KindStaticImage:
-		path := img.Path
-		if splitPaths != nil {
-			if p, ok := splitPaths[mon.Name]; ok {
-				path = p
-			}
-		}
-		return backend.StaticImage{Path_: path}, nil
-
-	case backend.KindGIF:
-		return backend.GIF{Path_: img.Path}, nil
-
-	case backend.KindVideo:
-		return backend.Video{
-			Path_:        img.Path,
-			AudioEnabled: img.AudioEnabled && videoAudioDefault,
-		}, nil
-
-	case backend.KindWebWallpaper:
-		if img.WebMeta == nil {
-			return nil, fmt.Errorf("web wallpaper image %d has no web_meta", img.ID)
-		}
-		return backend.WebWallpaper{
-			ManifestPath:      img.WebMeta.ManifestPath,
-			PackageRoot:       img.WebMeta.PackageRoot,
-			Config:            MergedWallpaperConfigForImage(img),
-			ParallaxDirection: ParallaxDirectionOverrideFromImage(img),
-		}, nil
-
-	default:
-		return nil, fmt.Errorf("unsupported content kind %s", kind)
-	}
 }
 
 // sseWallpaperMediaType returns the SSE media_type string for wallpaper_changed events.

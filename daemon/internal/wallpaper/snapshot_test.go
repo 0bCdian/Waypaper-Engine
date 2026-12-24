@@ -576,3 +576,29 @@ func (f *failingImageStore) Count(context.Context) (int, error)           { retu
 func (f *failingImageStore) IsNameTaken(context.Context, string, int) (bool, error) {
 	return false, nil
 }
+
+func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "waypaper.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{}`), 0o644))
+	img := &store.Image{
+		ID:                       5,
+		Path:                     path,
+		MediaType:                "web",
+		WebMeta:                  &store.WebMeta{ManifestPath: path, WallpaperConfig: json.RawMessage(`{"speed":{"default":1}}`)},
+		WallpaperConfigOverrides: json.RawMessage(`not json`),
+	}
+
+	snap, skips, err := BuildSnapshot(
+		context.Background(),
+		[]store.MonitorState{{MonitorName: "DP-1", ImageID: 5, Mode: "clone"}},
+		makeConnected(monitor.Monitor{Name: "DP-1"}),
+		newMockImageStore(img), nil,
+		&snapshotMockBackend{caps: allKindsCaps()},
+		false,
+	)
+
+	require.NoError(t, err)
+	assert.Empty(t, skips)
+	require.Len(t, snap.Outputs, 1)
+	assert.JSONEq(t, `{}`, string(snap.Outputs[0].Content.(backend.WebWallpaper).Config))
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"waypaper-engine/daemon/internal/backend"
+	"waypaper-engine/daemon/internal/config"
 )
 
 type stubBackend struct {
@@ -82,11 +83,11 @@ var (
 	}
 )
 
-func defaultPriorities() map[string][]string {
-	return map[string][]string{
-		"image": {"awww", "wal-qt"},
-		"video": {"mpvpaper", "wal-qt"},
-		"web":   {"wal-qt"},
+func defaultPriorities() config.AutoPriorities {
+	return config.AutoPriorities{
+		Image: []string{"awww", "wal-qt"},
+		Video: []string{"mpvpaper", "wal-qt"},
+		Web:   []string{"wal-qt"},
 	}
 }
 
@@ -127,7 +128,7 @@ func TestPickBackend_Auto_GIF_UsesImagePriority(t *testing.T) {
 
 func TestPickBackend_Auto_SkipsUnavailable(t *testing.T) {
 	reg := newStubRegistry("wal-qt", unavailFeh, utauri)
-	prio := map[string][]string{"image": {"feh", "wal-qt"}}
+	prio := config.AutoPriorities{Image: []string{"feh", "wal-qt"}}
 	name, err := backend.PickBackend(reg, "auto", "image", prio)
 	require.NoError(t, err)
 	assert.Equal(t, "wal-qt", name)
@@ -135,7 +136,7 @@ func TestPickBackend_Auto_SkipsUnavailable(t *testing.T) {
 
 func TestPickBackend_Auto_SkipsUnregistered(t *testing.T) {
 	reg := newStubRegistry("awww", awww)
-	prio := map[string][]string{"image": {"nonexistent", "awww"}}
+	prio := config.AutoPriorities{Image: []string{"nonexistent", "awww"}}
 	name, err := backend.PickBackend(reg, "auto", "image", prio)
 	require.NoError(t, err)
 	assert.Equal(t, "awww", name)
@@ -143,7 +144,7 @@ func TestPickBackend_Auto_SkipsUnregistered(t *testing.T) {
 
 func TestPickBackend_Auto_NoCompatible(t *testing.T) {
 	reg := newStubRegistry("awww", awww)
-	prio := map[string][]string{"video": {"awww"}}
+	prio := config.AutoPriorities{Video: []string{"awww"}}
 	_, err := backend.PickBackend(reg, "auto", "video", prio)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no available backend supports")
@@ -151,7 +152,7 @@ func TestPickBackend_Auto_NoCompatible(t *testing.T) {
 
 func TestPickBackend_Auto_EmptyPriorityList(t *testing.T) {
 	reg := newStubRegistry("awww", awww)
-	prio := map[string][]string{"web": {}}
+	prio := config.AutoPriorities{Web: []string{}}
 	_, err := backend.PickBackend(reg, "auto", "web", prio)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no priority list")
@@ -159,7 +160,7 @@ func TestPickBackend_Auto_EmptyPriorityList(t *testing.T) {
 
 func TestPickBackend_Auto_MissingCategory(t *testing.T) {
 	reg := newStubRegistry("awww", awww)
-	prio := map[string][]string{"image": {"awww"}}
+	prio := config.AutoPriorities{Image: []string{"awww"}}
 	_, err := backend.PickBackend(reg, "auto", "web", prio)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no priority list configured for media category")
