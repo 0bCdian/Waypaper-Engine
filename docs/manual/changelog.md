@@ -2,26 +2,70 @@
 
 User-facing changes, newest first. Downloads are on [GitHub Releases](https://github.com/0bCdian/Waypaper-Engine/releases).
 
-## Unreleased
+## 4.0.0 (2026-12-25)
 
-- The Wallhaven page looks and works like the gallery: click selects, double-click sets, the info button opens the details, `Ctrl`+wheel zooms, and right-click sets the images per page.
-- Wallhaven can sort by Hot, reverse the order, and pick the period for Top List.
-- Images downloaded from Wallhaven or a URL keep their name, like `wallhaven-vpv988`, and no longer leave a copy in `/tmp`.
+**Before you upgrade**
+
+- Autostart entries need `waypaper-daemon start`. Plain `waypaper-daemon` now prints its help. `waypaper-engine daemon` and the AppImage's `--daemon` still start it.
+- The CLI now covers what hotkeys and scripts need, and the app does the rest. `images`, `folders`, `wallpaper` and creating, editing or deleting playlists are gone. Use `set`, `random`, `next` and `previous`.
+- `waypaper-daemon set` takes a file instead of an image ID.
+- `waypaper-daemon playlist start evening` takes a playlist's name or ID instead of `--name`. The other playlist commands do too, and act on every running playlist without one.
+- CLI output is plain text. Scripts need `--json`.
+- `config set` takes a key and a value, like `config set app.theme nord`.
+- Custom CSS themes no longer load. Themes in `~/.config/waypaper-engine/themes/` are now JSON. See [Themes](/manual/themes).
+- Loop Studio is gone, with its YouTube downloads and video export. Videos already in your gallery stay.
+
+Your gallery, playlists and settings carry over from 3.x.
+
+**New**
+
+- `waypaper-daemon set beach.jpg` adds an image, GIF or video to the gallery, unless it is already there, and shows it.
+- The interface has been polished throughout, and fits windows down to 350 px wide.
+- The Wallhaven page works like the gallery: click selects, double-click sets, and the info button opens the details. It can sort by Hot, reverse the order, and pick the period for Top List.
+- Folders have back and forward buttons, and can be selected, moved and deleted together with images.
+- Select, drag and reorder several images at once in the playlist strip, and double-click one to play from it.
+- "Save as new" makes a new playlist from a saved one.
+- Drag images into other apps, or copy them with `Ctrl+C`.
+- `Ctrl`+wheel zooms the thumbnails.
+- History is grouped by day.
+- Picking a result in the settings search takes you to that setting.
 - Search chips can be edited: click one, or reach it with `←` and press Enter.
-- Drag images out of the gallery or the playlist strip into other apps, or copy them with `Ctrl+C`.
-- The playlist strip works like the gallery: click and `Ctrl`+click to select, drag several at once, double-click to play from an image, hover for its name.
-- New endpoint `POST /playlists/{id}/jump` shows a given image of a running playlist.
-- Breaking for custom themes: CSS theme files no longer load. Themes in `~/.config/waypaper-engine/themes/` are now JSON and need a `category` of `light` or `dark`. See [Themes](/manual/themes).
-- Removed Loop Studio, including its YouTube downloads and video export, along with `POST /images/{id}/video-loop-export`, `POST /images/{id}/extract-video-palette` and `GET /capabilities`. Videos already in your gallery are unaffected.
-- `waypaper-daemon set <file>` adds an image, GIF or video to the gallery, unless it is already there, and shows it. It replaces `set <image-id>`. `POST /wallpaper/set` takes a `path` too.
-- Breaking for scripts: the CLI only controls the app now. The `images`, `folders` and `wallpaper` commands are gone (use `set`, `random`, `next` and `previous`), and so is creating, editing and deleting playlists. Playlist commands take a name or an ID instead of `--name`, and act on every running playlist without one, which replaces `stop-all` and the like. Output is plain text unless you add `--json`, and `config set` takes a key and a value: `config set app.theme nord`. See the [CLI](/reference/cli) reference.
-- Breaking for autostart entries: `waypaper-daemon` without a command prints its help. Use `waypaper-daemon start`; `--log-level` now goes after `start`. `waypaper-engine daemon` and the AppImage's `--daemon` still start it.
-- Backend settings with an unknown value, like `backend.awww.resize nonsense`, are rejected with the list of valid ones.
-- Mistyped CLI commands now fail instead of printing help, and errors are one line.
-- Switching to a backend that is not installed no longer restarts the current one.
-- Breaking for API users: `/wallpaper/set` and `/wallpaper/random` take a `monitors` list (empty means all) instead of `monitor`, and `/images/history` only takes `limit`.
-- Removed `GET /folders/{id}`, `GET /monitors/{name}` and `GET /config/{section}`.
-- Breaking for scripts: `waypaper-daemon playlist start` takes `--extend` instead of `--mode`, and `POST /playlists/{id}/start` takes `{monitors, extend}`. See the [CLI](/reference/cli) and [API](/reference/api) references.
+
+**Fixed**
+
+- Monitors plugged in while running are detected, and get their wallpaper back.
+- Unsaved playlist changes are kept when you switch monitors, leave the page or restart.
+- Shuffled playlists follow their order with Next and Previous, and playlists catch up after a suspend.
+- Starting a running playlist on other monitors no longer leaves it running on the old ones.
+- With some monitors selected, setting a wallpaper no longer changes all of them.
+- Importing an image with the same name as another no longer overwrites it.
+- Dropped files and URLs go into the open folder.
+- BMP and TIFF images can be imported again.
+- Images downloaded from Wallhaven or a URL keep their name, and no longer leave a copy in `/tmp`.
+- Renaming an HTML wallpaper no longer breaks it.
+- The "Default Video Audio" setting works, and videos show their length.
+- Deleting a folder with its contents also deletes the image files.
+- Backend settings with an unknown value are rejected, with the list of valid ones.
+- Switching to a backend that isn't installed no longer stops the current one.
+- Stopping and restarting the daemon from the settings works.
+
+**For API users**
+
+- `/wallpaper/set` and `/wallpaper/random` take a `monitors` list instead of `monitor`. Leave it out for every monitor. `/wallpaper/set` also takes a `path`.
+- New: `POST /playlists/{id}/jump` shows a given image of a running playlist, and `monitor_connected` and `monitor_disconnected` events are sent.
+- `PATCH /images/{id}` with a `name` no longer changes `path`, and images no longer have `audio_enabled` or `is_selected`.
+- `/images/history` only takes `limit`, `/healthz` no longer returns `monitor_stack_version` and `monitor_provider_order`, and running playlists no longer have `previous_image_id` and `next_image_id`.
+- Removed: `GET /folders/{id}`, `GET /monitors/{name}`, `GET /config/{section}`, `GET /capabilities`, `GET /playlists/active/{monitor}`, `GET /images/{id}/thumbnail`, `POST /images/select-all`, `POST /images/{id}/video-loop-export` and `POST /images/{id}/extract-video-palette`.
+- Removed settings: `app.sort_by`, `app.sort_order`, `backend.transition_duration_seconds`, and wal-qt's `fill_color`, `expected_service` and `expected_api_version`. Config files that still have them load fine.
+
+## 3.3.0 (2026-10-10)
+
+- New `next` and `previous` commands step through the wallpaper history.
+- Removed the `images count` and `images rename` commands.
+
+## 3.2.0 (2026-10-09)
+
+- Breaking for scripts: `waypaper-daemon playlist start` takes `--monitors` and `--extend` instead of `--monitor` and `--mode`, and `POST /playlists/{id}/start` takes `{monitors, extend}`. See the [CLI](/reference/cli) and [API](/reference/api) references.
 - Playlists remember the monitors you asked for, so booting once with a monitor asleep no longer pins the playlist to the rest.
 - Fixed a playlist timer bug that could briefly blank an output about 30 seconds after a change.
 
