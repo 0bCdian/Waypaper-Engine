@@ -3,8 +3,6 @@ package monitorshandler
 import (
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
-
 	"waypaper-engine/daemon/internal/handler/httpjson"
 	"waypaper-engine/daemon/internal/monitor"
 )
@@ -34,17 +32,4 @@ func (h *MonitorHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpjson.WriteJSON(w, http.StatusOK, monitors)
-}
-
-// Get handles GET /monitors/{name}.
-func (h *MonitorHandler) Get(w http.ResponseWriter, r *http.Request) {
-	name := chi.URLParam(r, "name")
-
-	mon, err := h.manager.GetMonitorByName(r.Context(), name)
-	if err != nil {
-		httpjson.WriteError(w, http.StatusNotFound, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, mon)
 }

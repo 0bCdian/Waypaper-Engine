@@ -34,16 +34,6 @@ test.describe("Folders", () => {
     expect(child.parent_id).toBe(parent.id);
   });
 
-  test("get folder by ID", async ({ api }) => {
-    const createRes = await api.post("/folders", { name: "Get Me" });
-    const created = createRes.data as { id: number };
-
-    const res = await api.get(`/folders/${created.id}`);
-    expect(res.status).toBe(200);
-    const folder = res.data as { id: number; name: string };
-    expect(folder.name).toBe("Get Me");
-  });
-
   test("get folder path (breadcrumbs)", async ({ api }) => {
     const parentRes = await api.post("/folders", { name: "Level1" });
     const parent = parentRes.data as { id: number };
@@ -69,8 +59,8 @@ test.describe("Folders", () => {
     const delRes = await api.del(`/folders/${created.id}?mode=keep_contents`);
     expect(delRes.status).toBe(200);
 
-    const getRes = await api.get(`/folders/${created.id}`);
-    expect(getRes.status).toBe(404);
+    const pathRes = await api.get(`/folders/${created.id}/path`);
+    expect(pathRes.status).toBe(404);
   });
 
   test("rename folder", async ({ api }) => {

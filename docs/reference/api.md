@@ -102,7 +102,6 @@ For `time_of_day`, give each image a `time` in minutes since midnight: `{ "image
 | GET | `/folders` | Query: `parent_id` (id, `root` or `null`), `search`. |
 | POST | `/folders` | Body: `name`, `parent_id`. Returns `201`. |
 | POST | `/folders/move-images` | Body: `image_ids`, `folder_id`. |
-| GET | `/folders/{id}` | One folder. |
 | PATCH | `/folders/{id}` | Rename or move. Moving a folder inside itself returns `400`. |
 | DELETE | `/folders/{id}` | Query: `mode` = `keep_contents` (default) or `delete_all`. |
 | GET | `/folders/{id}/path` | Breadcrumb path. |
@@ -112,7 +111,6 @@ For `time_of_day`, give each image a `time` in minutes since midnight: `{ "image
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/monitors` | Connected outputs. |
-| GET | `/monitors/{name}` | One output, e.g. `DP-1`. |
 
 ### Config and backends
 
@@ -123,8 +121,7 @@ Keys: [config.toml](/reference/config).
 | GET | `/config` | Whole config; backend settings under `backend.<name>`. |
 | PATCH | `/config` | Body: `{"<section>": {...}}`. |
 | POST | `/config/reset` | Reset to factory defaults. |
-| GET | `/config/{section}` | `app`, `daemon`, `monitors`, `wallhaven`. `backend` returns 404. |
-| PATCH | `/config/{section}` | Same sections. Returns the updated section. |
+| PATCH | `/config/{section}` | `app`, `daemon`, `monitors`, `wallhaven`. `backend` returns 404. Returns the updated section. |
 | GET | `/config/backends/{backend}` | One backend's settings. |
 | PATCH | `/config/backends/{backend}` | Validated by the backend; `400` if invalid. |
 | POST | `/config/backends/{backend}/reset` | Reset one backend to defaults. |

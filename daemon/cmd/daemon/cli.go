@@ -49,20 +49,16 @@ with a running daemon instance.`,
 	rootCmd.AddCommand(buildStatusCmd())
 	rootCmd.AddCommand(buildVersionCmd())
 
-	// Wallpaper commands (top-level shortcuts).
 	rootCmd.AddCommand(buildSetCmd())
 	rootCmd.AddCommand(buildRandomCmd())
 	rootCmd.AddCommand(buildNextCmd())
 	rootCmd.AddCommand(buildPreviousCmd())
 
 	// Domain subcommand groups.
-	rootCmd.AddCommand(buildImagesCmd())
 	rootCmd.AddCommand(buildPlaylistCmd())
 	rootCmd.AddCommand(buildMonitorsCmd())
 	rootCmd.AddCommand(buildBackendsCmd())
 	rootCmd.AddCommand(buildConfigCmd())
-	rootCmd.AddCommand(buildWallpaperCmd())
-	rootCmd.AddCommand(buildFoldersCmd())
 	rootCmd.AddCommand(buildEventsCmd())
 
 	return rootCmd
@@ -117,32 +113,6 @@ func buildVersionCmd() *cobra.Command {
 			fmt.Printf("waypaper-daemon %s\n", version)
 		},
 	}
-}
-
-// --- Top-level wallpaper shortcuts (delegate to wallpaper subcommands) ---
-
-func buildSetCmd() *cobra.Command {
-	cmd := buildWallpaperSetCmd()
-	cmd.Short = "Set a wallpaper by image ID (shortcut for 'wallpaper set')"
-	return cmd
-}
-
-func buildRandomCmd() *cobra.Command {
-	cmd := buildWallpaperRandomCmd()
-	cmd.Short = "Set a random wallpaper (shortcut for 'wallpaper random')"
-	return cmd
-}
-
-func buildNextCmd() *cobra.Command {
-	cmd := buildWallpaperNextCmd()
-	cmd.Short = "Go to next wallpaper in history (shortcut for 'wallpaper next')"
-	return cmd
-}
-
-func buildPreviousCmd() *cobra.Command {
-	cmd := buildWallpaperPreviousCmd()
-	cmd.Short = "Go to previous wallpaper in history (shortcut for 'wallpaper previous')"
-	return cmd
 }
 
 // --- Shared HTTP helpers ---

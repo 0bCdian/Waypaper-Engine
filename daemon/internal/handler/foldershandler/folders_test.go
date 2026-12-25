@@ -59,43 +59,6 @@ func TestFolderHandler_List_Search(t *testing.T) {
 	assert.Len(t, body["data"], 1)
 }
 
-func TestFolderHandler_Get_Found(t *testing.T) {
-	fs := &testutil.MockFolderStore{
-		GetByIDFn: func(_ context.Context, id int) (*store.Folder, error) {
-			f := testutil.SampleFolder(id, "Photos")
-			return &f, nil
-		},
-	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/folders/1", nil)
-	r = testutil.WithChiURLParams(r, map[string]string{"id": "1"})
-	h.Get(w, r)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var folder store.Folder
-	require.NoError(t, json.NewDecoder(w.Body).Decode(&folder))
-	assert.Equal(t, 1, folder.ID)
-}
-
-func TestFolderHandler_Get_NotFound(t *testing.T) {
-	fs := &testutil.MockFolderStore{
-		GetByIDFn: func(_ context.Context, id int) (*store.Folder, error) {
-			return nil, store.ErrNotFound
-		},
-	}
-	h := NewFolderHandler(fs, &testutil.MockImageStore{}, &testutil.MockBus{}, nil)
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/folders/999", nil)
-	r = testutil.WithChiURLParams(r, map[string]string{"id": "999"})
-	h.Get(w, r)
-
-	assert.Equal(t, http.StatusNotFound, w.Code)
-}
-
 func TestFolderHandler_GetPath(t *testing.T) {
 	fs := &testutil.MockFolderStore{
 		GetPathFn: func(_ context.Context, id int) ([]store.Folder, error) {

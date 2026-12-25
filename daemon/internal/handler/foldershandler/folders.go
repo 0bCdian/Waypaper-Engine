@@ -81,22 +81,6 @@ func (h *FolderHandler) List(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, FolderListResponse{Data: folders})
 }
 
-func (h *FolderHandler) Get(w http.ResponseWriter, r *http.Request) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	folder, err := h.folderStore.GetByID(r.Context(), id)
-	if err != nil {
-		httpjson.WriteError(w, http.StatusNotFound, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, folder)
-}
-
 type FolderPathResponse struct {
 	Data []store.Folder `json:"data"`
 }

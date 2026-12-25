@@ -7,13 +7,17 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func runAgainstFakeDaemon(t *testing.T, args ...string) (*http.Request, string) {
+type sentRequest struct{ method, path, body string }
+
+// runAgainstFakeDaemon runs the CLI and returns the last request it sent.
+func runAgainstFakeDaemon(t *testing.T, args ...string) (sentRequest, error) {
 	t.Helper()
 	// Not t.TempDir: its long paths do not fit a Unix socket address.
 	dir, err := os.MkdirTemp("", "cli")
@@ -26,40 +30,47 @@ func runAgainstFakeDaemon(t *testing.T, args ...string) (*http.Request, string) 
 	listener, err := net.Listen("unix", socket)
 	require.NoError(t, err)
 
-	var request *http.Request
-	var body []byte
-	server := &http.Server{Handler: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		request = r
-		body, _ = io.ReadAll(r.Body)
+	var last sentRequest
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		last = sentRequest{r.Method, r.URL.Path, string(body)}
+		if r.Method == http.MethodGet && r.URL.Path == "/playlists" {
+			_, _ = io.WriteString(w, `[{"id":3,"name":"Evening"},{"id":4,"name":"3"}]`)
+		}
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 
 	cli := buildCLI()
 	cli.SetArgs(append(args, "--config", config))
-	require.NoError(t, cli.Execute())
-	return request, string(body)
+	err = cli.Execute()
+	return last, err
 }
 
-func TestPlaylistFlagsAreSentAsConfiguration(t *testing.T) {
-	_, body := runAgainstFakeDaemon(t, "playlist", "create", "Night", "--type", "timer", "--interval", "1800", "--order", "random")
-	assert.JSONEq(t, `{"name":"Night","configuration":{"type":"timer","interval":1800,"order":"random"}}`, body)
-
-	_, body = runAgainstFakeDaemon(t, "playlist", "update", "1", "--interval", "60")
-	assert.JSONEq(t, `{"configuration":{"interval":60}}`, body)
+func TestCommandsSendRequests(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		want    sentRequest
+	}{
+		{"set 42 -m DP-1,DP-2 --mode extend", sentRequest{"POST", "/wallpaper/set", `{"image_id":42,"monitors":["DP-1","DP-2"],"mode":"extend"}`}},
+		{"random", sentRequest{"POST", "/wallpaper/random", `{"mode":"individual"}`}},
+		{"next", sentRequest{"POST", "/wallpaper/history/next", ""}},
+		{"playlist start evening -m DP-1 --extend", sentRequest{"POST", "/playlists/3/start", `{"monitors":["DP-1"],"extend":true}`}},
+		{"playlist pause 4", sentRequest{"POST", "/playlists/4/pause", ""}},
+		{"playlist pause 3", sentRequest{"POST", "/playlists/4/pause", ""}},
+		{"playlist prev", sentRequest{"POST", "/playlists/active/previous", ""}},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			got, err := runAgainstFakeDaemon(t, strings.Fields(tc.command)...)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }
 
-func TestFolderDeleteModeIsAQueryParameter(t *testing.T) {
-	request, _ := runAgainstFakeDaemon(t, "folders", "delete", "1", "--mode", "delete_all")
-	assert.Equal(t, "delete_all", request.URL.Query().Get("mode"))
-}
-
-func TestSearchIsEscaped(t *testing.T) {
-	request, _ := runAgainstFakeDaemon(t, "images", "list", "--search", "a b&c")
-	assert.Equal(t, "a b&c", request.URL.Query().Get("search"))
-}
-
-func TestMoveImagesToRootSendsNoFolder(t *testing.T) {
-	_, body := runAgainstFakeDaemon(t, "folders", "move-images", "--image-ids", "1", "--folder-id", "0")
-	assert.JSONEq(t, `{"image_ids":[1]}`, body)
+func TestMistypedCommandsFail(t *testing.T) {
+	for _, command := range []string{"nxt", "next now", "playlist bogus", "playlist start", "playlist stop Mornings"} {
+		_, err := runAgainstFakeDaemon(t, strings.Fields(command)...)
+		assert.Error(t, err, command)
+	}
 }

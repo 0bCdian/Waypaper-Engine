@@ -48,22 +48,6 @@ func (h *ConfigHandler) PostResetAll(w http.ResponseWriter, r *http.Request) {
 	h.writeMergedConfig(w)
 }
 
-func (h *ConfigHandler) GetSection(w http.ResponseWriter, r *http.Request) {
-	section := chi.URLParam(r, "section")
-	if section == "backend" {
-		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown section: %s", section)
-		return
-	}
-
-	data, err := h.control.GetSection(section)
-	if err != nil {
-		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown section: %s", section)
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, data)
-}
-
 func (h *ConfigHandler) PatchSection(w http.ResponseWriter, r *http.Request) {
 	section := chi.URLParam(r, "section")
 	if section == "backend" {
