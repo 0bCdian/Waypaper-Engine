@@ -1,4 +1,13 @@
-import { useRef, useImperativeHandle, useCallback, type Ref, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  type Ref,
+  type ReactNode,
+} from "react";
+import { useModalStore, type ModalId } from "../stores/modalStore";
 import { CloseButton } from "./ui";
 import { cn } from "@/utils/cn";
 
@@ -8,7 +17,12 @@ export interface ModalHandle {
 }
 
 interface ModalProps {
-  id?: string;
+  /** Makes the modal openable from anywhere through the modal store. */
+  id?: ModalId;
+  /** Controls the dialog from state; leave unset to open it through the ref or the store. */
+  isOpen?: boolean;
+  /** Runs before each opening through the ref or the store. */
+  onOpen?: () => void;
   title: ReactNode;
   children: ReactNode;
   className?: string;
@@ -17,6 +31,8 @@ interface ModalProps {
 
 function Modal({
   id,
+  isOpen,
+  onOpen,
   title,
   children,
   className = "max-w-lg",
@@ -25,20 +41,37 @@ function Modal({
 }: ModalProps & { ref?: Ref<ModalHandle> }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
-  useImperativeHandle(ref, () => ({
-    showModal: () => {
-      const el = dialogRef.current;
-      if (el && typeof el.showModal === "function") {
-        el.showModal();
-      }
-    },
-    close: () => {
-      const el = dialogRef.current;
-      if (el && typeof el.close === "function") {
-        el.close();
-      }
-    },
-  }));
+  const show = () => {
+    const el = dialogRef.current;
+    if (el && typeof el.showModal === "function") {
+      el.showModal();
+    }
+  };
+  const hide = () => {
+    const el = dialogRef.current;
+    if (el && typeof el.close === "function") {
+      el.close();
+    }
+  };
+  const open = () => {
+    onOpen?.();
+    show();
+  };
+
+  useImperativeHandle(ref, () => ({ showModal: open, close: hide }));
+
+  const openFromStore = useEffectEvent(open);
+  useEffect(() => {
+    if (!id) return;
+    useModalStore.getState().register(id, { showModal: () => openFromStore(), close: hide });
+    return () => useModalStore.getState().unregister(id);
+  }, [id]);
+
+  useEffect(() => {
+    if (isOpen === undefined) return;
+    if (isOpen) show();
+    else hide();
+  }, [isOpen]);
 
   const handleClose = useCallback(() => {
     dialogRef.current?.close();

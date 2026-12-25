@@ -19,43 +19,19 @@ import { useToastStore } from "../stores/toastStore";
 import { webPreviewPlaybackKind } from "../utils/webPreviewPlayback";
 import { isKeyboardTargetInsideEditableField } from "../utils/keyboardTarget";
 import { playMutedVideoWhenReady } from "../utils/videoPreview";
-import type {
-  Image as DaemonImage,
-  WalQtConfig,
-  WebCapabilities,
-  WebWallpaperConfigProp,
-} from "../../electron/daemon-go-types";
-import type { UnifiedConfig } from "@/types/unifiedConfig";
-import { useSettingsStore } from "@/stores/settingsStore";
+import type { Image as DaemonImage } from "../../electron/daemon-go-types";
+import { WebWallpaperConfigForm } from "./WebWallpaperConfigForm";
+import { PalettePopoverColorFields, PaletteSwatchChip } from "./PaletteEditor";
 import { daemonClient } from "@/client";
-
-function walQtFromUnified(config: UnifiedConfig | null): WalQtConfig | null {
-  if (!config?.backend || config.backend.type !== "wal-qt") return null;
-  const b = config.backend as unknown as Record<string, unknown>;
-  const w = b["wal-qt"];
-  if (!w || typeof w !== "object") return null;
-  return w as WalQtConfig;
-}
-
-/** Outbound HTML network needs global allow plus manifest `network`; other caps follow manifest only. */
-function webCapabilityToggleAllowed(key: keyof WebCapabilities, wut: WalQtConfig | null): boolean {
-  if (key !== "network") return true;
-  if (wut == null) return true;
-  return wut.allow_network_wallpapers === true;
-}
+import {
+  canonicalHex,
+  colorPickerValue,
+  normalizedPalette,
+  palettesEqual,
+  swatchCssFill,
+} from "../utils/hexColor";
 
 const MAX_PALETTE_COLORS = 12;
-
-async function saveImageDetails(imageId: number, tags: string[], colors: string[]) {
-  await daemonClient.updateImage(imageId, { tags, colors });
-  try {
-    const freshImage = await daemonClient.getImage(imageId);
-    useImageDetailStore.getState().open(freshImage);
-  } catch {
-    // The write succeeded; a failed refresh must not report a failed save.
-  }
-  useImagesStore.getState().reQueryImages();
-}
 
 async function trySaveImageDetails(
   imageId: number,
@@ -63,45 +39,27 @@ async function trySaveImageDetails(
   colors: string[],
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    await saveImageDetails(imageId, tags, colors);
-    return { ok: true };
+    await daemonClient.updateImage(imageId, { tags, colors });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : undefined };
   }
-}
-
-async function performImageRename(imageId: number, newName: string) {
-  const updated = await useImagesStore.getState().renameImage(imageId, newName);
-  useImageDetailStore
-    .getState()
-    .open(updated as unknown as import("../../electron/daemon-go-types").Image);
-  return updated;
-}
-
-async function tryPerformImageRename(
-  imageId: number,
-  newName: string,
-): Promise<{ name: string } | null> {
   try {
-    return await performImageRename(imageId, newName);
+    const freshImage = await daemonClient.getImage(imageId);
+    useImageDetailStore.getState().open(freshImage);
   } catch {
-    return null;
+    // The write succeeded; a failed refresh must not report a failed save.
   }
+  useImagesStore.getState().reQueryImages();
+  return { ok: true };
 }
 
-type WebManifestUpdate = {
-  wallpaper_config_overrides?: Record<string, unknown>;
-  web_capabilities?: Partial<import("../../electron/daemon-go-types").WebCapabilities>;
-};
-
-async function tryUpdateWebManifest(
-  imageId: number,
-  update: WebManifestUpdate,
-): Promise<import("../../electron/daemon-go-types").Image | null> {
+async function tryPerformImageRename(imageId: number, newName: string): Promise<boolean> {
   try {
-    return await daemonClient.updateImage(imageId, update);
+    const updated = await useImagesStore.getState().renameImage(imageId, newName);
+    useImageDetailStore.getState().open(updated as unknown as DaemonImage);
+    return true;
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -118,18 +76,6 @@ function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function colorPickerValue(hex: string): string {
-  const s = String(hex ?? "").trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
-  if (/^#[0-9a-fA-F]{3}$/.test(s)) {
-    const r = s[1]!;
-    const g = s[2]!;
-    const b = s[3]!;
-    return `#${r}${r}${g}${g}${b}${b}`;
-  }
-  return "#000000";
 }
 
 const PALETTE_POPOVER_PANEL_WIDTH = 300;
@@ -160,430 +106,6 @@ function clampPalettePopoverPosition(anchor: DOMRect): { left: number; top: numb
 type PalettePopoverState =
   | { mode: "add"; draftHex: string }
   | { mode: "replace"; index: number; draftHex: string };
-
-/** Lowercase `#rgb` or `#rrggbb`, or null if invalid */
-function canonicalHex(s: string): string | null {
-  const t = String(s).trim();
-  if (/^#[0-9a-fA-F]{6}$/i.test(t)) return t.toLowerCase();
-  if (/^#[0-9a-fA-F]{3}$/i.test(t)) {
-    const r = t[1]!;
-    const g = t[2]!;
-    const b = t[3]!;
-    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
-  }
-  return null;
-}
-
-function hexToRgbTuple(hex: string): [number, number, number] | null {
-  const c = canonicalHex(hex);
-  if (!c) return null;
-  return [
-    Number.parseInt(c.slice(1, 3), 16),
-    Number.parseInt(c.slice(3, 5), 16),
-    Number.parseInt(c.slice(5, 7), 16),
-  ];
-}
-
-function rgbTupleToHex(r: number, g: number, b: number): string {
-  const clampCh = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
-  const x = (n: number) => clampCh(n).toString(16).padStart(2, "0");
-  return `#${x(r)}${x(g)}${x(b)}`;
-}
-
-function rgb255ToHsl(
-  r255: number,
-  g255: number,
-  b255: number,
-): { h: number; s: number; l: number } {
-  const r = r255 / 255;
-  const g = g255 / 255;
-  const b = b255 / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  let h = 0;
-  let s = 0;
-  const l = (max + min) / 2;
-  const d = max - min;
-  if (d >= 1e-10) {
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r:
-        h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
-        break;
-      case g:
-        h = ((b - r) / d + 2) / 6;
-        break;
-      default:
-        h = ((r - g) / d + 4) / 6;
-        break;
-    }
-  }
-  return {
-    h: Math.round(h * 360),
-    s: Math.round(s * 100),
-    l: Math.round(l * 100),
-  };
-}
-
-function hslToRgb255(h: number, s: number, light: number): [number, number, number] {
-  const hh = ((h % 360) + 360) % 360;
-  const ss = Math.max(0, Math.min(100, s)) / 100;
-  const ll = Math.max(0, Math.min(100, light)) / 100;
-  const c = (1 - Math.abs(2 * ll - 1)) * ss;
-  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
-  const m = ll - c / 2;
-  let rp = 0;
-  let gp = 0;
-  let bp = 0;
-  if (hh < 60) [rp, gp, bp] = [c, x, 0];
-  else if (hh < 120) [rp, gp, bp] = [x, c, 0];
-  else if (hh < 180) [rp, gp, bp] = [0, c, x];
-  else if (hh < 240) [rp, gp, bp] = [0, x, c];
-  else if (hh < 300) [rp, gp, bp] = [x, 0, c];
-  else [rp, gp, bp] = [c, 0, x];
-  return [Math.round((rp + m) * 255), Math.round((gp + m) * 255), Math.round((bp + m) * 255)];
-}
-
-/** Stable ordered dedupe; skips blanks and invalid tokens */
-function normalizedPalette(colors: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of colors) {
-    const c = canonicalHex(raw.trim());
-    if (!c || seen.has(c)) continue;
-    seen.add(c);
-    out.push(c);
-  }
-  return out;
-}
-
-function palettesEqual(a: string[], b: string[]): boolean {
-  const na = normalizedPalette(a);
-  const nb = normalizedPalette(b);
-  return na.length === nb.length && na.every((c, i) => c === nb[i]);
-}
-
-/** CSS-safe fill for invalid legacy palette tokens */
-function swatchCssFill(hexRaw: string): string {
-  return canonicalHex(hexRaw.trim()) ?? "#737373";
-}
-
-function normalizeWebCaps(c?: WebCapabilities | null): WebCapabilities {
-  return {
-    network: Boolean(c?.network),
-    keyboard: Boolean(c?.keyboard),
-    audio_reactive: Boolean(c?.audio_reactive),
-    parallax_aware: Boolean(c?.parallax_aware),
-    pointer_interactive: Boolean(c?.pointer_interactive),
-  };
-}
-
-const WEB_CAP_KEYS: (keyof WebCapabilities)[] = [
-  "network",
-  "keyboard",
-  "audio_reactive",
-  "parallax_aware",
-  "pointer_interactive",
-];
-
-const WEB_CAP_LABELS: Record<keyof WebCapabilities, string> = {
-  network: "Network (fetch, WebSocket, …)",
-  keyboard: "Keyboard input",
-  audio_reactive: "Audio reactive",
-  parallax_aware: "Parallax (tilt / workspace)",
-  pointer_interactive: "Pointer interactive (hit-testing)",
-};
-
-function WebWallpaperConfigForm({
-  image,
-  onUpdated,
-}: {
-  image: DaemonImage;
-  onUpdated: (img: DaemonImage) => void;
-}) {
-  const addToast = useToastStore((s) => s.addToast);
-  const unifiedConfig = useSettingsStore((s) => s.config);
-  const wutCfg = useMemo(() => walQtFromUnified(unifiedConfig), [unifiedConfig]);
-  const meta = image.web_meta;
-  const schema = meta?.wallpaper_config;
-  const keys = schema ? Object.keys(schema) : [];
-  const hasSchema = keys.length > 0;
-
-  const serverOverridesKey = useMemo(
-    () => JSON.stringify(image.wallpaper_config_overrides ?? {}),
-    [image.wallpaper_config_overrides],
-  );
-
-  const serverCapsKey = useMemo(
-    () => JSON.stringify(normalizeWebCaps(meta?.capabilities)),
-    [meta?.capabilities],
-  );
-
-  const [overrides, setOverrides] = useState<Record<string, unknown>>(() => ({
-    ...image.wallpaper_config_overrides,
-  }));
-  const [caps, setCaps] = useState<WebCapabilities>(() => normalizeWebCaps(meta?.capabilities));
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState(false);
-  const overridesRef = useRef(overrides);
-  useEffect(() => {
-    overridesRef.current = overrides;
-  });
-  const capsRef = useRef(caps);
-  useEffect(() => {
-    capsRef.current = caps;
-  });
-
-  const prevOverridesKeyRef = useRef(serverOverridesKey);
-  const prevCapsKeyRef = useRef(serverCapsKey);
-
-  if (serverOverridesKey !== prevOverridesKeyRef.current) {
-    prevOverridesKeyRef.current = serverOverridesKey;
-    setOverrides({ ...image.wallpaper_config_overrides });
-    setSaveError(false);
-  }
-  if (serverCapsKey !== prevCapsKeyRef.current) {
-    prevCapsKeyRef.current = serverCapsKey;
-    setCaps(normalizeWebCaps(image.web_meta?.capabilities));
-    setSaveError(false);
-  }
-
-  const dirtyOverrides = useMemo(
-    () => JSON.stringify(overrides) !== serverOverridesKey,
-    [overrides, serverOverridesKey],
-  );
-
-  const dirtyCaps = useMemo(() => JSON.stringify(caps) !== serverCapsKey, [caps, serverCapsKey]);
-
-  const dirty = dirtyOverrides || dirtyCaps;
-
-  const patchOverride = useCallback((key: string, value: unknown) => {
-    setOverrides((o) => {
-      const next = { ...o, [key]: value };
-      overridesRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const patchCap = useCallback((key: keyof WebCapabilities, value: boolean) => {
-    setCaps((c) => {
-      const next = { ...c, [key]: value };
-      capsRef.current = next;
-      return next;
-    });
-  }, []);
-
-  const saveWebManifest = async () => {
-    if (!dirtyOverrides && !dirtyCaps) return;
-    setBusy(true);
-    setSaveError(false);
-    const update: WebManifestUpdate = {};
-    if (dirtyOverrides) update.wallpaper_config_overrides = overridesRef.current;
-    if (dirtyCaps) update.web_capabilities = capsRef.current;
-    const updated = await tryUpdateWebManifest(image.id, update);
-    if (updated) {
-      onUpdated(updated);
-      addToast("Web wallpaper saved", "success");
-    } else {
-      setSaveError(true);
-      addToast("Failed to save web wallpaper", "error");
-    }
-    setBusy(false);
-  };
-
-  const defaultOverrides = useMemo(() => {
-    const d: Record<string, unknown> = {};
-    if (!schema) return d;
-    for (const k of Object.keys(schema)) {
-      const prop = schema[k] as WebWallpaperConfigProp;
-      d[k] = prop.default;
-    }
-    return d;
-  }, [schema]);
-
-  const resetOverridesToDefaults = () => {
-    setOverrides({ ...defaultOverrides });
-    overridesRef.current = { ...defaultOverrides };
-  };
-
-  if (!meta) return null;
-
-  return (
-    <div className="space-y-3 border-t border-base-300 pt-3">
-      <h4
-        className="text-xs font-semibold uppercase tracking-wide"
-        style={{ color: "var(--wp-text-muted)" }}
-      >
-        Web wallpaper
-      </h4>
-      <div className="space-y-2">
-        <h5
-          className="text-xs font-semibold uppercase tracking-wide"
-          style={{ color: "var(--wp-text-muted)" }}
-        >
-          Capabilities
-        </h5>
-        {wutCfg && wutCfg.allow_network_wallpapers !== true && (
-          <p className="text-xs" style={{ color: "var(--wp-text-muted)" }}>
-            Turn on &quot;Allow network for HTML wallpapers&quot; in Backend → wal-qt to enable
-            outbound fetch/XHR/WebSocket (manifest <code className="text-xs">network</code> must
-            still be on).
-          </p>
-        )}
-        <div className="flex flex-col gap-2">
-          {WEB_CAP_KEYS.map((key) => {
-            const policyAllows = webCapabilityToggleAllowed(key, wutCfg);
-            const on = Boolean(caps[key]);
-            const disabled = !policyAllows && !on;
-            return (
-              <label key={key} className="flex flex-col gap-0.5 text-xs">
-                <span className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="toggle toggle-primary toggle-sm"
-                    disabled={disabled}
-                    checked={on}
-                    onChange={(e) => patchCap(key, e.target.checked)}
-                  />
-                  <span>{WEB_CAP_LABELS[key]}</span>
-                </span>
-                {!policyAllows && key === "network" && (
-                  <span className="pl-8 text-xs" style={{ color: "var(--wp-text-faint)" }}>
-                    Enable global HTML network in Settings → Backend → wal-qt to turn this on.
-                  </span>
-                )}
-              </label>
-            );
-          })}
-        </div>
-      </div>
-
-      {hasSchema ? (
-        <>
-          <h5
-            className="text-xs font-semibold uppercase tracking-wide pt-1"
-            style={{ color: "var(--wp-text-muted)" }}
-          >
-            Wallpaper settings
-          </h5>
-          <div className="flex flex-col gap-3">
-            {keys.map((key) => {
-              const prop = schema![key] as WebWallpaperConfigProp;
-              const raw = overrides[key];
-              const val = raw !== undefined ? raw : prop.default;
-              const label = prop.label ?? key;
-              const t = (prop.type ?? "").toLowerCase();
-              if (t === "bool" || t === "boolean") {
-                return (
-                  <label key={key} className="flex items-center gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      className="toggle toggle-primary toggle-sm"
-                      checked={Boolean(val)}
-                      onChange={(e) => patchOverride(key, e.target.checked)}
-                    />
-                    <span>{label}</span>
-                  </label>
-                );
-              }
-              if (t === "number") {
-                const n = typeof val === "number" ? val : Number(val);
-                return (
-                  <div key={key} className="space-y-1">
-                    <label
-                      className="text-xs font-semibold"
-                      style={{ color: "var(--wp-text-muted)" }}
-                    >
-                      {label}
-                    </label>
-                    <input
-                      type="number"
-                      className="input input-bordered input-sm w-full"
-                      min={prop.min}
-                      max={prop.max}
-                      step={prop.step}
-                      value={Number.isFinite(n) ? n : ""}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        patchOverride(key, v === "" ? prop.default : Number(v));
-                      }}
-                    />
-                  </div>
-                );
-              }
-              if (t === "color") {
-                const sval = typeof val === "string" ? val : String(val ?? "");
-                return (
-                  <div key={key} className="space-y-1">
-                    <label
-                      className="text-xs font-semibold"
-                      style={{ color: "var(--wp-text-muted)" }}
-                    >
-                      {label}
-                    </label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="color"
-                        aria-label={`${label} picker`}
-                        className="h-9 w-14 cursor-pointer rounded border border-base-300 bg-base-100 p-0"
-                        value={colorPickerValue(sval)}
-                        onChange={(e) => patchOverride(key, e.target.value)}
-                      />
-                      <input
-                        type="text"
-                        className="input input-bordered input-sm min-w-[8rem] flex-1 font-mono text-xs"
-                        value={sval}
-                        onChange={(e) => patchOverride(key, e.target.value)}
-                      />
-                    </div>
-                  </div>
-                );
-              }
-              return (
-                <div key={key} className="space-y-1">
-                  <label
-                    className="text-xs font-semibold"
-                    style={{ color: "var(--wp-text-muted)" }}
-                  >
-                    {label}
-                  </label>
-                  <input
-                    type="text"
-                    className="input input-bordered input-sm w-full"
-                    value={typeof val === "string" ? val : val != null ? String(val) : ""}
-                    onChange={(e) => patchOverride(key, e.target.value)}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </>
-      ) : (
-        <p className="text-xs" style={{ color: "var(--wp-text-faint)" }}>
-          No <code className="text-xs">wallpaper_config</code> in this package; only capabilities
-          can be edited here.
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {hasSchema && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={resetOverridesToDefaults}>
-            Reset settings to defaults
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          disabled={busy || !dirty}
-          onClick={() => void saveWebManifest()}
-        >
-          {busy ? "Saving…" : "Save"}
-        </button>
-        {saveError && <span className="text-xs text-error">Save failed: check toast</span>}
-      </div>
-    </div>
-  );
-}
 
 function DetailHoverVideo({ src, poster }: { src: string; poster?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -621,318 +143,6 @@ function DetailHoverVideo({ src, poster }: { src: string; poster?: string }) {
           void v.play().catch(() => {});
         }}
       />
-    </div>
-  );
-}
-
-function PalettePopoverColorFields({
-  draftHex,
-  onPickHex,
-}: {
-  draftHex: string;
-  onPickHex: (hex: string) => void;
-}) {
-  const canonicalDraft = useMemo(() => canonicalHex(draftHex) ?? "#000000", [draftHex]);
-
-  const hexFocusedRef = useRef(false);
-  const rgbWrapFocusedRef = useRef(false);
-  const hslWrapFocusedRef = useRef(false);
-
-  const [hexField, setHexField] = useState(() => canonicalHex(draftHex) ?? "#000000");
-  const [rField, setRField] = useState("0");
-  const [gField, setGField] = useState("0");
-  const [bField, setBField] = useState("0");
-  const [hField, setHField] = useState("0");
-  const [sField, setSField] = useState("0");
-  const [lField, setLField] = useState("0");
-
-  const syncAllFromHex = useCallback((hex: string) => {
-    const c = canonicalHex(hex.trim()) ?? canonicalHex(colorPickerValue(hex.trim())) ?? "#000000";
-    const t = hexToRgbTuple(c);
-    setHexField(c);
-    if (t) {
-      const [r, g, b] = t;
-      setRField(String(r));
-      setGField(String(g));
-      setBField(String(b));
-      const hsl = rgb255ToHsl(r, g, b);
-      setHField(String(hsl.h));
-      setSField(String(hsl.s));
-      setLField(String(hsl.l));
-    }
-  }, []);
-
-  useLayoutEffect(() => {
-    if (hexFocusedRef.current || rgbWrapFocusedRef.current || hslWrapFocusedRef.current) {
-      return;
-    }
-    syncAllFromHex(draftHex);
-  }, [draftHex, syncAllFromHex]);
-
-  const pushValidHex = useCallback(
-    (hex: string) => {
-      const c = canonicalHex(hex);
-      if (c) onPickHex(c);
-    },
-    [onPickHex],
-  );
-
-  const commitRgb = useCallback(() => {
-    const r = Number.parseInt(rField, 10);
-    const g = Number.parseInt(gField, 10);
-    const b = Number.parseInt(bField, 10);
-    if (
-      Number.isFinite(r) &&
-      Number.isFinite(g) &&
-      Number.isFinite(b) &&
-      r >= 0 &&
-      r <= 255 &&
-      g >= 0 &&
-      g <= 255 &&
-      b >= 0 &&
-      b <= 255
-    ) {
-      const hex = rgbTupleToHex(r, g, b);
-      pushValidHex(hex);
-      syncAllFromHex(hex);
-    } else {
-      syncAllFromHex(canonicalDraft);
-    }
-  }, [rField, gField, bField, pushValidHex, syncAllFromHex, canonicalDraft]);
-
-  const commitHsl = useCallback(() => {
-    const h = Number.parseFloat(hField);
-    const s = Number.parseFloat(sField);
-    const l = Number.parseFloat(lField);
-    if (
-      Number.isFinite(h) &&
-      Number.isFinite(s) &&
-      Number.isFinite(l) &&
-      s >= 0 &&
-      s <= 100 &&
-      l >= 0 &&
-      l <= 100
-    ) {
-      const [r, g, b] = hslToRgb255(h, Math.round(s), Math.round(l));
-      const hex = rgbTupleToHex(r, g, b);
-      pushValidHex(hex);
-      syncAllFromHex(hex);
-    } else {
-      syncAllFromHex(canonicalDraft);
-    }
-  }, [hField, sField, lField, pushValidHex, syncAllFromHex, canonicalDraft]);
-
-  const inputCls =
-    "input input-bordered input-xs min-w-0 w-full font-mono tabular-nums rounded-[var(--wp-radius-sm)]";
-  const labelCls = "mb-0.5 block text-xs font-semibold uppercase tracking-wide";
-
-  return (
-    <div className="mt-2 space-y-2 border-t border-base-content/10 pt-2">
-      <div>
-        <label className={labelCls} htmlFor="palette-popover-hex">
-          Hex
-        </label>
-        <input
-          id="palette-popover-hex"
-          type="text"
-          className={inputCls}
-          value={hexField}
-          spellCheck={false}
-          autoComplete="off"
-          onFocus={() => {
-            hexFocusedRef.current = true;
-          }}
-          onBlur={() => {
-            hexFocusedRef.current = false;
-            const c = canonicalHex(hexField.trim());
-            if (c) {
-              pushValidHex(c);
-              syncAllFromHex(c);
-            } else {
-              syncAllFromHex(canonicalDraft);
-            }
-          }}
-          onChange={(e) => setHexField(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
-        />
-      </div>
-
-      <div
-        onFocusCapture={() => {
-          rgbWrapFocusedRef.current = true;
-        }}
-        onBlurCapture={(e) => {
-          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-          rgbWrapFocusedRef.current = false;
-          commitRgb();
-        }}
-      >
-        <span className={labelCls}>RGB (0–255)</span>
-        <div className="mt-1 grid grid-cols-3 gap-1">
-          <input
-            aria-label="Red 0–255"
-            type="text"
-            inputMode="numeric"
-            className={inputCls}
-            value={rField}
-            onChange={(e) => setRField(e.target.value)}
-          />
-          <input
-            aria-label="Green 0–255"
-            type="text"
-            inputMode="numeric"
-            className={inputCls}
-            value={gField}
-            onChange={(e) => setGField(e.target.value)}
-          />
-          <input
-            aria-label="Blue 0–255"
-            type="text"
-            inputMode="numeric"
-            className={inputCls}
-            value={bField}
-            onChange={(e) => setBField(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div
-        onFocusCapture={() => {
-          hslWrapFocusedRef.current = true;
-        }}
-        onBlurCapture={(e) => {
-          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-          hslWrapFocusedRef.current = false;
-          commitHsl();
-        }}
-      >
-        <span className={labelCls}>HSL (h° / s% / l%)</span>
-        <div className="mt-1 grid grid-cols-3 gap-1">
-          <input
-            aria-label="Hue degrees"
-            type="text"
-            inputMode="decimal"
-            className={inputCls}
-            value={hField}
-            onChange={(e) => setHField(e.target.value)}
-          />
-          <input
-            aria-label="Saturation percent"
-            type="text"
-            inputMode="decimal"
-            className={inputCls}
-            value={sField}
-            onChange={(e) => setSField(e.target.value)}
-          />
-          <input
-            aria-label="Lightness percent"
-            type="text"
-            inputMode="decimal"
-            className={inputCls}
-            value={lField}
-            onChange={(e) => setLField(e.target.value)}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PaletteSwatchChip({
-  fill,
-  title,
-  ariaLabelCopy,
-  ariaLabelRemove,
-  onCopy,
-  onOpenColorPopover,
-  onRemove,
-}: {
-  fill: string;
-  title: string;
-  ariaLabelCopy: string;
-  ariaLabelRemove: string;
-  onCopy: () => void;
-  onOpenColorPopover: () => void;
-  onRemove: () => void;
-}) {
-  const copyDelayRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (copyDelayRef.current) clearTimeout(copyDelayRef.current);
-    },
-    [],
-  );
-
-  const armCopy = useCallback(() => {
-    if (copyDelayRef.current) clearTimeout(copyDelayRef.current);
-    copyDelayRef.current = setTimeout(() => {
-      copyDelayRef.current = null;
-      onCopy();
-    }, 230);
-  }, [onCopy]);
-
-  const cancelCopyArm = useCallback(() => {
-    if (copyDelayRef.current) {
-      clearTimeout(copyDelayRef.current);
-      copyDelayRef.current = null;
-    }
-  }, []);
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLButtonElement>) => {
-      if (e.key === "Delete" || e.key === "Backspace") {
-        e.preventDefault();
-        cancelCopyArm();
-        onRemove();
-      }
-    },
-    [cancelCopyArm, onRemove],
-  );
-
-  return (
-    <div className="group relative size-8 shrink-0 focus-within:z-[1]">
-      <button
-        type="button"
-        className="relative z-10 size-full shrink-0 border-[var(--wp-border-w)] border-[var(--wp-border-color)] rounded-[var(--wp-radius-md)] shadow-[var(--wp-elev-1)] transition-[transform,box-shadow,ring-color] hover:-translate-y-px hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-base-200"
-        style={{ backgroundColor: fill }}
-        title={title}
-        aria-label={ariaLabelCopy}
-        onClick={armCopy}
-        onDoubleClick={(e) => {
-          e.preventDefault();
-          cancelCopyArm();
-          onOpenColorPopover();
-        }}
-        onKeyDown={handleKeyDown}
-      />
-      {/* Inset delete affordance — hidden by default, revealed on group-hover/focus-within */}
-      <div className="pointer-events-none absolute inset-0 z-20 flex items-end justify-end p-0.5">
-        <button
-          type="button"
-          className="pointer-events-auto flex size-3 items-center justify-center rounded-full opacity-0 transition-opacity duration-[120ms] group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-          style={{
-            background: "oklch(0 0 0 / 0.35)",
-            backdropFilter: "blur(2px)",
-            color: "white",
-            fontSize: "9px",
-            lineHeight: 1,
-          }}
-          aria-label={ariaLabelRemove}
-          title="Remove"
-          tabIndex={-1}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            cancelCopyArm();
-            onRemove();
-          }}
-        >
-          ×
-        </button>
-      </div>
     </div>
   );
 }
@@ -997,35 +207,19 @@ function ImageDetailSidebar() {
     setPalettePopoverPosition(null);
   }, []);
 
-  const measurePalettePopoverPosition = useCallback(() => {
-    const el = paletteRowAnchorRef.current;
-    if (!el) {
-      return {
-        left: PALETTE_POPOVER_VIEW_MARGIN,
-        top: PALETTE_POPOVER_VIEW_MARGIN,
-      };
-    }
-    return clampPalettePopoverPosition(el.getBoundingClientRect());
-  }, []);
-
   const openPalettePopoverAdd = useCallback(() => {
     if (editColors.length >= MAX_PALETTE_COLORS) return;
     resetAddPalettePickerSession();
-    setPalettePopoverPosition(measurePalettePopoverPosition());
     setPalettePopover({ mode: "add", draftHex: "#808080" });
-  }, [editColors.length, resetAddPalettePickerSession, measurePalettePopoverPosition]);
+  }, [editColors.length, resetAddPalettePickerSession]);
 
-  const openPalettePopoverReplace = useCallback(
-    (index: number, rawHex: string) => {
-      setPalettePopoverPosition(measurePalettePopoverPosition());
-      setPalettePopover({
-        mode: "replace",
-        index,
-        draftHex: colorPickerValue(rawHex),
-      });
-    },
-    [measurePalettePopoverPosition],
-  );
+  const openPalettePopoverReplace = useCallback((index: number, rawHex: string) => {
+    setPalettePopover({
+      mode: "replace",
+      index,
+      draftHex: colorPickerValue(rawHex),
+    });
+  }, []);
 
   const prevSelectedImageRef = useRef(selectedImage);
   if (selectedImage !== prevSelectedImageRef.current) {
@@ -1232,8 +426,7 @@ function ImageDetailSidebar() {
       return;
     }
     setRenaming(true);
-    const updated = await tryPerformImageRename(selectedImage.id, trimmed);
-    if (updated) {
+    if (await tryPerformImageRename(selectedImage.id, trimmed)) {
       addToast("Image renamed", "success", 2000);
     } else {
       addToast("Failed to rename image", "error");

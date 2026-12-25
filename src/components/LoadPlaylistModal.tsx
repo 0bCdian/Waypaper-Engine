@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
 import { useShallow } from "zustand/react/shallow";
@@ -7,7 +7,6 @@ import { useMonitorStore } from "../stores/monitors";
 import type { Playlist } from "../../electron/daemon-go-types";
 import { AlertIcon } from "@/components/ui/icons";
 import Modal, { type ModalHandle } from "./Modal";
-import { useModalStore } from "../stores/modalStore";
 import { confirmDialog } from "./ConfirmDialog";
 import { logger } from "../utils/logger";
 import { daemonClient } from "@/client";
@@ -98,13 +97,6 @@ const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
   });
 
   const currentSelection = useStore(form.store, (s) => s.values.selectPlaylist);
-
-  useEffect(() => {
-    if (modalRef.current) {
-      useModalStore.getState().register("LoadPlaylistModal", modalRef.current);
-    }
-    return () => useModalStore.getState().unregister("LoadPlaylistModal");
-  }, []);
 
   const closeModal = () => {
     modalRef.current?.close();

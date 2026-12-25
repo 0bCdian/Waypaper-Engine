@@ -1,7 +1,6 @@
 import type React from "react";
-import { useEffect, useRef } from "react";
 
-import Modal, { type ModalHandle } from "./Modal";
+import Modal from "./Modal";
 import { AlertIcon } from "@/components/ui/icons";
 
 interface WallhavenDisclaimerModalProps {
@@ -15,20 +14,9 @@ export const WallhavenDisclaimerModal: React.FC<WallhavenDisclaimerModalProps> =
   onConfirm,
   onCancel,
 }) => {
-  const modalRef = useRef<ModalHandle>(null);
-
-  // Bridges parent-controlled `isOpen` prop (toggled by multiple handlers in WallhavenSettingsSection) to <dialog>.
-  useEffect(() => {
-    if (isOpen) {
-      modalRef.current?.showModal();
-    } else {
-      modalRef.current?.close();
-    }
-  }, [isOpen]);
-
   return (
     <Modal
-      ref={modalRef}
+      isOpen={isOpen}
       title={
         <span className="flex items-center gap-2 text-warning">
           <AlertIcon type="warning" className="size-6 shrink-0" />

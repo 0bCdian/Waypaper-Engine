@@ -3,8 +3,7 @@ import { useHistoryStore } from "../stores/historyStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
 import { useShallow } from "zustand/react/shallow";
 import { useMonitorStore } from "../stores/monitors";
-import { buildHistoryEntryMenuItems } from "../utils/historyContextMenuItems";
-import { confirmDialog } from "../components/ConfirmDialog";
+import { buildHistoryEntryMenuItems, confirmClearHistory } from "../utils/historyContextMenuItems";
 import type { ImageHistoryEntry, Image, MonitorMode } from "../../electron/daemon-go-types";
 import { notifyWallpaperApplyFailed } from "../utils/daemonUserFacingError";
 import { getThumbnailSrc } from "../utils/utilities";
@@ -133,27 +132,18 @@ function entryCountLabel(count: number, hasMore: boolean): string {
 }
 
 const History = () => {
-  const {
-    entries,
-    imageCache,
-    isLoading,
-    hasMore,
-    loadFailed,
-    fetchHistory,
-    loadMore,
-    clearHistory,
-  } = useHistoryStore(
-    useShallow((s) => ({
-      entries: s.entries,
-      imageCache: s.imageCache,
-      isLoading: s.isLoading,
-      hasMore: s.hasMore,
-      loadFailed: s.loadFailed,
-      fetchHistory: s.fetchHistory,
-      loadMore: s.loadMore,
-      clearHistory: s.clearHistory,
-    })),
-  );
+  const { entries, imageCache, isLoading, hasMore, loadFailed, fetchHistory, loadMore } =
+    useHistoryStore(
+      useShallow((s) => ({
+        entries: s.entries,
+        imageCache: s.imageCache,
+        isLoading: s.isLoading,
+        hasMore: s.hasMore,
+        loadFailed: s.loadFailed,
+        fetchHistory: s.fetchHistory,
+        loadMore: s.loadMore,
+      })),
+    );
   const monitors = useMonitorStore((s) => s.monitorsList);
   const openContextMenu = useContextMenuStore((s) => s.open);
 
@@ -180,16 +170,6 @@ const History = () => {
     openContextMenu(e, items);
   };
 
-  const handleClear = async () => {
-    const confirmed = await confirmDialog({
-      title: "Clear wallpaper history",
-      message: "Are you sure you want to delete all wallpaper history? This cannot be undone.",
-      confirmLabel: "Clear all",
-      danger: true,
-    });
-    if (confirmed) void clearHistory();
-  };
-
   const now = new Date();
 
   return (
@@ -205,7 +185,7 @@ const History = () => {
         {entries.length > 0 && (
           <button
             type="button"
-            onClick={handleClear}
+            onClick={() => void confirmClearHistory()}
             className="btn btn-outline btn-error btn-sm not-hover:border-[var(--wp-border-color)]"
           >
             <svg

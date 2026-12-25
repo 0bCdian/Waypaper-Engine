@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSettingsModalStore } from "@/stores/settingsModalStore";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -15,11 +14,13 @@ import {
 } from "../stores/wallhavenStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
-import { useMonitorStore } from "../stores/monitors";
+import { useMonitorStore, type MonitorSelection } from "../stores/monitors";
+import { AnchoredPopover } from "../components/ui/AnchoredPopover";
 import {
   buildWallhavenCardMenuItems,
   buildWallhavenPageMenuItems,
 } from "../utils/wallhavenContextMenuItems";
+import type { Monitor, MonitorMode } from "../../electron/daemon-go-types";
 import { cn } from "../utils/cn";
 import { GALLERY_GRID_CLASS } from "../utils/galleryGrid";
 import { useGalleryZoom } from "../hooks/useGalleryZoom";
@@ -815,21 +816,6 @@ function CloseIcon() {
   );
 }
 
-/** Clamp a popover to stay within the viewport with a safety margin. */
-function clampSetPopoverPosition(anchor: DOMRect, popoverW: number, popoverH: number) {
-  const margin = 8;
-  let left = anchor.right - popoverW;
-  let top = anchor.top - popoverH - 4;
-
-  left = Math.max(margin, Math.min(left, window.innerWidth - popoverW - margin));
-  if (top < margin) {
-    top = anchor.bottom + 4;
-  }
-  top = Math.max(margin, Math.min(top, window.innerHeight - popoverH - margin));
-
-  return { left, top };
-}
-
 /** Inline SVG download icon (lucide-style: tray with arrow down, 14 × 14). */
 function DownloadIcon() {
   return (
@@ -853,6 +839,23 @@ function DownloadIcon() {
   );
 }
 
+/** "Set" applies straight away when the target is obvious, else it opens the display list. */
+function useSetButton(
+  monitors: Monitor[],
+  { selectedMonitors, mode }: MonitorSelection,
+  onSet: (monitor: string, mode: MonitorMode) => void,
+) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
+  const press = () => {
+    const only = selectedMonitors.length === 1 ? selectedMonitors[0] : undefined;
+    if (only !== undefined || monitors.length <= 1) onSet(only ?? "*", mode);
+    else setIsOpen((open) => !open);
+  };
+  return { buttonRef, isOpen, press, close };
+}
+
 /** Popover listing Set options (Clone all / Extend all / per-monitor). */
 function SetPopover({
   monitors,
@@ -860,45 +863,17 @@ function SetPopover({
   onSet,
   onClose,
 }: {
-  monitors: import("../../electron/daemon-go-types").Monitor[];
+  monitors: Monitor[];
   anchorRef: React.RefObject<HTMLButtonElement | null>;
-  onSet: (monitor: string, mode: import("../../electron/daemon-go-types").MonitorMode) => void;
+  onSet: (monitor: string, mode: MonitorMode) => void;
   onClose: () => void;
 }) {
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    const popover = popoverRef.current;
-    if (!anchor || !popover) return;
-    const anchorRect = anchor.getBoundingClientRect();
-    const { offsetWidth: w, offsetHeight: h } = popover;
-    setPos(clampSetPopoverPosition(anchorRect, w, h));
-  }, [anchorRef]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [onClose]);
-
-  return createPortal(
-    <div
-      ref={popoverRef}
-      className="fixed z-[200] min-w-[160px] rounded-[var(--wp-radius-sm)] border border-base-300 bg-base-100 shadow-[var(--wp-elev-2,none)] py-1 text-sm"
-      style={pos ? { left: pos.left, top: pos.top } : { opacity: 0, left: -9999, top: -9999 }}
+  return (
+    <AnchoredPopover
+      anchorRef={anchorRef}
+      placement="above-end"
+      onClose={onClose}
+      className="min-w-[160px] py-1 text-sm"
     >
       <button
         type="button"
@@ -936,8 +911,7 @@ function SetPopover({
           On {m.name}
         </button>
       ))}
-    </div>,
-    document.body,
+    </AnchoredPopover>
   );
 }
 
@@ -953,48 +927,12 @@ function ColorPalettePopover({
   onSelect: (hex: string) => void;
   onClose: () => void;
 }) {
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    const popover = popoverRef.current;
-    if (!anchor || !popover) return;
-    const anchorRect = anchor.getBoundingClientRect();
-    const pw = popover.offsetWidth;
-    const ph = popover.offsetHeight;
-    const margin = 8;
-    let left = anchorRect.left;
-    let top = anchorRect.bottom + 4;
-    left = Math.max(margin, Math.min(left, window.innerWidth - pw - margin));
-    if (top + ph > window.innerHeight - margin) {
-      top = anchorRect.top - ph - 4;
-    }
-    setPos({ left, top });
-  }, [anchorRef]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [onClose]);
-
-  return createPortal(
-    <div
-      ref={popoverRef}
-      className="fixed z-[200] p-2 rounded-[var(--wp-radius-sm)] border border-base-300 bg-base-100 shadow-[var(--wp-elev-2,none)]"
-      style={pos ? { left: pos.left, top: pos.top } : { opacity: 0, left: -9999, top: -9999 }}
+  return (
+    <AnchoredPopover
+      anchorRef={anchorRef}
+      placement="below-start"
+      onClose={onClose}
+      className="p-2"
     >
       <div className="grid gap-1" style={{ gridTemplateColumns: "repeat(6, 1.5rem)" }}>
         {WALLHAVEN_PALETTE.map((hex) => (
@@ -1018,8 +956,7 @@ function ColorPalettePopover({
           />
         ))}
       </div>
-    </div>,
-    document.body,
+    </AnchoredPopover>
   );
 }
 
@@ -1045,20 +982,19 @@ function WallhavenCard({
   isDownloaded: boolean;
   isSelected: boolean;
   selectedCount: number;
-  monitors: import("../../electron/daemon-go-types").Monitor[];
-  monitorSelection: import("../stores/monitors").MonitorSelection;
-  largestMonitor: import("../../electron/daemon-go-types").Monitor | null;
+  monitors: Monitor[];
+  monitorSelection: MonitorSelection;
+  largestMonitor: Monitor | null;
   blurNsfw: boolean;
   onSelect: () => void;
   onToggleSelection: () => void;
   onOpenDetail: () => void;
   onDownload: () => void;
-  onSet: (monitor: string, mode: import("../../electron/daemon-go-types").MonitorMode) => void;
+  onSet: (monitor: string, mode: MonitorMode) => void;
   onApply: () => void;
 }) {
   const openMenu = useContextMenuStore((s) => s.open);
-  const setButtonRef = useRef<HTMLButtonElement>(null);
-  const [showSetPopover, setShowSetPopover] = useState(false);
+  const setButton = useSetButton(monitors, monitorSelection, onSet);
 
   const thumbSizes = useGalleryZoomStore((s) => `calc(max(12rem, 14vw) * ${s.zoom * 1.25})`);
   const isPolaroid = useDesignSystemStore(
@@ -1077,18 +1013,12 @@ function WallhavenCard({
 
   const handleSetClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const selectedMonitors = monitorSelection.selectedMonitors;
-    if (monitors.length <= 1 || selectedMonitors.length === 1) {
-      const monitor = selectedMonitors.length === 1 ? selectedMonitors[0] : "*";
-      onSet(monitor ?? "*", monitorSelection.mode);
-    } else {
-      setShowSetPopover((v) => !v);
-    }
+    setButton.press();
   };
 
   const resMatch = largestMon ? computeResolutionMatch(wp.resolution, largestMon) : null;
   const isNsfw = wp.purity === "nsfw";
-  const isBusy = isDownloading || showSetPopover;
+  const isBusy = isDownloading || setButton.isOpen;
 
   const image = (
     <img
@@ -1115,7 +1045,7 @@ function WallhavenCard({
       )}
     >
       <button
-        ref={setButtonRef}
+        ref={setButton.buttonRef}
         type="button"
         className="btn btn-xs btn-primary"
         disabled={isDownloading}
@@ -1249,12 +1179,12 @@ function WallhavenCard({
           aria-hidden="true"
         />
       </Card>
-      {showSetPopover && (
+      {setButton.isOpen && (
         <SetPopover
           monitors={monitors}
-          anchorRef={setButtonRef}
+          anchorRef={setButton.buttonRef}
           onSet={onSet}
-          onClose={() => setShowSetPopover(false)}
+          onClose={setButton.close}
         />
       )}
     </>
@@ -1274,29 +1204,18 @@ function WallhavenDetailModal({
 }: {
   wp: WallhavenWallpaper;
   isDownloading: boolean;
-  monitors: import("../../electron/daemon-go-types").Monitor[];
-  monitorSelection: import("../stores/monitors").MonitorSelection;
-  largestMonitor: import("../../electron/daemon-go-types").Monitor | null;
+  monitors: Monitor[];
+  monitorSelection: MonitorSelection;
+  largestMonitor: Monitor | null;
   onClose: () => void;
   onDownload: () => void;
-  onSet: (monitor: string, mode: import("../../electron/daemon-go-types").MonitorMode) => void;
+  onSet: (monitor: string, mode: MonitorMode) => void;
   onTagClick: (tagName: string) => void;
 }) {
   const [showAllTags, setShowAllTags] = useState(false);
-  const [showModalSetPopover, setShowModalSetPopover] = useState(false);
-  const modalSetButtonRef = useRef<HTMLButtonElement>(null);
+  const setButton = useSetButton(monitors, monitorSelection, onSet);
   const visibleTags = wp.tags ? (showAllTags ? wp.tags : wp.tags.slice(0, 10)) : [];
   const resMatch = largestMon ? computeResolutionMatch(wp.resolution, largestMon) : null;
-
-  const handleModalSetClick = () => {
-    const selectedMonitors = monitorSelection.selectedMonitors;
-    if (monitors.length <= 1 || selectedMonitors.length === 1) {
-      const monitor = selectedMonitors.length === 1 ? selectedMonitors[0] : "*";
-      onSet(monitor ?? "*", monitorSelection.mode);
-    } else {
-      setShowModalSetPopover((v) => !v);
-    }
-  };
 
   return (
     <div
@@ -1452,13 +1371,13 @@ function WallhavenDetailModal({
           {/* Right 4 cols: action stack */}
           <div className="md:col-span-4 flex flex-col gap-2 md:items-stretch justify-start">
             <button
-              ref={modalSetButtonRef}
+              ref={setButton.buttonRef}
               type="button"
               className={cn(
                 "btn btn-primary",
                 (isDownloading || monitors.length === 0) && "btn-disabled",
               )}
-              onClick={handleModalSetClick}
+              onClick={setButton.press}
               title={monitors.length === 0 ? "No monitors detected" : undefined}
             >
               {isDownloading ? (
@@ -1496,12 +1415,12 @@ function WallhavenDetailModal({
           </div>
         </div>
       </div>
-      {showModalSetPopover && (
+      {setButton.isOpen && (
         <SetPopover
           monitors={monitors}
-          anchorRef={modalSetButtonRef}
+          anchorRef={setButton.buttonRef}
           onSet={onSet}
-          onClose={() => setShowModalSetPopover(false)}
+          onClose={setButton.close}
         />
       )}
     </div>

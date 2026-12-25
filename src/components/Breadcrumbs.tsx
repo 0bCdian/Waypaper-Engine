@@ -121,18 +121,9 @@ function FolderTitle({ folder }: { folder: Folder }) {
       <FolderIcon className="size-6 shrink-0 text-primary @max-xs:hidden" />
       {rename.isRenaming ? (
         <input
-          ref={rename.renameInputRef}
-          type="text"
+          {...rename.inputProps}
           aria-label="Folder name"
           className="input input-sm min-w-0 text-lg font-bold"
-          value={rename.renameName}
-          onChange={(e) => rename.setRenameName(e.target.value)}
-          onBlur={() => void rename.submitRename()}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === "Enter") rename.renameInputRef.current?.blur();
-            else if (e.key === "Escape") rename.cancelRename();
-          }}
         />
       ) : (
         <button

@@ -5,7 +5,6 @@ import { useShallow } from "zustand/react/shallow";
 import { useMonitorStore } from "../stores/monitors";
 import type { ActivePlaylistInstance, PlaylistImage } from "../../electron/daemon-go-types";
 import Modal, { type ModalHandle } from "./Modal";
-import { useModalStore } from "../stores/modalStore";
 import { logger } from "../utils/logger";
 import { shouldSkipPlaylistStartAfterUpdate } from "../utils/skipStartAfterPlaylistSave";
 import { useActivePlaylistStore } from "../stores/activePlaylistStore";
@@ -121,13 +120,6 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
       }
     },
   });
-
-  useEffect(() => {
-    if (modalRef.current) {
-      useModalStore.getState().register("savePlaylistModal", modalRef.current);
-    }
-    return () => useModalStore.getState().unregister("savePlaylistModal");
-  }, []);
 
   useEffect(() => {
     form.setFieldValue("playlistName", currentPlaylistName);

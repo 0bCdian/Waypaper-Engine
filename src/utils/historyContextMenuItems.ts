@@ -2,8 +2,19 @@ import type { MenuItem } from "../stores/contextMenuStore";
 import type { ImageHistoryEntry, Monitor } from "../../electron/daemon-go-types";
 import { useHistoryStore } from "../stores/historyStore";
 import { notifyWallpaperApplyFailed } from "./daemonUserFacingError";
-import { buildWallpaperSubmenu, buildClearHistoryItem } from "./sharedContextMenuHelpers";
+import { buildWallpaperSubmenu } from "./sharedContextMenuHelpers";
+import { confirmDialog } from "../components/ConfirmDialog";
 import { daemonClient } from "@/client";
+
+export async function confirmClearHistory() {
+  const confirmed = await confirmDialog({
+    title: "Clear wallpaper history",
+    message: "Are you sure you want to delete all wallpaper history? This cannot be undone.",
+    confirmLabel: "Clear all",
+    danger: true,
+  });
+  if (confirmed) void useHistoryStore.getState().clearHistory();
+}
 
 export function buildHistoryEntryMenuItems(
   entry: ImageHistoryEntry,
@@ -46,9 +57,11 @@ export function buildHistoryEntryMenuItems(
       },
     },
     { type: "separator" },
-    buildClearHistoryItem(
-      () => void useHistoryStore.getState().clearHistory(),
-      "Clear all history",
-    ),
+    {
+      type: "action",
+      label: "Clear all history",
+      danger: true,
+      onClick: confirmClearHistory,
+    },
   ];
 }

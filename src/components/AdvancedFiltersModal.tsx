@@ -4,18 +4,10 @@ import { useForm } from "@tanstack/react-form";
 import { parseResolution } from "../utils/utilities";
 import type { advancedFilters, resolutionConstraints } from "../types/rendererTypes";
 import Modal, { type ModalHandle } from "./Modal";
-import { useModalStore } from "../stores/modalStore";
 import { cn } from "../utils/cn";
 
 const AdvancedFiltersModal = () => {
   const containerRef = useRef<ModalHandle>(null);
-
-  useEffect(() => {
-    if (containerRef.current) {
-      useModalStore.getState().register("AdvancedFiltersModal", containerRef.current);
-    }
-    return () => useModalStore.getState().unregister("AdvancedFiltersModal");
-  }, []);
 
   const filters = useImagesStore((s) => s.filters);
 
@@ -35,8 +27,7 @@ const AdvancedFiltersModal = () => {
           constraint: resolutionConstraint,
         },
       };
-      const { filters: prev, setFilters } = useImagesStore.getState();
-      setFilters({ ...prev, advancedFilters: nextAdvanced });
+      useImagesStore.getState().applyFilters({ advancedFilters: nextAdvanced });
     },
   });
 

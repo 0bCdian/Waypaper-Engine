@@ -1,6 +1,5 @@
 import type { MenuItem } from "../stores/contextMenuStore";
 import type { Monitor, MonitorMode } from "../../electron/daemon-go-types";
-import { confirmDialog } from "../components/ConfirmDialog";
 
 /**
  * Builds the common "set wallpaper" submenu: duplicate/extend across all
@@ -48,24 +47,4 @@ export function buildWallpaperSubmenu(
   }
 
   return items;
-}
-
-export function buildClearHistoryItem(
-  onClear: () => void,
-  label = "Clear wallpaper history",
-): MenuItem {
-  return {
-    type: "action",
-    label,
-    danger: true,
-    onClick: async () => {
-      const confirmed = await confirmDialog({
-        title: "Clear wallpaper history",
-        message: "Are you sure you want to delete all wallpaper history? This cannot be undone.",
-        confirmLabel: "Clear all",
-        danger: true,
-      });
-      if (confirmed) onClear();
-    },
-  };
 }

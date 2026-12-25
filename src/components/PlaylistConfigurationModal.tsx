@@ -10,7 +10,6 @@ import {
 } from "@/types/playlist";
 import { toSeconds, toHoursAndMinutes } from "../utils/utilities";
 import Modal, { type ModalHandle } from "./Modal";
-import { useModalStore } from "../stores/modalStore";
 import { logger } from "../utils/logger";
 import { cn } from "../utils/cn";
 
@@ -123,13 +122,6 @@ const PlaylistConfigurationModal = () => {
       playlist.configuration.always_start_on_first_image,
     );
   }, [playlist, form]);
-
-  useEffect(() => {
-    if (containerRef.current) {
-      useModalStore.getState().register("playlistConfigurationModal", containerRef.current);
-    }
-    return () => useModalStore.getState().unregister("playlistConfigurationModal");
-  }, []);
 
   const closeModal = () => {
     containerRef.current?.close();

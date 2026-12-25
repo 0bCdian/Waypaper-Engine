@@ -2,6 +2,16 @@ import type { Filters, advancedFilters } from "../types/rendererTypes";
 
 const GALLERY_FILTERS_STORAGE_KEY = "waypaper-gallery-filters";
 
+export const PALETTE_SIMILAR_DELTA_MIN = 4;
+export const PALETTE_SIMILAR_DELTA_MAX = 50;
+
+export function clampPaletteDelta(delta: number): number {
+  return Math.min(
+    PALETTE_SIMILAR_DELTA_MAX,
+    Math.max(PALETTE_SIMILAR_DELTA_MIN, Math.round(delta)),
+  );
+}
+
 function defaultAdvancedFilters(): advancedFilters {
   return {
     resolution: {
@@ -33,7 +43,7 @@ function normalizeV2(o: Record<string, unknown>): Filters {
     typeof pid === "number" && Number.isFinite(pid) && pid > 0 ? pid : null;
   const paletteSimilarMaxDeltaE = (() => {
     const m = Number(f.paletteSimilarMaxDeltaE);
-    return Number.isFinite(m) && m > 0 ? m : base.paletteSimilarMaxDeltaE;
+    return Number.isFinite(m) && m > 0 ? clampPaletteDelta(m) : base.paletteSimilarMaxDeltaE;
   })();
   const hg = f.hueGroup;
   const hueGroup =

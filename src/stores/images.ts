@@ -22,6 +22,8 @@ interface State {
   currentPage: number;
   perPage: number;
   setFilters: (newFilters: Filters) => void;
+  /** Changes some filters and shows the first page of the result. */
+  applyFilters: (patch: Partial<Filters>) => void;
   setSelectedImages: (newSelectedImages: Set<number>) => void;
   reQueryImages: (params?: ImageQueryParams) => void;
   fetchPage: (page: number, extraParams?: Partial<ImageQueryParams>) => void;
@@ -50,6 +52,10 @@ export const useImagesStore = create<State>()((set, get) => ({
   setFilters: (newFilters) => {
     set(() => ({ filters: newFilters }));
     persistGalleryFilters(newFilters);
+  },
+  applyFilters: (patch) => {
+    get().setFilters({ ...get().filters, ...patch });
+    get().fetchPage(1);
   },
   setSelectedImages: (selectedImages) => {
     set(() => ({ selectedImages }));
