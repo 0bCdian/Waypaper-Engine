@@ -13,9 +13,10 @@ import { pathToFileURL } from "node:url";
 import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { randomUUID } from "node:crypto";
 import { callDaemonApi } from "../daemonApi";
+import { discardDownload, downloadForImport } from "../downloads";
 import { goDaemonClient } from "../goDaemonClient";
+import type { Image } from "../daemon-go-types";
 import { restartDaemon, startDaemon, stopDaemon } from "../daemonLifecycle";
 import { logger } from "../logger";
 import { scanDirectoryForImports } from "../scanDirectoryForImports";
@@ -365,6 +366,9 @@ export class IPCManager {
   private setupGoDaemonEventForwarding(): void {
     goDaemonClient.on("sseEvent", (eventName: string, data: unknown) => {
       this.broadcastToAllWindows(`go-daemon-event-${eventName}`, data);
+      const { image, path } = (data ?? {}) as { image?: Image; path?: string };
+      if (eventName === "image_processed" && image) void discardDownload(image.source_path);
+      if (eventName === "image_error" && path) void discardDownload(path);
     });
 
     goDaemonClient.on("sseDisconnected", () => {
@@ -400,7 +404,7 @@ export class IPCManager {
         if (parsed.protocol !== "https:" || !allowedHosts.includes(parsed.hostname)) {
           throw new Error("Only Wallhaven CDN URLs are allowed");
         }
-        return this.downloadToTemp(url, "wallhaven");
+        return downloadForImport(url);
       },
     });
   }
@@ -414,7 +418,7 @@ export class IPCManager {
         if (!["http:", "https:"].includes(parsed.protocol)) {
           throw new Error("Only http/https URLs are supported");
         }
-        return this.downloadToTemp(url, "import");
+        return downloadForImport(url);
       },
     });
   }
@@ -438,17 +442,6 @@ export class IPCManager {
         log.call(rendererLogger, data ?? {}, message);
       },
     );
-  }
-
-  private async downloadToTemp(url: string, prefix = "download"): Promise<string> {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Download failed: ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
-    const [rawExt = ""] = url.slice(url.lastIndexOf(".")).toLowerCase().split("?");
-    const ext = IMAGE_EXTENSIONS.includes(rawExt.slice(1)) ? rawExt : ".jpg";
-    const tmpPath = join(tmpdir(), `${prefix}-${randomUUID()}${ext}`);
-    await writeFile(tmpPath, buf);
-    return tmpPath;
   }
 
   private broadcastToAllWindows(channel: string, data: unknown): void {
