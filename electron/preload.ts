@@ -1,21 +1,9 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import type {
-  CreatePlaylistRequest,
-  EventType,
-  ImageQueryParams,
-  MonitorMode,
-  UnifiedConfig,
-  UpdateImageRequest,
-  UpdatePlaylistRequest,
-} from "./daemon-go-types";
+import type { EventType } from "./daemon-go-types";
 import type { MultipassPayload } from "../src/shaderStudio/buildWallpaperPackage";
-import type { DaemonRequest, DaemonResponse } from "./ipc-types";
+import type { DaemonApi } from "./daemonApi";
 import { unwrapIPCResponse } from "./ipcEnvelope";
 import type { openFileAction } from "../shared/types";
-
-function invoke<T extends DaemonRequest>(req: T): Promise<DaemonResponse<T>> {
-  return ipcRenderer.invoke("daemon", req) as Promise<DaemonResponse<T>>;
-}
 
 function invokeWrapped<T>(channel: string, ...args: unknown[]): Promise<T> {
   return ipcRenderer.invoke(channel, ...args).then((response: unknown) => {
@@ -23,87 +11,63 @@ function invokeWrapped<T>(channel: string, ...args: unknown[]): Promise<T> {
   });
 }
 
+const daemonCallNames: Record<keyof DaemonApi, true> = {
+  getImages: true,
+  getImage: true,
+  ensureBrowserPreview: true,
+  importImages: true,
+  importWebWallpaper: true,
+  cancelImport: true,
+  deleteImages: true,
+  updateImage: true,
+  getImageTags: true,
+  getImageHistory: true,
+  clearImageHistory: true,
+  getCurrentWallpapers: true,
+  setWallpaper: true,
+  setRandomWallpaper: true,
+  getPlaylists: true,
+  getPlaylist: true,
+  createPlaylist: true,
+  updatePlaylist: true,
+  deletePlaylist: true,
+  startPlaylist: true,
+  stopPlaylist: true,
+  pausePlaylist: true,
+  resumePlaylist: true,
+  nextPlaylistImage: true,
+  jumpToPlaylistImage: true,
+  previousPlaylistImage: true,
+  getActivePlaylists: true,
+  getFolders: true,
+  getFolderPath: true,
+  createFolder: true,
+  updateFolder: true,
+  deleteFolder: true,
+  moveImagesToFolder: true,
+  getMonitors: true,
+  getThemes: true,
+  getConfig: true,
+  updateConfig: true,
+  updateConfigSection: true,
+  getBackendConfig: true,
+  updateBackendConfig: true,
+  resetAllConfig: true,
+  resetBackendConfig: true,
+  getBackends: true,
+  activateBackend: true,
+};
+
+const daemonCalls = Object.fromEntries(
+  Object.keys(daemonCallNames).map((name) => [
+    name,
+    (...args: unknown[]) => ipcRenderer.invoke("daemon", name, ...args),
+  ]),
+) as DaemonApi;
+
 const electronAPI = {
   goDaemon: {
-    getImages: (params?: ImageQueryParams) => invoke({ type: "get_images", params }),
-    getImage: (id: number) => invoke({ type: "get_image", id }),
-    ensureBrowserPreview: (id: number, force?: boolean) =>
-      invoke({ type: "ensure_browser_preview", id, force }),
-    importImages: (paths: string[], folderID?: number | null) =>
-      invoke({ type: "import_images", paths, folder_id: folderID }),
-    importWebWallpaper: (path: string, folderID?: number | null) =>
-      invoke({ type: "import_web_wallpaper", path, folder_id: folderID }),
-    cancelImport: (batchID: string) => invoke({ type: "cancel_import", batch_id: batchID }),
-    deleteImages: (ids: number[]) => invoke({ type: "delete_images", ids }),
-    updateImage: (id: number, update: UpdateImageRequest) =>
-      invoke({ type: "update_image", id, update }),
-    getImageTags: () => invoke({ type: "get_image_tags" }),
-    getImageHistory: (limit?: number, monitor?: string) =>
-      invoke({ type: "get_image_history", limit, monitor }),
-    clearImageHistory: () => invoke({ type: "clear_image_history" }),
-
-    getCurrentWallpapers: () => invoke({ type: "get_current_wallpapers" }),
-    setWallpaper: (imageId: number, monitor?: string, mode?: MonitorMode, monitors?: string[]) =>
-      invoke({
-        type: "set_wallpaper",
-        image_id: imageId,
-        monitor: monitor || "*",
-        mode: mode || "individual",
-        monitors,
-      }),
-    setRandomWallpaper: (monitor?: string, mode?: MonitorMode, monitors?: string[]) =>
-      invoke({
-        type: "random_wallpaper",
-        monitor: monitor || "*",
-        mode: mode || "individual",
-        monitors,
-      }),
-
-    getPlaylists: () => invoke({ type: "get_playlists" }),
-    getPlaylist: (id: number) => invoke({ type: "get_playlist", id }),
-    createPlaylist: (playlist: CreatePlaylistRequest) =>
-      invoke({ type: "create_playlist", playlist }),
-    updatePlaylist: (id: number, update: UpdatePlaylistRequest) =>
-      invoke({ type: "update_playlist", id, update }),
-    deletePlaylist: (id: number) => invoke({ type: "delete_playlist", id }),
-    startPlaylist: (id: number, monitors: string[], extend: boolean) =>
-      invoke({ type: "start_playlist", id, monitors, extend }),
-    stopPlaylist: (id: number) => invoke({ type: "stop_playlist", id }),
-    pausePlaylist: (id: number) => invoke({ type: "pause_playlist", id }),
-    resumePlaylist: (id: number) => invoke({ type: "resume_playlist", id }),
-    nextPlaylistImage: (id: number) => invoke({ type: "next_playlist_image", id }),
-    jumpToPlaylistImage: (id: number, image_id: number) =>
-      invoke({ type: "jump_to_playlist_image", id, image_id }),
-    previousPlaylistImage: (id: number) => invoke({ type: "previous_playlist_image", id }),
-    getActivePlaylists: () => invoke({ type: "get_active_playlists" }),
-
-    getFolders: (parentId?: number | null) => invoke({ type: "get_folders", parent_id: parentId }),
-    getFolderPath: (id: number) => invoke({ type: "get_folder_path", id }),
-    createFolder: (name: string, parentId?: number | null) =>
-      invoke({ type: "create_folder", name, parent_id: parentId }),
-    updateFolder: (id: number, update: { name?: string; parent_id?: number | null }) =>
-      invoke({ type: "update_folder", id, update }),
-    deleteFolder: (id: number, mode?: "keep_contents" | "delete_all") =>
-      invoke({ type: "delete_folder", id, mode: mode || "keep_contents" }),
-    moveImagesToFolder: (imageIds: number[], folderId: number | null) =>
-      invoke({ type: "move_images_to_folder", image_ids: imageIds, folder_id: folderId }),
-
-    getMonitors: () => invoke({ type: "get_monitors" }),
-
-    getThemes: () => invoke({ type: "get_themes" }),
-
-    getConfig: () => invoke({ type: "get_config" }),
-    updateConfig: (config: Partial<UnifiedConfig>) => invoke({ type: "update_config", config }),
-    updateConfigSection: (section: string, data: Record<string, unknown>) =>
-      invoke({ type: "update_config_section", section, data }),
-    getBackendConfig: (name: string) => invoke({ type: "get_backend_config", name }),
-    updateBackendConfig: (name: string, patch: Record<string, unknown>) =>
-      invoke({ type: "update_backend_config", name, patch }),
-    resetAllConfig: () => invoke({ type: "reset_all_config" }),
-    resetBackendConfig: (name: string) => invoke({ type: "reset_backend_config", name }),
-
-    getBackends: () => invoke({ type: "get_backends" }),
-    activateBackend: (name: string) => invoke({ type: "activate_backend", name }),
+    ...daemonCalls,
 
     // EVENT LISTENERS (SSE events forwarded via IPC)
     // Returns a disposer function that removes the listener when called.

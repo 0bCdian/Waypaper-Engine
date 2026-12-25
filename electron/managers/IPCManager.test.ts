@@ -17,6 +17,7 @@ vi.mock("electron", () => ({
   },
   protocol: {},
 }));
+vi.mock("../daemonApi", () => ({ callDaemonApi: vi.fn() }));
 vi.mock("../goDaemonClient", () => ({
   goDaemonClient: {
     on: vi.fn(),

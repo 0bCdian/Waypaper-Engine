@@ -14,11 +14,10 @@ import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
+import { callDaemonApi } from "../daemonApi";
 import { goDaemonClient } from "../goDaemonClient";
 import { restartDaemon, startDaemon, stopDaemon } from "../daemonLifecycle";
 import { logger } from "../logger";
-import type { Image } from "../daemon-go-types";
-import type { DaemonRequest } from "../ipc-types";
 import { scanDirectoryForImports } from "../scanDirectoryForImports";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../shared/mediaExtensions";
 import {
@@ -29,24 +28,12 @@ import {
 } from "../../src/shaderStudio/buildWallpaperPackage";
 import { writeAnimatedWebpPreviewFromPngs } from "../shaderWallpaperPreviewWriter";
 import { MAX_PREVIEW_FRAMES } from "../../src/shaderStudio/shaderPreviewSchedule";
-import { atomPathToFs, toAtomUrl } from "../atomProtocol";
+import { atomPathToFs } from "../atomProtocol";
 import { getWallhavenWallpaper, searchWallhaven, testWallhavenKey } from "../wallhaven";
 import {
   exportWallpapersToDirectory,
   type ExportWallpaperPayload,
 } from "../exportWallpapersToFolder";
-
-function withAtomPaths(image: Image): Image {
-  const thumbnails = Object.fromEntries(
-    Object.entries(image.thumbnails ?? {}).map(([size, path]) => [size, path && toAtomUrl(path)]),
-  ) as Image["thumbnails"];
-  return {
-    ...image,
-    path: image.path && toAtomUrl(image.path),
-    preview_path: image.preview_path && toAtomUrl(image.preview_path),
-    thumbnails,
-  };
-}
 
 export type FileDragPayload = { paths: string[]; icon: string; scaleFactor: number };
 
@@ -161,10 +148,7 @@ export class IPCManager {
   private setupGoDaemonHandlers(): void {
     this.registerHandler({
       channel: "daemon",
-      handler: async (_event, ...args: unknown[]) => {
-        const req = args[0] as DaemonRequest;
-        return await this.handleDaemonRequest(req);
-      },
+      handler: (_event, name, ...args) => callDaemonApi(name as string, args),
     });
 
     // File operations
@@ -426,141 +410,6 @@ export class IPCManager {
         return { canceled: false, destination: dest, exported, failed };
       },
     });
-  }
-
-  private async handleDaemonRequest(req: DaemonRequest): Promise<unknown> {
-    try {
-      switch (req.type) {
-        case "get_images": {
-          const result = await goDaemonClient.images.getImages(req.params);
-          result.data = result.data.map(withAtomPaths);
-          return result;
-        }
-        case "get_image": {
-          const image = await goDaemonClient.images.getImage(req.id);
-          return withAtomPaths(image);
-        }
-        case "ensure_browser_preview": {
-          const image = await goDaemonClient.images.ensureBrowserPreview(req.id, req.force);
-          return withAtomPaths(image);
-        }
-        case "import_images":
-          return await goDaemonClient.images.importImages(req.paths, req.folder_id ?? undefined);
-        case "import_web_wallpaper": {
-          const imported = await goDaemonClient.images.importWebWallpaper(
-            req.path,
-            req.folder_id ?? undefined,
-          );
-          return withAtomPaths(imported);
-        }
-        case "cancel_import":
-          return await goDaemonClient.images.cancelImport(req.batch_id);
-        case "delete_images":
-          return await goDaemonClient.images.deleteImages(req.ids);
-        case "update_image": {
-          const updated = await goDaemonClient.images.updateImage(req.id, req.update);
-          return withAtomPaths(updated);
-        }
-        case "get_image_tags":
-          return await goDaemonClient.images.getImageTags();
-        case "get_image_history":
-          return await goDaemonClient.images.getImageHistory(req.limit, req.monitor);
-        case "clear_image_history":
-          return await goDaemonClient.images.clearImageHistory();
-
-        case "get_current_wallpapers":
-          return await goDaemonClient.wallpaper.getCurrentWallpapers();
-        case "set_wallpaper":
-          return await goDaemonClient.wallpaper.setWallpaper(
-            req.image_id,
-            req.monitor || "*",
-            req.mode || "individual",
-            req.monitors,
-          );
-        case "random_wallpaper":
-          return await goDaemonClient.wallpaper.setRandomWallpaper(
-            req.monitor || "*",
-            req.mode || "individual",
-            req.monitors,
-          );
-
-        case "get_playlists":
-          return await goDaemonClient.playlists.getPlaylists();
-        case "get_playlist":
-          return await goDaemonClient.playlists.getPlaylist(req.id);
-        case "create_playlist":
-          return await goDaemonClient.playlists.createPlaylist(req.playlist);
-        case "update_playlist":
-          return await goDaemonClient.playlists.updatePlaylist(req.id, req.update);
-        case "delete_playlist":
-          return await goDaemonClient.playlists.deletePlaylist(req.id);
-        case "start_playlist":
-          return await goDaemonClient.playlists.startPlaylist(req.id, req.monitors, req.extend);
-        case "stop_playlist":
-          return await goDaemonClient.playlists.stopPlaylist(req.id);
-        case "pause_playlist":
-          return await goDaemonClient.playlists.pausePlaylist(req.id);
-        case "resume_playlist":
-          return await goDaemonClient.playlists.resumePlaylist(req.id);
-        case "next_playlist_image":
-          return await goDaemonClient.playlists.nextPlaylistImage(req.id);
-        case "jump_to_playlist_image":
-          return await goDaemonClient.playlists.jumpToPlaylistImage(req.id, req.image_id);
-        case "previous_playlist_image":
-          return await goDaemonClient.playlists.previousPlaylistImage(req.id);
-        case "get_active_playlists":
-          return await goDaemonClient.playlists.getActivePlaylists();
-
-        case "get_folders":
-          return await goDaemonClient.folders.getFolders(req.parent_id ?? undefined);
-        case "get_folder_path":
-          return await goDaemonClient.folders.getFolderPath(req.id);
-        case "create_folder":
-          return await goDaemonClient.folders.createFolder(req.name, req.parent_id ?? undefined);
-        case "update_folder":
-          return await goDaemonClient.folders.updateFolder(req.id, req.update);
-        case "delete_folder":
-          return await goDaemonClient.folders.deleteFolder(req.id, req.mode || "keep_contents");
-        case "move_images_to_folder":
-          return await goDaemonClient.folders.moveImagesToFolder(req.image_ids, req.folder_id);
-
-        case "get_monitors":
-          return await goDaemonClient.monitors.getMonitors();
-
-        case "get_themes":
-          return await goDaemonClient.control.getThemes();
-
-        case "get_config":
-          return await goDaemonClient.control.getConfig();
-        case "update_config":
-          return await goDaemonClient.control.updateConfig(req.config);
-        case "update_config_section":
-          return await goDaemonClient.control.updateConfigSection(req.section, req.data);
-        case "get_backend_config":
-          return await goDaemonClient.control.getBackendConfig(req.name);
-        case "update_backend_config":
-          return await goDaemonClient.control.updateBackendConfig(req.name, req.patch);
-
-        case "reset_all_config":
-          return await goDaemonClient.control.resetAllConfig();
-
-        case "reset_backend_config":
-          return await goDaemonClient.control.resetBackendConfig(req.name);
-
-        case "get_backends":
-          return await goDaemonClient.control.getBackends();
-        case "activate_backend":
-          return await goDaemonClient.control.activateBackend(req.name);
-
-        default: {
-          const _exhaustive: never = req;
-          throw new Error(`unknown daemon request type: ${(_exhaustive as DaemonRequest).type}`);
-        }
-      }
-    } catch (error) {
-      logger.error({ err: error, type: req.type }, "Daemon request failed");
-      throw error;
-    }
   }
 
   private setupGoDaemonEventForwarding(): void {
