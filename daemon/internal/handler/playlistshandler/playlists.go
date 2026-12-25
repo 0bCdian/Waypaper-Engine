@@ -259,14 +259,17 @@ func (h *PlaylistHandler) playlistAction(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if err := action(r.Context(), id); err != nil {
-		if errors.Is(err, playlist.ErrManualAdvanceNotAllowed) {
-			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		httpjson.WriteError(w, http.StatusNotFound, err.Error())
+		writeActionError(w, err, http.StatusNotFound)
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": statusWord})
+}
+
+func writeActionError(w http.ResponseWriter, err error, status int) {
+	if errors.Is(err, playlist.ErrManualAdvanceNotAllowed) {
+		status = http.StatusBadRequest
+	}
+	httpjson.WriteError(w, status, err.Error())
 }
 
 // --- Bulk active-playlist lifecycle actions ---
@@ -326,11 +329,7 @@ type NextAllResponse struct {
 func (h *PlaylistHandler) NextAll(w http.ResponseWriter, r *http.Request) {
 	count, err := h.manager.NextAll(r.Context())
 	if err != nil {
-		if errors.Is(err, playlist.ErrManualAdvanceNotAllowed) {
-			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+		writeActionError(w, err, http.StatusInternalServerError)
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, NextAllResponse{
@@ -349,11 +348,7 @@ type PreviousAllResponse struct {
 func (h *PlaylistHandler) PreviousAll(w http.ResponseWriter, r *http.Request) {
 	count, err := h.manager.PreviousAll(r.Context())
 	if err != nil {
-		if errors.Is(err, playlist.ErrManualAdvanceNotAllowed) {
-			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+		writeActionError(w, err, http.StatusInternalServerError)
 		return
 	}
 	httpjson.WriteJSON(w, http.StatusOK, PreviousAllResponse{

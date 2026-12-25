@@ -34,56 +34,36 @@ func (m *Manager) JumpTo(ctx context.Context, playlistID, imageID int) error {
 
 // NextAll advances all running playlists and returns the count of advanced instances.
 func (m *Manager) NextAll(ctx context.Context) (int, error) {
-	active := m.stateStore.GetActivePlaylists()
-	if len(active) == 0 {
-		return 0, nil
-	}
-	count := 0
-	notAllowed := 0
-	for playlistID := range active {
-		if err := m.Next(ctx, playlistID); err != nil {
-			if errors.Is(err, ErrManualAdvanceNotAllowed) {
-				notAllowed++
-			}
-			slog.Warn("next_all: failed to advance playlist", "playlist_id", playlistID, "error", err)
-			continue
-		}
-		count++
-	}
-	if count == 0 {
-		if notAllowed == len(active) {
-			return 0, ErrManualAdvanceNotAllowed
-		}
-		return 0, fmt.Errorf("next_all: could not advance any playlist")
-	}
-	return count, nil
+	return m.moveAll(ctx, "next_all", m.Next)
 }
 
 // PreviousAll reverses all running playlists and returns the count of reversed instances.
 func (m *Manager) PreviousAll(ctx context.Context) (int, error) {
+	return m.moveAll(ctx, "previous_all", m.Previous)
+}
+
+func (m *Manager) moveAll(ctx context.Context, action string, move func(context.Context, int) error) (int, error) {
 	active := m.stateStore.GetActivePlaylists()
-	if len(active) == 0 {
-		return 0, nil
-	}
 	count := 0
 	notAllowed := 0
 	for playlistID := range active {
-		if err := m.Previous(ctx, playlistID); err != nil {
+		if err := move(ctx, playlistID); err != nil {
 			if errors.Is(err, ErrManualAdvanceNotAllowed) {
 				notAllowed++
 			}
-			slog.Warn("previous_all: failed to reverse playlist", "playlist_id", playlistID, "error", err)
+			slog.Warn("playlist: bulk move failed", "action", action, "playlist_id", playlistID, "error", err)
 			continue
 		}
 		count++
 	}
-	if count == 0 {
-		if notAllowed == len(active) {
-			return 0, ErrManualAdvanceNotAllowed
-		}
-		return 0, fmt.Errorf("previous_all: could not reverse any playlist")
+	switch {
+	case count > 0 || len(active) == 0:
+		return count, nil
+	case notAllowed == len(active):
+		return 0, ErrManualAdvanceNotAllowed
+	default:
+		return 0, fmt.Errorf("%s: could not move any playlist", action)
 	}
-	return count, nil
 }
 
 type rowPicker func(inst *store.ActivePlaylistInstance, pl *store.Playlist, order []int) (int, error)

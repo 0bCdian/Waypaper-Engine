@@ -113,10 +113,7 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 
 	for _, inst := range m.stateStore.GetActivePlaylists() {
 		if inst.PlaylistID == playlistID || overlaps(inst.Monitors, target.Monitors) {
-			id := inst.PlaylistID
-			instCopy := inst
-			m.persistPlaybackWithInst(ctx, id, &instCopy, false)
-			m.stopPlaylist(id)
+			m.saveAndStop(ctx, inst.PlaylistID, false)
 		}
 	}
 
@@ -188,9 +185,7 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	updateInstanceIndex(&instance, pl, row)
 	m.stateStore.SetActivePlaylist(instance)
 
-	if inst := m.stateStore.GetActivePlaylistByID(pl.ID); inst != nil {
-		m.persistPlaybackWithInst(ctx, pl.ID, inst, true)
-	}
+	m.persistPlayback(ctx, pl.ID, true)
 
 	m.bus.Publish(events.Event{
 		Type: events.PlaylistStarted,
@@ -209,14 +204,11 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 
 // Stop stops a playlist by its ID.
 func (m *Manager) Stop(ctx context.Context, playlistID int) error {
-	inst := m.stateStore.GetActivePlaylistByID(playlistID)
-	if inst == nil {
+	if m.stateStore.GetActivePlaylistByID(playlistID) == nil {
 		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
 	}
 
-	instCopy := *inst
-	m.persistPlaybackWithInst(ctx, playlistID, &instCopy, false)
-	m.stopPlaylist(playlistID)
+	m.saveAndStop(ctx, playlistID, false)
 
 	m.bus.Publish(events.Event{
 		Type: events.PlaylistStopped,
@@ -231,57 +223,42 @@ func (m *Manager) Stop(ctx context.Context, playlistID int) error {
 
 // Pause pauses a running playlist.
 func (m *Manager) Pause(ctx context.Context, playlistID int) error {
-	m.mu.RLock()
-	run, ok := m.runs[playlistID]
-	m.mu.RUnlock()
-	if !ok {
-		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
-	}
-
-	run.sched.Pause()
-
-	m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
-		inst.Paused = true
-		setSlotDeadline(inst, nil)
-	})
-
-	if inst := m.stateStore.GetActivePlaylistByID(playlistID); inst != nil {
-		m.persistPlaybackWithInst(ctx, playlistID, inst, true)
-	}
-
-	m.bus.Publish(events.Event{
-		Type: events.PlaylistPaused,
-		Data: map[string]any{"playlist_id": playlistID},
-	})
-	return nil
+	return m.setPausedAndPublish(ctx, playlistID, true, events.PlaylistPaused)
 }
 
 // Resume resumes a paused playlist.
 func (m *Manager) Resume(ctx context.Context, playlistID int) error {
+	return m.setPausedAndPublish(ctx, playlistID, false, events.PlaylistResumed)
+}
+
+func (m *Manager) setPausedAndPublish(ctx context.Context, playlistID int, paused bool, event events.EventType) error {
+	if !m.setPaused(ctx, playlistID, paused) {
+		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
+	}
+	m.bus.Publish(events.Event{Type: event, Data: map[string]any{"playlist_id": playlistID}})
+	return nil
+}
+
+func (m *Manager) setPaused(ctx context.Context, playlistID int, paused bool) bool {
 	m.mu.RLock()
 	run, ok := m.runs[playlistID]
 	m.mu.RUnlock()
 	if !ok {
-		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
+		return false
 	}
 
-	run.sched.Resume()
+	if paused {
+		run.sched.Pause()
+	} else {
+		run.sched.Resume()
+	}
 	nextChange := run.sched.NextChangeAt()
-
 	m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
-		inst.Paused = false
+		inst.Paused = paused
 		setSlotDeadline(inst, nextChange)
 	})
-
-	if inst := m.stateStore.GetActivePlaylistByID(playlistID); inst != nil {
-		m.persistPlaybackWithInst(ctx, playlistID, inst, true)
-	}
-
-	m.bus.Publish(events.Event{
-		Type: events.PlaylistResumed,
-		Data: map[string]any{"playlist_id": playlistID},
-	})
-	return nil
+	m.persistPlayback(ctx, playlistID, true)
+	return true
 }
 
 // StopAll stops all running playlists and returns the count of stopped instances.
@@ -299,12 +276,9 @@ func (m *Manager) Shutdown(ctx context.Context) int {
 }
 
 func (m *Manager) stopAllPersistingWasRunning(ctx context.Context, resumeAfterRestart bool) int {
-	active := m.stateStore.GetActivePlaylists()
 	count := 0
-	for playlistID, inst := range active {
-		instCopy := inst
-		m.persistPlaybackWithInst(ctx, playlistID, &instCopy, resumeAfterRestart)
-		m.stopPlaylist(playlistID)
+	for playlistID := range m.stateStore.GetActivePlaylists() {
+		m.saveAndStop(ctx, playlistID, resumeAfterRestart)
 		count++
 	}
 	// A shutdown is not a stop: these runs resume, and clients must not treat them as ended.
@@ -319,27 +293,7 @@ func (m *Manager) stopAllPersistingWasRunning(ctx context.Context, resumeAfterRe
 
 // PauseAll pauses all running playlists and returns the count of paused instances.
 func (m *Manager) PauseAll(ctx context.Context) int {
-	active := m.stateStore.GetActivePlaylists()
-	count := 0
-	for playlistID, inst := range active {
-		if inst.Paused {
-			continue
-		}
-		m.mu.RLock()
-		if run, ok := m.runs[playlistID]; ok {
-			run.sched.Pause()
-		}
-		m.mu.RUnlock()
-
-		m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
-			inst.Paused = true
-			setSlotDeadline(inst, nil)
-		})
-		if inst := m.stateStore.GetActivePlaylistByID(playlistID); inst != nil {
-			m.persistPlaybackWithInst(ctx, playlistID, inst, true)
-		}
-		count++
-	}
+	count := m.setAllPaused(ctx, true)
 	if count > 0 {
 		m.bus.Publish(events.Event{
 			Type: events.PlaylistPaused,
@@ -351,31 +305,7 @@ func (m *Manager) PauseAll(ctx context.Context) int {
 
 // ResumeAll resumes all paused playlists and returns the count of resumed instances.
 func (m *Manager) ResumeAll(ctx context.Context) int {
-	active := m.stateStore.GetActivePlaylists()
-	count := 0
-	for playlistID, inst := range active {
-		if !inst.Paused {
-			continue
-		}
-		m.mu.RLock()
-		run, ok := m.runs[playlistID]
-		m.mu.RUnlock()
-		if !ok {
-			continue
-		}
-
-		run.sched.Resume()
-		nextChange := run.sched.NextChangeAt()
-
-		m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
-			inst.Paused = false
-			setSlotDeadline(inst, nextChange)
-		})
-		if inst := m.stateStore.GetActivePlaylistByID(playlistID); inst != nil {
-			m.persistPlaybackWithInst(ctx, playlistID, inst, true)
-		}
-		count++
-	}
+	count := m.setAllPaused(ctx, false)
 	if count > 0 {
 		m.bus.Publish(events.Event{
 			Type: events.PlaylistResumed,
@@ -383,6 +313,21 @@ func (m *Manager) ResumeAll(ctx context.Context) int {
 		})
 	}
 	return count
+}
+
+func (m *Manager) setAllPaused(ctx context.Context, paused bool) int {
+	count := 0
+	for playlistID, inst := range m.stateStore.GetActivePlaylists() {
+		if inst.Paused != paused && m.setPaused(ctx, playlistID, paused) {
+			count++
+		}
+	}
+	return count
+}
+
+func (m *Manager) saveAndStop(ctx context.Context, playlistID int, resumeAfterRestart bool) {
+	m.persistPlayback(ctx, playlistID, resumeAfterRestart)
+	m.stopPlaylist(playlistID)
 }
 
 // stopPlaylist tears down the scheduler and removes state for a playlist.

@@ -87,7 +87,8 @@ func (m *Manager) buildPlayback(inst *store.ActivePlaylistInstance, pl *store.Pl
 	return pb
 }
 
-func (m *Manager) persistPlaybackWithInst(ctx context.Context, playlistID int, inst *store.ActivePlaylistInstance, wasRunning bool) {
+func (m *Manager) persistPlayback(ctx context.Context, playlistID int, wasRunning bool) {
+	inst := m.stateStore.GetActivePlaylistByID(playlistID)
 	if inst == nil {
 		return
 	}
@@ -103,11 +104,6 @@ func (m *Manager) persistPlaybackWithInst(ctx context.Context, playlistID int, i
 	if err := m.playlistStore.SavePlaybackState(ctx, playlistID, pb); err != nil {
 		slog.Warn("playlist persist: save failed", "playlist_id", playlistID, "error", err)
 	}
-}
-
-func (m *Manager) persistPlayback(ctx context.Context, playlistID int, wasRunning bool) {
-	inst := m.stateStore.GetActivePlaylistByID(playlistID)
-	m.persistPlaybackWithInst(ctx, playlistID, inst, wasRunning)
 }
 
 // RestorePersistedRuns starts every playlist whose playback.was_running is true.
