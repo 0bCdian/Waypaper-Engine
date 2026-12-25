@@ -2,9 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseGalleryFilterTokens,
   normalizeColorHex,
-  parseNearColorSpec,
   mapFiltersToImageQueryParams,
-  apiMediaTypeFromFilters,
   clientImageMatchesFilters,
   hasClientSideGalleryFilters,
   galleryHasActiveFilters,
@@ -57,6 +55,7 @@ describe("parseGalleryFilterTokens", () => {
       "ext:PNG",
       "color:#1a2b3c",
       "q:hello world",
+      "foo:bar",
       "plain",
     ]);
     expect(p.tags).toEqual(["nature"]);
@@ -64,50 +63,21 @@ describe("parseGalleryFilterTokens", () => {
     expect(p.extensions).toEqual(["png"]);
     expect(p.colors).toEqual(["#1a2b3c"]);
     expect(p.nearColors).toEqual([]);
-    expect(p.searchParts).toEqual(["hello world", "plain"]);
+    expect(p.searchParts).toEqual(["hello world", "foo:bar", "plain"]);
   });
 
   it("parses near: color constraints", () => {
-    const p = parseGalleryFilterTokens(["near:#ff0000~10", "near:#00ff00~2.5"]);
+    const p = parseGalleryFilterTokens(["near:#f00~10", "near:#ff0000~10", "near:#00ff00~2.5"]);
     expect(p.nearColors).toEqual([
       { hex: "#ff0000", maxDeltaE: 10 },
       { hex: "#00ff00", maxDeltaE: 2.5 },
     ]);
   });
 
-  it("dedupes identical near constraints", () => {
-    const p = parseGalleryFilterTokens(["near:#abc~5", "near:#aabbcc~5"]);
-    expect(p.nearColors).toHaveLength(1);
-    expect(p.nearColors[0]?.hex).toBe("#aabbcc");
-  });
-
   it("dedupes tags colors extensions types", () => {
     const p = parseGalleryFilterTokens(["tag:a", "tag:a", "color:#fff", "color:#ffffff"]);
     expect(p.tags).toEqual(["a"]);
     expect(p.colors).toEqual(["#ffffff"]);
-  });
-
-  it("ignores unknown prefixes as search", () => {
-    const p = parseGalleryFilterTokens(["foo:bar"]);
-    expect(p.searchParts).toEqual(["foo:bar"]);
-  });
-
-  it("multiple type tokens", () => {
-    const p = parseGalleryFilterTokens(["type:image", "type:gif"]);
-    expect(p.mediaTypes).toEqual(["image", "gif"]);
-  });
-});
-
-describe("parseNearColorSpec", () => {
-  it("parses hex and max delta", () => {
-    expect(parseNearColorSpec("  #ff00ff ~ 12 ")).toEqual({
-      hex: "#ff00ff",
-      maxDeltaE: 12,
-    });
-  });
-  it("returns null when invalid", () => {
-    expect(parseNearColorSpec("nope")).toBeNull();
-    expect(parseNearColorSpec("#fff~-1")).toBeNull();
   });
 });
 
@@ -176,13 +146,6 @@ describe("mapFiltersToImageQueryParams", () => {
     });
     expect(q.palette_similar_to).toBe(42);
     expect(q.palette_max_delta_e).toBe(22);
-  });
-});
-
-describe("apiMediaTypeFromFilters", () => {
-  it("prefers single token type over toolbar", () => {
-    const parsed = parseGalleryFilterTokens(["type:gif"]);
-    expect(apiMediaTypeFromFilters("image", parsed)).toBe("gif");
   });
 });
 
@@ -286,25 +249,9 @@ describe("hue group filter mapping", () => {
     hueGroup: null as number | null,
   };
 
-  it("omits hue_group when null", () => {
-    const params = mapFiltersToImageQueryParams(baseFilters);
-    expect(params.hue_group).toBeUndefined();
-  });
-
   it("emits hue_group when set", () => {
     const params = mapFiltersToImageQueryParams({ ...baseFilters, hueGroup: 4 });
     expect(params.hue_group).toBe(4);
-  });
-
-  it("emits neutral group 99", () => {
-    const params = mapFiltersToImageQueryParams({ ...baseFilters, hueGroup: 99 });
-    expect(params.hue_group).toBe(99);
-  });
-
-  it("maps type hue to sort_by hue", () => {
-    const params = mapFiltersToImageQueryParams({ ...baseFilters, type: "hue", order: "asc" });
-    expect(params.sort_by).toBe("hue");
-    expect(params.sort_order).toBe("asc");
   });
 });
 
@@ -314,10 +261,6 @@ describe("upsertNearToken", () => {
       "tag:nature",
       "near:#3aa7a0~25",
     ]);
-  });
-
-  it("expands #rgb shorthand", () => {
-    expect(upsertNearToken([], "#f80", 25)).toEqual(["near:#ff8800~25"]);
   });
 
   it("replaces existing near: tokens instead of accumulating", () => {

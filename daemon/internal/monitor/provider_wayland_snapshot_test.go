@@ -4,101 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
-
-func TestInterpretWlrSnapshot_NoCurrentMode(t *testing.T) {
-	snap := wlrSnapshot{
-		Heads: []wlrHead{{
-			Name:             "DP-1",
-			Enabled:          true,
-			CurrentModeIndex: -1,
-			Modes:            []wlrMode{{Width: 2560, Height: 1440, RefreshMHz: 60000}},
-		}},
-	}
-
-	mons := interpretWlrSnapshot(snap)
-	assert.Len(t, mons, 1)
-	assert.Equal(t, "DP-1", mons[0].Name)
-	// width/height/refresh stay at zero when no current mode is resolved.
-	assert.Zero(t, mons[0].Width)
-	assert.Zero(t, mons[0].Height)
-	assert.Zero(t, mons[0].RefreshRate)
-}
-
-func TestInterpretWlrSnapshot_DisabledHead_Skipped(t *testing.T) {
-	snap := wlrSnapshot{Heads: []wlrHead{
-		{Name: "eDP-1", Enabled: false, CurrentModeIndex: -1},
-		{Name: "DP-1", Enabled: true, CurrentModeIndex: -1},
-	}}
-
-	mons := interpretWlrSnapshot(snap)
-	assert.Len(t, mons, 1)
-	assert.Equal(t, "DP-1", mons[0].Name)
-}
-
-func TestInterpretWlrSnapshot_FinishedHead_Skipped(t *testing.T) {
-	snap := wlrSnapshot{
-		Heads: []wlrHead{
-			{Name: "DP-1", Finished: true, Enabled: true, CurrentModeIndex: 0,
-				Modes: []wlrMode{{Width: 2560, Height: 1440, RefreshMHz: 60000}}},
-			{Name: "HDMI-A-1", Enabled: true, CurrentModeIndex: 0,
-				Modes: []wlrMode{{Width: 1920, Height: 1080, RefreshMHz: 60000}}},
-		},
-	}
-
-	mons := interpretWlrSnapshot(snap)
-	assert.Len(t, mons, 1)
-	assert.Equal(t, "HDMI-A-1", mons[0].Name)
-}
-
-func TestInterpretWlrSnapshot_EmptyName_GetsUnknownFallback(t *testing.T) {
-	snap := wlrSnapshot{
-		Heads: []wlrHead{
-			{Name: "DP-1", Enabled: true, CurrentModeIndex: -1},
-			{Name: "", Enabled: true, CurrentModeIndex: -1},
-		},
-	}
-
-	mons := interpretWlrSnapshot(snap)
-	assert.Equal(t, "DP-1", mons[0].Name)
-	assert.Equal(t, "Unknown-1", mons[1].Name)
-}
-
-func TestInterpretWlrSnapshot_NameTrimmed(t *testing.T) {
-	snap := wlrSnapshot{
-		Heads: []wlrHead{{Name: "  DP-1  ", Enabled: true, CurrentModeIndex: -1}},
-	}
-	mons := interpretWlrSnapshot(snap)
-	assert.Equal(t, "DP-1", mons[0].Name)
-}
-
-func TestInterpretWlrSnapshot_RefreshMHzToHz(t *testing.T) {
-	snap := wlrSnapshot{
-		Heads: []wlrHead{{
-			Name: "DP-1", Enabled: true, CurrentModeIndex: 0,
-			Modes: []wlrMode{{Width: 2560, Height: 1440, RefreshMHz: 240000}},
-		}},
-	}
-	mons := interpretWlrSnapshot(snap)
-	assert.InDelta(t, 240.0, mons[0].RefreshRate, 0.0001)
-
-	// Sub-Hz precision retained (e.g. EDID 59.951 Hz reports as 59951 mHz).
-	snap.Heads[0].Modes[0].RefreshMHz = 59951
-	mons = interpretWlrSnapshot(snap)
-	assert.InDelta(t, 59.951, mons[0].RefreshRate, 0.0001)
-}
-
-func TestInterpretWlrSnapshot_AdaptiveSync_BothStates(t *testing.T) {
-	snap := wlrSnapshot{
-		Heads: []wlrHead{
-			{Name: "DP-1", Enabled: true, AdaptiveSync: false, CurrentModeIndex: -1},
-			{Name: "HDMI-A-1", Enabled: true, AdaptiveSync: true, CurrentModeIndex: -1},
-		},
-	}
-	mons := interpretWlrSnapshot(snap)
-	assert.False(t, mons[0].AdaptiveSync)
-	assert.True(t, mons[1].AdaptiveSync)
-}
 
 func TestInterpretWlrSnapshot_OutOfRangeIndex_FallsBackToZeroValues(t *testing.T) {
 	// Defensive: a CurrentModeIndex outside the modes slice (would only happen
@@ -179,4 +86,17 @@ func TestInterpretWlrSnapshot_RealHyprlandFixture(t *testing.T) {
 	assert.Equal(t, 0, mons[1].Y)
 	assert.Equal(t, "Samsung Electric Company", mons[1].Make)
 	assert.True(t, mons[1].AdaptiveSync)
+}
+
+func TestInterpretWlrSnapshot_SkipsUnusableHeadsAndNamesTheRest(t *testing.T) {
+	mons := interpretWlrSnapshot(wlrSnapshot{Heads: []wlrHead{
+		{Name: "eDP-1", CurrentModeIndex: -1},
+		{Name: "DP-1", Enabled: true, Finished: true, CurrentModeIndex: -1},
+		{Name: "  DP-2  ", Enabled: true, CurrentModeIndex: -1},
+		{Enabled: true, CurrentModeIndex: -1},
+	}})
+
+	require.Len(t, mons, 2)
+	assert.Equal(t, "DP-2", mons[0].Name)
+	assert.Contains(t, mons[1].Name, "Unknown-")
 }

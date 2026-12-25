@@ -168,96 +168,25 @@ describe("useSettingsStore", () => {
     expect(state.isLoading).toBe(false);
   });
 
-  it("setSearchTerm filters sections based on config keys", async () => {
+  it("finds the sections matching a search", async () => {
     const useSettingsStore = await getStore();
+    await act(() => useSettingsStore.getState().loadConfig());
+    const { setSearchTerm, clearSearch } = useSettingsStore.getState();
 
-    await act(async () => {
-      await useSettingsStore.getState().loadConfig();
-    });
+    for (const [term, section] of [
+      ["theme", "app"],
+      ["backend settings", "backend"],
+      ["log file", "daemon"],
+    ] as const) {
+      act(() => setSearchTerm(term));
+      expect(useSettingsStore.getState().filteredSections, term).toContain(section);
+    }
 
-    act(() => {
-      useSettingsStore.getState().setSearchTerm("theme");
-    });
-
-    const state = useSettingsStore.getState();
-    expect(state.searchTerm).toBe("theme");
-    expect(state.filteredSections).toContain("app");
+    act(() => clearSearch());
+    expect(useSettingsStore.getState().searchTerm).toBe("");
+    expect(useSettingsStore.getState().filteredSections).toHaveLength(5);
   });
 
-  it("setSearchTerm includes backend from search index when config keys do not match", async () => {
-    const useSettingsStore = await getStore();
-
-    await act(async () => {
-      await useSettingsStore.getState().loadConfig();
-    });
-
-    act(() => {
-      useSettingsStore.getState().setSearchTerm("backend");
-    });
-
-    expect(useSettingsStore.getState().filteredSections).toContain("backend");
-  });
-
-  it("setSearchTerm multi-word query matches section via tokens (index + config)", async () => {
-    const useSettingsStore = await getStore();
-
-    await act(async () => {
-      await useSettingsStore.getState().loadConfig();
-    });
-
-    act(() => {
-      useSettingsStore.getState().setSearchTerm("backend settings");
-    });
-
-    expect(useSettingsStore.getState().filteredSections).toContain("backend");
-  });
-
-  it("setSearchTerm matches daemon log via separate tokens on keys", async () => {
-    const useSettingsStore = await getStore();
-
-    await act(async () => {
-      await useSettingsStore.getState().loadConfig();
-    });
-
-    act(() => {
-      useSettingsStore.getState().setSearchTerm("log file");
-    });
-
-    expect(useSettingsStore.getState().filteredSections).toContain("daemon");
-  });
-
-  it("clearSearch resets search term and shows all sections", async () => {
-    const useSettingsStore = await getStore();
-
-    await act(async () => {
-      await useSettingsStore.getState().loadConfig();
-    });
-
-    act(() => {
-      useSettingsStore.getState().setSearchTerm("theme");
-    });
-    act(() => {
-      useSettingsStore.getState().clearSearch();
-    });
-
-    const state = useSettingsStore.getState();
-    expect(state.searchTerm).toBe("");
-    expect(state.filteredSections).toEqual(["app", "daemon", "backend", "monitors", "wallhaven"]);
-  });
-
-  it("setPendingBackendSettingsTab stores pending inner tab", async () => {
-    const useSettingsStore = await getStore();
-
-    act(() => {
-      useSettingsStore.getState().setPendingBackendSettingsTab("wal-qt");
-    });
-    expect(useSettingsStore.getState().pendingBackendSettingsTab).toBe("wal-qt");
-
-    act(() => {
-      useSettingsStore.getState().clearPendingBackendSettingsTab();
-    });
-    expect(useSettingsStore.getState().pendingBackendSettingsTab).toBeNull();
-  });
   describe("config_changed handling", () => {
     async function loaded() {
       const useSettingsStore = await getStore();

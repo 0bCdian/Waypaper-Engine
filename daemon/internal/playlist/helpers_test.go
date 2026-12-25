@@ -20,7 +20,7 @@ func newTestManager(t *testing.T, connected []string, playlists ...*store.Playli
 	mgr := NewManager(
 		playlistStore, &testutil.MockHistoryStore{},
 		&testutil.MockImageStore{GetByIDFn: func(_ context.Context, id int) (*store.Image, error) {
-			return &store.Image{ID: id, Path: fmt.Sprintf("/%d.jpg", id), MediaType: "image"}, nil
+			return &store.Image{ID: id, Path: imagePath(id), MediaType: "image"}, nil
 		}},
 		&testutil.MockMonitorStateStore{}, testutil.NewRegistry(t, rec),
 		monitorsConnected(connected...), &testutil.MockBus{}, nil, &testutil.MockConfigManager{},
@@ -53,6 +53,24 @@ func (b *recordingBackend) Apply(_ context.Context, snap backend.Snapshot) error
 	b.calls = append(b.calls, snap)
 	return nil
 }
+
+func (b *recordingBackend) reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.calls = nil
+}
+
+func (b *recordingBackend) paths() []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	paths := []string{}
+	for _, snap := range b.calls {
+		paths = append(paths, snap.Outputs[0].Content.Path())
+	}
+	return paths
+}
+
+func imagePath(id int) string { return fmt.Sprintf("/%d.jpg", id) }
 
 // inMemPlaylistStore holds playlists in memory (thread-safe).
 type inMemPlaylistStore struct {
@@ -119,3 +137,20 @@ func (s *inMemPlaylistStore) SavePlaybackState(_ context.Context, id int, pb *st
 
 func (s *inMemPlaylistStore) Delete(_ context.Context, _ int) error { return nil }
 func (s *inMemPlaylistStore) Count(_ context.Context) (int, error)  { return len(s.playlists), nil }
+
+// timerPlaylist changes once an hour, so only a synctest clock makes it tick.
+func timerPlaylist(id int, imageIDs ...int) *store.Playlist {
+	return &store.Playlist{
+		ID:            id,
+		Images:        playlistImages(imageIDs...),
+		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 3600, Order: "ordered"},
+	}
+}
+
+func playlistImages(ids ...int) []store.PlaylistImage {
+	images := make([]store.PlaylistImage, len(ids))
+	for i, id := range ids {
+		images[i] = store.PlaylistImage{ImageID: id, MediaType: "image"}
+	}
+	return images
+}

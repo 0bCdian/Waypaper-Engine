@@ -20,80 +20,27 @@ const baseActive = (over: Partial<ActivePlaylistInstance>): ActivePlaylistInstan
 });
 
 describe("shouldSkipPlaylistStartAfterUpdate", () => {
-  it("returns true when active matches monitors (any playlist type) after daemon reconcile", () => {
+  it.each([
+    ["already running there", {}, ["DP-1"], false, true],
+    ["same monitors in another order", { monitors: ["B", "A"] }, ["A", "B"], false, true],
+    [
+      "a declared monitor is unplugged",
+      { monitors: ["A", "B"], applied_to: ["A"] },
+      ["A", "B"],
+      false,
+      true,
+    ],
+    ["another playlist is running", { playlist_id: 2 }, ["DP-1"], false, false],
+    ["extend differs", { monitors: ["A", "B"] }, ["A", "B"], true, false],
+    ["monitors differ", { monitors: ["DP-1", "A"] }, ["DP-1"], false, false],
+  ])("%s", (_, running, selectedMonitors, extend, expected) => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        activePlaylists: [baseActive({})],
-        selectedMonitors: ["DP-1"],
-        extend: false,
+        activePlaylists: [baseActive(running)],
+        selectedMonitors,
+        extend,
       }),
-    ).toBe(true);
-  });
-
-  it("returns true for time_of_day with same monitors", () => {
-    expect(
-      shouldSkipPlaylistStartAfterUpdate({
-        savedId: 1,
-        activePlaylists: [baseActive({})],
-        selectedMonitors: ["DP-1"],
-        extend: false,
-      }),
-    ).toBe(true);
-  });
-
-  it("returns false when no active row for saved id", () => {
-    expect(
-      shouldSkipPlaylistStartAfterUpdate({
-        savedId: 2,
-        activePlaylists: [baseActive({ playlist_id: 1 })],
-        selectedMonitors: ["DP-1"],
-        extend: false,
-      }),
-    ).toBe(false);
-  });
-
-  it("returns false when extend differs", () => {
-    expect(
-      shouldSkipPlaylistStartAfterUpdate({
-        savedId: 1,
-        activePlaylists: [baseActive({ monitors: ["DP-1", "DP-2"], extend: false })],
-        selectedMonitors: ["DP-1", "DP-2"],
-        extend: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("returns false when monitor set differs", () => {
-    expect(
-      shouldSkipPlaylistStartAfterUpdate({
-        savedId: 1,
-        activePlaylists: [baseActive({ monitors: ["DP-1", "HDMI-A-1"] })],
-        selectedMonitors: ["DP-1"],
-        extend: false,
-      }),
-    ).toBe(false);
-  });
-
-  it("returns true for timer with same monitors (order-insensitive)", () => {
-    expect(
-      shouldSkipPlaylistStartAfterUpdate({
-        savedId: 1,
-        activePlaylists: [baseActive({ monitors: ["HDMI-A-1", "DP-1"] })],
-        selectedMonitors: ["DP-1", "HDMI-A-1"],
-        extend: false,
-      }),
-    ).toBe(true);
-  });
-
-  it("compares the declared monitor set, not the applied subset", () => {
-    expect(
-      shouldSkipPlaylistStartAfterUpdate({
-        savedId: 1,
-        activePlaylists: [baseActive({ monitors: ["DP-1", "DP-2"], applied_to: ["DP-1"] })],
-        selectedMonitors: ["DP-1", "DP-2"],
-        extend: false,
-      }),
-    ).toBe(true);
+    ).toBe(expected);
   });
 });

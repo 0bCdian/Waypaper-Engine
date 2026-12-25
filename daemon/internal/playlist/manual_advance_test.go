@@ -2,7 +2,6 @@ package playlist
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,134 +12,6 @@ import (
 )
 
 func intPtr(v int) *int { return &v }
-
-func TestNext_RejectsTimeOfDayAndDayOfWeek(t *testing.T) {
-	ctx := context.Background()
-
-	for _, tc := range []struct {
-		name string
-		pl   *store.Playlist
-	}{
-		{
-			name: "time_of_day",
-			pl: &store.Playlist{
-				ID:   10,
-				Name: "tod",
-				Images: []store.PlaylistImage{
-					{ImageID: 1, MediaType: "image", Time: intPtr(100)},
-					{ImageID: 2, MediaType: "image", Time: intPtr(200)},
-				},
-				Configuration: store.PlaylistConfiguration{Type: "time_of_day", Order: "ordered"},
-			},
-		},
-		{
-			name: "day_of_week",
-			pl: &store.Playlist{
-				ID:   11,
-				Name: "dow",
-				Images: []store.PlaylistImage{
-					{ImageID: 1, MediaType: "image"},
-					{ImageID: 2, MediaType: "image"},
-				},
-				Configuration: store.PlaylistConfiguration{Type: "day_of_week", Order: "ordered"},
-			},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mgr, _, _ := newTestManager(t, []string{"DP-1"}, tc.pl)
-
-			require.NoError(t, mgr.Start(ctx, tc.pl.ID, monitor.Target{Monitors: []string{"DP-1"}}))
-
-			err := mgr.Next(ctx, tc.pl.ID)
-			require.Error(t, err)
-			assert.True(t, errors.Is(err, ErrManualAdvanceNotAllowed))
-
-			err = mgr.Previous(ctx, tc.pl.ID)
-			require.Error(t, err)
-			assert.True(t, errors.Is(err, ErrManualAdvanceNotAllowed))
-		})
-	}
-}
-
-func TestNextAll_MixedSkipsScheduleOnly(t *testing.T) {
-	ctx := context.Background()
-
-	plTimer := &store.Playlist{
-		ID:   1,
-		Name: "timer",
-		Images: []store.PlaylistImage{
-			{ImageID: 1, MediaType: "image"},
-			{ImageID: 2, MediaType: "image"},
-		},
-		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 3600, Order: "ordered"},
-	}
-	plTod := &store.Playlist{
-		ID:   2,
-		Name: "tod",
-		Images: []store.PlaylistImage{
-			{ImageID: 3, MediaType: "image", Time: intPtr(100)},
-			{ImageID: 4, MediaType: "image", Time: intPtr(200)},
-		},
-		Configuration: store.PlaylistConfiguration{Type: "time_of_day", Order: "ordered"},
-	}
-
-	mgr, _, _ := newTestManager(t, []string{"DP-1", "HDMI-A-1"}, plTimer, plTod)
-
-	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
-	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"HDMI-A-1"}}))
-
-	n, err := mgr.NextAll(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 1, n)
-}
-
-func TestNextAll_AllSchedulePlaylistsReturnsErr(t *testing.T) {
-	ctx := context.Background()
-
-	a := &store.Playlist{
-		ID:   1,
-		Name: "a",
-		Images: []store.PlaylistImage{
-			{ImageID: 1, MediaType: "image", Time: intPtr(100)},
-			{ImageID: 2, MediaType: "image", Time: intPtr(200)},
-		},
-		Configuration: store.PlaylistConfiguration{Type: "time_of_day", Order: "ordered"},
-	}
-	b := &store.Playlist{
-		ID:   2,
-		Name: "b",
-		Images: []store.PlaylistImage{
-			{ImageID: 3, MediaType: "image", Time: intPtr(300)},
-			{ImageID: 4, MediaType: "image", Time: intPtr(400)},
-		},
-		Configuration: store.PlaylistConfiguration{Type: "time_of_day", Order: "ordered"},
-	}
-
-	mgr, _, _ := newTestManager(t, []string{"DP-1", "HDMI-A-1"}, a, b)
-
-	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
-	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"HDMI-A-1"}}))
-
-	_, err := mgr.NextAll(ctx)
-	require.Error(t, err)
-	assert.True(t, errors.Is(err, ErrManualAdvanceNotAllowed))
-}
-
-func TestNextAll_NoActivePlaylists(t *testing.T) {
-	ctx := context.Background()
-	pl := &store.Playlist{
-		ID:   1,
-		Name: "x",
-		Images: []store.PlaylistImage{
-			{ImageID: 1, MediaType: "image"},
-		},
-		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 60, Order: "ordered"},
-	}
-	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
-	n, err := mgr.NextAll(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 0, n)
-}
 
 func TestJumpTo(t *testing.T) {
 	ctx := context.Background()
@@ -188,4 +59,32 @@ func TestPauseAllAndResumeAll_SkipPlaylistsAlreadyThere(t *testing.T) {
 	assert.Equal(t, 2, mgr.ResumeAll(ctx))
 	assert.Equal(t, 0, mgr.ResumeAll(ctx))
 	assert.NotNil(t, mgr.active.get(1).NextChangeAt)
+}
+
+func TestManualAdvance_SkipsClockPlaylists(t *testing.T) {
+	for _, clockType := range []string{"time_of_day", "day_of_week"} {
+		t.Run(clockType, func(t *testing.T) {
+			ctx := context.Background()
+			clock, timer := timerPlaylist(1, 1, 2), timerPlaylist(2, 3, 4)
+			clock.Configuration.Type = clockType
+			clock.Images[0].Time = intPtr(100)
+			mgr, _, _ := newTestManager(t, []string{"DP-1", "DP-2"}, clock, timer)
+			defer mgr.StopAll()
+
+			advanced, err := mgr.NextAll(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, 0, advanced)
+
+			require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
+			require.ErrorIs(t, mgr.Next(ctx, 1), ErrManualAdvanceNotAllowed)
+			require.ErrorIs(t, mgr.Previous(ctx, 1), ErrManualAdvanceNotAllowed)
+			_, err = mgr.NextAll(ctx)
+			require.ErrorIs(t, err, ErrManualAdvanceNotAllowed)
+
+			require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-2"}}))
+			advanced, err = mgr.NextAll(ctx)
+			require.NoError(t, err)
+			assert.Equal(t, 1, advanced)
+		})
+	}
 }

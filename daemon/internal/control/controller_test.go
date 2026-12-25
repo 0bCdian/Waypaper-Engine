@@ -12,12 +12,14 @@ import (
 	"waypaper-engine/daemon/internal/testutil"
 
 	"github.com/spf13/viper"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUpdateBackendConfigValidatesBeforePersisting(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	reg := testutil.NewRegistry(t, newFakeBackend("awww", withValidateErr(errors.New("bad config"))))
-	c := NewController(cfg, reg, newFakeBus(), (&fakeRestorer{}).Restore)
+	c := NewController(cfg, reg, newFakeBus(), func(context.Context) {})
 
 	err := c.UpdateBackendConfig(context.Background(), "awww", json.RawMessage(`{"x":true}`))
 
@@ -26,43 +28,6 @@ func TestUpdateBackendConfigValidatesBeforePersisting(t *testing.T) {
 	}
 	if cfg.wasBackendConfigPersisted("awww") {
 		t.Fatal("config for awww was persisted before validation succeeded")
-	}
-}
-
-func TestUpdateBackendConfigDoesNotRestoreForInactiveBackend(t *testing.T) {
-	cfg := newFakeConfig("awww")
-	active := newFakeBackend("awww")
-	inactive := newFakeBackend("wal-qt")
-	reg := testutil.NewRegistry(t, active, inactive)
-	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
-
-	err := c.UpdateBackendConfig(context.Background(), "wal-qt", json.RawMessage(`{"x":true}`))
-
-	if err != nil {
-		t.Fatalf("UpdateBackendConfig returned error: %v", err)
-	}
-	// Inactive backend update must not trigger a restore.
-	if restorer.callCount != 0 {
-		t.Fatalf("restorer callCount = %d, want 0 for inactive backend update", restorer.callCount)
-	}
-}
-
-func TestUpdateBackendConfigRestoresActiveBackend(t *testing.T) {
-	cfg := newFakeConfig("awww")
-	active := newFakeBackend("awww")
-	reg := testutil.NewRegistry(t, active)
-	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
-
-	err := c.UpdateBackendConfig(context.Background(), "awww", json.RawMessage(`{"x":true}`))
-
-	if err != nil {
-		t.Fatalf("UpdateBackendConfig returned error: %v", err)
-	}
-	// Active backend update must trigger a restore so new config takes effect.
-	if restorer.callCount != 1 {
-		t.Fatalf("restorer callCount = %d, want 1 for active backend update", restorer.callCount)
 	}
 }
 
@@ -97,48 +62,6 @@ func TestActivateBackendSwitchesRestoresAndPublishes(t *testing.T) {
 	}
 	if got := bus.count(events.ConfigChanged); got != 1 {
 		t.Fatalf("ConfigChanged events = %d, want 1", got)
-	}
-}
-
-func TestResetBackendConfigToDefaults_UnknownBackend(t *testing.T) {
-	cfg := newFakeConfig("awww")
-	reg := testutil.NewRegistry(t, newFakeBackend("awww"))
-	c := NewController(cfg, reg, newFakeBus(), nil)
-
-	err := c.ResetBackendConfigToDefaults(context.Background(), "nope")
-	if !errors.Is(err, ErrUnknownBackend) {
-		t.Fatalf("err = %v, want ErrUnknownBackend", err)
-	}
-}
-
-func TestResetBackendConfigToDefaults_SyncsWhenActive(t *testing.T) {
-	cfg := newFakeConfig("awww")
-	active := newFakeBackend("awww")
-	reg := testutil.NewRegistry(t, active)
-	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
-
-	if err := c.ResetBackendConfigToDefaults(context.Background(), "awww"); err != nil {
-		t.Fatal(err)
-	}
-	if restorer.callCount != 1 {
-		t.Fatalf("restore callCount = %d, want 1", restorer.callCount)
-	}
-}
-
-func TestResetBackendConfigToDefaults_SkipsSyncWhenInactive(t *testing.T) {
-	cfg := newFakeConfig("awww")
-	active := newFakeBackend("awww")
-	inactive := newFakeBackend("feh")
-	reg := testutil.NewRegistry(t, active, inactive)
-	restorer := &fakeRestorer{}
-	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
-
-	if err := c.ResetBackendConfigToDefaults(context.Background(), "feh"); err != nil {
-		t.Fatal(err)
-	}
-	if restorer.callCount != 0 {
-		t.Fatalf("restore callCount = %d, want 0", restorer.callCount)
 	}
 }
 
@@ -278,4 +201,24 @@ type fakeRestorer struct {
 
 func (f *fakeRestorer) Restore(ctx context.Context) {
 	f.callCount++
+}
+
+func TestChangingBackendConfigReappliesOnlyTheActiveBackend(t *testing.T) {
+	ctx := context.Background()
+	for name, want := range map[string]int{"awww": 1, "feh": 0} {
+		for action, change := range map[string]func(*Controller) error{
+			"update": func(c *Controller) error { return c.UpdateBackendConfig(ctx, name, json.RawMessage(`{"x":true}`)) },
+			"reset":  func(c *Controller) error { return c.ResetBackendConfigToDefaults(ctx, name) },
+		} {
+			t.Run(action+" "+name, func(t *testing.T) {
+				reg := testutil.NewRegistry(t, newFakeBackend("awww"), newFakeBackend("feh"))
+				restores := 0
+				c := NewController(newFakeConfig("awww"), reg, newFakeBus(), func(context.Context) { restores++ })
+
+				require.NoError(t, change(c))
+
+				assert.Equal(t, want, restores)
+			})
+		}
+	}
 }

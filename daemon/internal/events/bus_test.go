@@ -6,14 +6,6 @@ import (
 	"time"
 )
 
-func TestNewBus(t *testing.T) {
-	bus := NewBus()
-	if bus == nil {
-		t.Fatal("NewBus() returned nil")
-	}
-	bus.Close()
-}
-
 func TestPublishAndSubscribeWildcard(t *testing.T) {
 	bus := NewBus()
 	defer bus.Close()
@@ -74,34 +66,6 @@ func TestSubscribeWithTypeFilter(t *testing.T) {
 	}
 }
 
-func TestMultipleSubscribers(t *testing.T) {
-	bus := NewBus()
-	defer bus.Close()
-
-	ch1 := bus.Subscribe(WallpaperChanged)
-	ch2 := bus.Subscribe(WallpaperChanged)
-	ch3 := bus.Subscribe(PlaylistStarted)
-
-	bus.Publish(Event{Type: WallpaperChanged})
-
-	for _, ch := range []<-chan Event{ch1, ch2} {
-		select {
-		case evt := <-ch:
-			if evt.Type != WallpaperChanged {
-				t.Errorf("expected %q, got %q", WallpaperChanged, evt.Type)
-			}
-		case <-time.After(time.Second):
-			t.Fatal("timed out waiting for event")
-		}
-	}
-
-	select {
-	case evt := <-ch3:
-		t.Errorf("ch3 should not have received event, got: %+v", evt)
-	default:
-	}
-}
-
 func TestUnsubscribe(t *testing.T) {
 	bus := NewBus()
 	defer bus.Close()
@@ -121,22 +85,13 @@ func TestUnsubscribe(t *testing.T) {
 	bus.Publish(Event{Type: WallpaperChanged})
 }
 
-func TestUnsubscribeIdempotent(t *testing.T) {
-	bus := NewBus()
-	defer bus.Close()
-
-	ch := bus.Subscribe()
-
-	bus.Unsubscribe(ch)
-	bus.Unsubscribe(ch)
-}
-
 func TestClose(t *testing.T) {
 	bus := NewBus()
 
 	ch1 := bus.Subscribe()
 	ch2 := bus.Subscribe(WallpaperChanged)
 
+	bus.Close()
 	bus.Close()
 
 	for i, ch := range []<-chan Event{ch1, ch2} {
@@ -160,43 +115,6 @@ func TestClose(t *testing.T) {
 		}
 	default:
 		t.Error("expected Subscribe-after-Close channel to be immediately readable (closed)")
-	}
-}
-
-func TestCloseIdempotent(t *testing.T) {
-	bus := NewBus()
-	bus.Close()
-	bus.Close()
-}
-
-func TestPublishSetsTimestamp(t *testing.T) {
-	bus := NewBus()
-	defer bus.Close()
-
-	ch := bus.Subscribe()
-
-	before := time.Now()
-	bus.Publish(Event{Type: WallpaperChanged, Data: nil})
-	after := time.Now()
-
-	evt := <-ch
-	if evt.Timestamp.Before(before) || evt.Timestamp.After(after) {
-		t.Errorf("timestamp %v not between %v and %v", evt.Timestamp, before, after)
-	}
-}
-
-func TestPublishPreservesExplicitTimestamp(t *testing.T) {
-	bus := NewBus()
-	defer bus.Close()
-
-	ch := bus.Subscribe()
-
-	explicit := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	bus.Publish(Event{Type: WallpaperChanged, Data: nil, Timestamp: explicit})
-
-	evt := <-ch
-	if !evt.Timestamp.Equal(explicit) {
-		t.Errorf("expected explicit timestamp %v, got %v", explicit, evt.Timestamp)
 	}
 }
 

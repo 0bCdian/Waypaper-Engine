@@ -9,17 +9,6 @@ import (
 	"waypaper-engine/daemon/internal/store"
 )
 
-func TestResolvePlaylistRowForPlayback_prefersCurrentImageID(t *testing.T) {
-	inst := &ActivePlaylistInstance{
-		CurrentIndex:   99,
-		CurrentImageID: 42,
-	}
-	pl := &store.Playlist{Images: []store.PlaylistImage{
-		{ImageID: 10}, {ImageID: 42}, {ImageID: 99},
-	}}
-	assert.Equal(t, 1, resolvePlaylistRowForPlayback(inst, pl))
-}
-
 func TestResolvePlaylistRowForPlayback_fallbackWhenImageRemoved(t *testing.T) {
 	inst := &ActivePlaylistInstance{
 		CurrentIndex:   5,

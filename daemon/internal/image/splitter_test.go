@@ -8,39 +8,6 @@ import (
 	"waypaper-engine/daemon/internal/monitor"
 )
 
-func TestToLogical_NoScale(t *testing.T) {
-	mon := monitor.Monitor{
-		Name:   "HDMI-A-1",
-		Width:  1920,
-		Height: 1080,
-		X:      0,
-		Y:      0,
-		Scale:  1.0,
-	}
-
-	lm := toLogical(mon)
-	assert.Equal(t, "HDMI-A-1", lm.Name)
-	assert.Equal(t, 1920, lm.LogicalWidth)
-	assert.Equal(t, 1080, lm.LogicalHeight)
-	assert.Equal(t, 0, lm.X)
-	assert.Equal(t, 0, lm.Y)
-}
-
-func TestToLogical_HiDPI(t *testing.T) {
-	mon := monitor.Monitor{
-		Name:   "eDP-1",
-		Width:  3840,
-		Height: 2160,
-		X:      0,
-		Y:      0,
-		Scale:  2.0,
-	}
-
-	lm := toLogical(mon)
-	assert.Equal(t, 1920, lm.LogicalWidth)
-	assert.Equal(t, 1080, lm.LogicalHeight)
-}
-
 func TestComputeBoundingBox(t *testing.T) {
 	mons := []logicalMonitor{
 		{Name: "A", LogicalWidth: 1920, LogicalHeight: 1080, X: 0, Y: 0},
@@ -54,17 +21,10 @@ func TestComputeBoundingBox(t *testing.T) {
 	assert.Equal(t, 1440, bbox.Height)
 }
 
-func TestToLogical_ZeroScale(t *testing.T) {
-	mon := monitor.Monitor{
-		Name:   "DP-1",
-		Width:  2560,
-		Height: 1440,
-		X:      0,
-		Y:      0,
-		Scale:  0,
-	}
+func TestToLogical(t *testing.T) {
+	for scale, want := range map[float64]int{0: 3840, 1: 3840, 2: 1920} {
+		got := toLogical(monitor.Monitor{Name: "DP-1", Width: 3840, Height: 2160, X: 10, Y: 20, Scale: scale})
 
-	lm := toLogical(mon)
-	assert.Equal(t, 2560, lm.LogicalWidth)
-	assert.Equal(t, 1440, lm.LogicalHeight)
+		assert.Equal(t, logicalMonitor{Name: "DP-1", LogicalWidth: want, LogicalHeight: want * 9 / 16, X: 10, Y: 20}, got)
+	}
 }

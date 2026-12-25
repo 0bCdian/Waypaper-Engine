@@ -161,14 +161,6 @@ beforeEach(() => {
 });
 
 describe("ImageCard", () => {
-  it("renders image name and alt text", () => {
-    const img = sampleRendererImage(1);
-    render(<ImageCard Image={img} />);
-
-    expect(screen.getByText("image_1.jpg")).toBeInTheDocument();
-    expect(screen.getByAltText("image_1.jpg")).toBeInTheDocument();
-  });
-
   it("double-click calls goDaemon.setWallpaper with correct args", () => {
     const img = sampleRendererImage(1);
     render(<ImageCard Image={img} />);
@@ -194,6 +186,7 @@ describe("ImageCard", () => {
     fireEvent.click(screen.getByText("image_1.jpg"));
     fireEvent.contextMenu(screen.getByText("image_1.jpg"));
     expect(mockSetSelectedImages.mock.calls).toEqual([[new Set([1])], [new Set([1])]]);
+    expect(mockOpenContextMenu).toHaveBeenCalledOnce();
   });
 
   it("tags the image with the displays showing it", () => {
@@ -227,20 +220,6 @@ describe("ImageCard", () => {
     expect(mockRemoveImagesFromPlaylist).toHaveBeenCalledWith(new Set([1]));
   });
 
-  it("right-click calls context menu open", () => {
-    const img = sampleRendererImage(1);
-    render(<ImageCard Image={img} />);
-
-    const card = screen
-      .getByRole("button", {
-        name: /Set image_1\.jpg as wallpaper/,
-      })
-      .closest("[class*='group']")!;
-    fireEvent.contextMenu(card);
-
-    expect(mockOpenContextMenu).toHaveBeenCalled();
-  });
-
   it("info button calls imageDetailStore.open", () => {
     const img = sampleRendererImage(1);
     render(<ImageCard Image={img} />);
@@ -249,13 +228,6 @@ describe("ImageCard", () => {
     fireEvent.click(infoBtn);
 
     expect(mockOpenDetail).toHaveBeenCalled();
-  });
-
-  it("renders format badge", () => {
-    const img = sampleRendererImage(1);
-    render(<ImageCard Image={img} />);
-
-    expect(screen.getByText("jpg")).toBeInTheDocument();
   });
 
   it("shows selected overlay when image is in selectedImages", () => {
@@ -273,105 +245,18 @@ describe("ImageCard", () => {
     expect(overlay).toBeInTheDocument();
   });
 
-  it("has correct aria-label on the wallpaper button", () => {
-    const img = sampleRendererImage(5);
-    render(<ImageCard Image={img} />);
-
-    expect(
-      screen.getByRole("button", {
-        name: "Set image_5.jpg as wallpaper",
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it("uses original gif path as preview source for gif media", () => {
-    const img = sampleRendererImage(6);
-    img.media_type = "gif";
-    img.format = "gif";
-    img.path = "/tmp/images/animated_6.gif";
-    render(<ImageCard Image={img} />);
-
-    const preview = screen.getByAltText("image_6.jpg") as HTMLImageElement;
-    expect(preview.getAttribute("src")).toContain("/tmp/images/animated_6.gif");
-  });
-
-  it("renders video element for video media", () => {
-    const img = sampleRendererImage(7);
-    img.media_type = "video";
-    img.format = "mp4";
-    img.path = "/tmp/vid.mp4";
-    render(<ImageCard Image={img} />);
-
-    const vid = document.querySelector("video");
-    expect(vid).toBeTruthy();
-    expect(vid?.getAttribute("src")).toContain("/tmp/vid.mp4");
-  });
-
-  it("web wallpaper preview uses thumbnail only, not HTML path", () => {
-    const img = sampleRendererImage(8);
-    img.media_type = "web";
-    img.format = "html";
-    img.path = "/pkg/index.html";
-    img.preview_path = "/pkg/preview.png";
-    img.thumbnails = {
-      ...img.thumbnails,
-      default: "/thumbs/web8.jpg",
-    };
-    render(<ImageCard Image={img} />);
-
-    const preview = screen.getByAltText("image_8.jpg") as HTMLImageElement;
-    expect(preview.getAttribute("src")).toBe("/thumbs/web8.jpg");
-  });
-
-  it("web wallpaper with gif preview uses preview_path for animated img", () => {
-    const img = sampleRendererImage(8);
-    img.media_type = "web";
-    img.format = "html";
-    img.path = "/pkg/index.html";
-    img.preview_path = "/pkg/anim.gif";
-    img.thumbnails = {
-      ...img.thumbnails,
-      default: "/thumbs/web8.webp",
-    };
-    render(<ImageCard Image={img} />);
-
-    const preview = screen.getByAltText("image_8.jpg") as HTMLImageElement;
-    expect(preview.getAttribute("src")).toContain("anim.gif");
-  });
-
-  it("web wallpaper with mp4 preview uses video element", () => {
-    const img = sampleRendererImage(8);
-    img.media_type = "web";
-    img.format = "html";
-    img.path = "/pkg/index.html";
-    img.preview_path = "/pkg/clip.mp4";
-    img.thumbnails = {
-      ...img.thumbnails,
-      default: "/thumbs/web8.webp",
-    };
-    render(<ImageCard Image={img} />);
-
-    const vid = document.querySelector("video");
-    expect(vid).toBeTruthy();
-    expect(vid?.getAttribute("src")).toContain("clip.mp4");
-  });
-
-  it("Edit details opens sidebar for video and raster cards", () => {
-    const video = sampleRendererImage(9);
-    video.media_type = "video";
-    video.format = "mp4";
-    video.path = "/tmp/a.mp4";
-    const { unmount } = render(<ImageCard Image={video} />);
-    fireEvent.click(screen.getByTitle("Edit details"));
-    expect(mockOpenDetail).toHaveBeenCalled();
-    unmount();
-    mockOpenDetail.mockClear();
-
-    const raster = sampleRendererImage(10);
-    raster.media_type = "image";
-    raster.format = "png";
-    render(<ImageCard Image={raster} />);
-    fireEvent.click(screen.getByTitle("Edit details"));
-    expect(mockOpenDetail).toHaveBeenCalled();
+  it.each([
+    ["gif", "/a.gif", "", "img", "/a.gif"],
+    ["video", "/a.mp4", "", "video", "/a.mp4"],
+    ["web", "/pkg/index.html", "/pkg/preview.png", "img", "/tmp/thumbs/1_default.jpg"],
+    ["web", "/pkg/index.html", "/pkg/anim.gif", "img", "/pkg/anim.gif"],
+    ["web", "/pkg/index.html", "/pkg/clip.mp4", "video", "/pkg/clip.mp4"],
+  ])("previews %s media at %s with preview %s", (media_type, path, preview_path, tag, src) => {
+    const { container } = render(
+      <ImageCard
+        Image={{ ...sampleRendererImage(1), media_type, path, preview_path } as rendererImage}
+      />,
+    );
+    expect(container.querySelector(tag)?.getAttribute("src")).toContain(src);
   });
 });

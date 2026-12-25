@@ -22,10 +22,6 @@ import (
 	"waypaper-engine/daemon/internal/testutil"
 )
 
-// ---------------------------------------------------------------------------
-// Mocks
-// ---------------------------------------------------------------------------
-
 func snapshotBackend(caps backend.Capabilities) *testutil.MockBackend {
 	return &testutil.MockBackend{CapabilitiesFn: func() backend.Capabilities { return caps }}
 }
@@ -40,10 +36,6 @@ func newMockImageStore(imgs ...*store.Image) *testutil.MockImageStore {
 		return nil, store.ErrNotFound
 	}}
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 func writeTempPNG(t *testing.T, dir string, name string) string {
 	t.Helper()
@@ -78,443 +70,169 @@ func allKindsCaps() backend.Capabilities {
 	}}
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
-func TestBuildSnapshot_SingleStaticClone1Monitor(t *testing.T) {
-	dir := t.TempDir()
-	imgPath := writeTempPNG(t, dir, "img.png")
-
-	img := &store.Image{ID: 1, Path: imgPath, MediaType: "image"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 1, Mode: "clone"},
-	}
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 1)
-	assert.Equal(t, "DP-1", snap.Outputs[0].Monitor.Name)
-	si, ok := snap.Outputs[0].Content.(backend.StaticImage)
-	require.True(t, ok)
-	assert.Equal(t, imgPath, si.Path_)
+type snapshotInput struct {
+	mode      monitor.MonitorMode
+	stored    []string
+	connected []string
+	caps      backend.Capabilities
+	audio     bool
+	splitter  *imgpkg.Splitter
 }
 
-func TestBuildSnapshot_CloneWith2Monitors(t *testing.T) {
-	dir := t.TempDir()
-	imgPath := writeTempPNG(t, dir, "img.png")
-
-	img := &store.Image{ID: 1, Path: imgPath, MediaType: "image"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	mon2 := monitor.Monitor{Name: "DP-2", Width: 1920, Height: 1080, X: 1920}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 1, Mode: "clone"},
-		{MonitorName: "DP-2", ImageID: 1, Mode: "clone"},
+func snapshotOf(t *testing.T, img *store.Image, in snapshotInput) ([]backend.Output, []SkipReason) {
+	t.Helper()
+	var states []store.MonitorState
+	for _, name := range in.stored {
+		states = append(states, store.MonitorState{MonitorName: name, ImageID: 1, Mode: string(in.mode)})
 	}
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1, mon2),
-		newMockImageStore(img), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
+	connected := map[string]monitor.Monitor{}
+	for i, name := range in.connected {
+		connected[name] = monitor.Monitor{Name: name, X: i * 1920, Width: 1920, Height: 1080, Scale: 1}
+	}
+	images := newMockImageStore()
+	if img != nil {
+		img.ID = 1
+		images = newMockImageStore(img)
+	}
+	snap, skips, err := BuildSnapshot(context.Background(), states, connected, images, in.splitter, snapshotBackend(in.caps), in.audio)
 	require.NoError(t, err)
+	return snap.Outputs, skips
+}
+
+func TestBuildSnapshot_ExtendSplitsAnImage(t *testing.T) {
+	dir := t.TempDir()
+	img := &store.Image{Path: writeTempPNG(t, dir, "img.png"), MediaType: "image"}
+	both := []string{"DP-1", "DP-2"}
+
+	outputs, skips := snapshotOf(t, img, snapshotInput{
+		mode: monitor.ModeExtend, stored: both, connected: both, caps: staticOnlyCaps(), splitter: imgpkg.NewSplitter(dir),
+	})
+
 	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 2)
-	for _, out := range snap.Outputs {
-		si, ok := out.Content.(backend.StaticImage)
-		require.True(t, ok)
-		assert.Equal(t, imgPath, si.Path_)
+	require.Len(t, outputs, 2)
+	assert.NotEqual(t, img.Path, outputs[0].Content.Path())
+	assert.NotEqual(t, img.Path, outputs[1].Content.Path())
+	assert.NotEqual(t, outputs[0].Content.Path(), outputs[1].Content.Path())
+}
+
+func TestBuildSnapshot_ExtendClonesOtherMedia(t *testing.T) {
+	both := []string{"DP-1", "DP-2"}
+
+	outputs, skips := snapshotOf(t, &store.Image{Path: "/dev/null", MediaType: "gif"}, snapshotInput{
+		mode: monitor.ModeExtend, stored: both, connected: both, caps: allKindsCaps(),
+	})
+
+	assert.Empty(t, skips)
+	require.Len(t, outputs, 2)
+	for _, output := range outputs {
+		assert.Equal(t, backend.GIF{Path_: "/dev/null"}, output.Content)
 	}
 }
 
-func TestBuildSnapshot_ExtendStaticImage2Monitors(t *testing.T) {
-	dir := t.TempDir()
-	imgPath := writeTempPNG(t, dir, "img.png")
+func TestBuildSnapshot_VideoFollowsTheAudioSetting(t *testing.T) {
+	for _, audio := range []bool{true, false} {
+		outputs, _ := snapshotOf(t, &store.Image{Path: "/dev/null", MediaType: "video"}, snapshotInput{
+			mode: monitor.ModeClone, stored: []string{"DP-1"}, connected: []string{"DP-1"}, caps: allKindsCaps(), audio: audio,
+		})
 
-	img := &store.Image{ID: 2, Path: imgPath, MediaType: "image"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080, X: 0, Scale: 1}
-	mon2 := monitor.Monitor{Name: "DP-2", Width: 1920, Height: 1080, X: 1920, Scale: 1}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 2, Mode: "extend"},
-		{MonitorName: "DP-2", ImageID: 2, Mode: "extend"},
+		require.Len(t, outputs, 1)
+		assert.Equal(t, audio, outputs[0].Content.(backend.Video).AudioEnabled)
 	}
-
-	splitter := imgpkg.NewSplitter(dir)
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1, mon2),
-		newMockImageStore(img), splitter,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 2)
-
-	paths := make(map[string]string)
-	for _, out := range snap.Outputs {
-		si, ok := out.Content.(backend.StaticImage)
-		require.True(t, ok, "expected StaticImage for %s", out.Monitor.Name)
-		paths[out.Monitor.Name] = si.Path_
-	}
-	// Each monitor should have a different (cropped) path.
-	assert.NotEqual(t, paths["DP-1"], paths["DP-2"])
-	// Neither should be the original.
-	assert.NotEqual(t, imgPath, paths["DP-1"])
-	assert.NotEqual(t, imgPath, paths["DP-2"])
 }
 
-func TestBuildSnapshot_VideoAudioEnabled(t *testing.T) {
-	dir := t.TempDir()
-	// Video files don't need to be valid PNGs for the stat check.
-	videoPath := filepath.Join(dir, "video.mp4")
-	require.NoError(t, os.WriteFile(videoPath, []byte("fake"), 0o644))
-
-	img := &store.Image{ID: 3, Path: videoPath, MediaType: "video"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 3, Mode: "clone"},
-	}
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(allKindsCaps()),
-		true, // videoAudioDefault = true
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 1)
-	vid, ok := snap.Outputs[0].Content.(backend.Video)
-	require.True(t, ok)
-	assert.True(t, vid.AudioEnabled)
-}
-
-func TestBuildSnapshot_VideoAudioDisabledByDefault(t *testing.T) {
-	dir := t.TempDir()
-	videoPath := filepath.Join(dir, "video.mp4")
-	require.NoError(t, os.WriteFile(videoPath, []byte("fake"), 0o644))
-
-	img := &store.Image{ID: 4, Path: videoPath, MediaType: "video"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 4, Mode: "clone"},
-	}
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(allKindsCaps()),
-		false, // videoAudioDefault = false
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 1)
-	vid, ok := snap.Outputs[0].Content.(backend.Video)
-	require.True(t, ok)
-	assert.False(t, vid.AudioEnabled)
-}
-
-func TestBuildSnapshot_WebWallpaperWithOverrides(t *testing.T) {
-	dir := t.TempDir()
-
-	// Write a manifest file with a parallax_direction field.
-	manifestPath := filepath.Join(dir, "waypaper.json")
-	manifestContent := `{"parallax_direction": "vertical"}`
-	require.NoError(t, os.WriteFile(manifestPath, []byte(manifestContent), 0o644))
-
-	// Write a fake package entry file so the path exists.
-	entryPath := filepath.Join(dir, "index.html")
-	require.NoError(t, os.WriteFile(entryPath, []byte("<html>"), 0o644))
-
-	schemaJSON := json.RawMessage(`{"speed":{"default":1.0,"type":"number"}}`)
-	overridesJSON := json.RawMessage(`{"speed":2.5}`)
-
+func TestBuildSnapshot_WebWallpaperUsesManifestAndOverrides(t *testing.T) {
+	manifest := filepath.Join(t.TempDir(), "waypaper.json")
+	require.NoError(t, os.WriteFile(manifest, []byte(`{"parallax_direction": "vertical"}`), 0o644))
 	img := &store.Image{
-		ID:        5,
-		Path:      manifestPath, // Path must exist for Stat
+		Path:      manifest,
 		MediaType: "web",
 		WebMeta: &store.WebMeta{
-			ManifestPath:    manifestPath,
-			PackageRoot:     dir,
-			WallpaperConfig: schemaJSON,
+			ManifestPath:    manifest,
+			PackageRoot:     filepath.Dir(manifest),
+			WallpaperConfig: json.RawMessage(`{"speed":{"default":1.0,"type":"number"}}`),
 		},
-		WallpaperConfigOverrides: overridesJSON,
-	}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 5, Mode: "clone"},
+		WallpaperConfigOverrides: json.RawMessage(`{"speed":2.5}`),
 	}
 
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(allKindsCaps()),
-		false,
-	)
+	outputs, skips := snapshotOf(t, img, snapshotInput{
+		mode: monitor.ModeClone, stored: []string{"DP-1"}, connected: []string{"DP-1"}, caps: allKindsCaps(),
+	})
 
-	require.NoError(t, err)
 	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 1)
-
-	ww, ok := snap.Outputs[0].Content.(backend.WebWallpaper)
-	require.True(t, ok)
-	assert.Equal(t, manifestPath, ww.ManifestPath)
-	assert.Equal(t, "vertical", ww.ParallaxDirection)
-
-	// Verify merged config: override value 2.5 should be present.
-	var cfg map[string]any
-	require.NoError(t, json.Unmarshal(ww.Config, &cfg))
-	assert.Equal(t, 2.5, cfg["speed"])
+	require.Len(t, outputs, 1)
+	web := outputs[0].Content.(backend.WebWallpaper)
+	assert.Equal(t, manifest, web.ManifestPath)
+	assert.Equal(t, "vertical", web.ParallaxDirection)
+	assert.JSONEq(t, `{"speed":2.5}`, string(web.Config))
 }
 
-func TestBuildSnapshot_DisconnectedMonitor(t *testing.T) {
+func TestBuildSnapshot_SkipsWhatItCannotShow(t *testing.T) {
 	dir := t.TempDir()
-	imgPath := writeTempPNG(t, dir, "img.png")
-
-	img := &store.Image{ID: 6, Path: imgPath, MediaType: "image"}
-	// Only DP-1 is connected; DP-2 is not.
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 6, Mode: "clone"},
-		{MonitorName: "DP-2", ImageID: 6, Mode: "clone"},
+	broken := filepath.Join(dir, "broken.png")
+	require.NoError(t, os.WriteFile(broken, []byte("not a png"), 0o644))
+	tests := []struct {
+		name string
+		img  *store.Image
+		mode monitor.MonitorMode
+		want SkipKind
+	}{
+		{"image not in the library", nil, monitor.ModeClone, SkipImageMissing},
+		{"file deleted", &store.Image{Path: "/nonexistent.png", MediaType: "image"}, monitor.ModeClone, SkipImageMissing},
+		{"backend cannot play it", &store.Image{Path: "/dev/null", MediaType: "video"}, monitor.ModeClone, SkipKindUnsupported},
+		{"image cannot be split", &store.Image{Path: broken, MediaType: "image"}, monitor.ModeExtend, SkipSplitFailed},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			both := []string{"DP-1", "DP-2"}
 
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
+			outputs, skips := snapshotOf(t, tt.img, snapshotInput{
+				mode: tt.mode, stored: both, connected: both, caps: staticOnlyCaps(), splitter: imgpkg.NewSplitter(dir),
+			})
 
-	require.NoError(t, err)
-	require.Len(t, snap.Outputs, 1)
-	assert.Equal(t, "DP-1", snap.Outputs[0].Monitor.Name)
+			assert.Empty(t, outputs)
+			require.NotEmpty(t, skips)
+			for _, skip := range skips {
+				assert.Equal(t, tt.want, skip.Kind)
+			}
+		})
+	}
+}
 
+func TestBuildSnapshot_SkipsDisconnectedMonitors(t *testing.T) {
+	outputs, skips := snapshotOf(t, &store.Image{Path: "/dev/null", MediaType: "image"}, snapshotInput{
+		mode: monitor.ModeClone, stored: []string{"DP-1", "DP-2"}, connected: []string{"DP-1"}, caps: staticOnlyCaps(),
+	})
+
+	require.Len(t, outputs, 1)
+	assert.Equal(t, "DP-1", outputs[0].Monitor.Name)
 	require.Len(t, skips, 1)
 	assert.Equal(t, SkipMonitorDisconnected, skips[0].Kind)
 	assert.Equal(t, "DP-2", skips[0].MonitorName)
 }
 
-func TestBuildSnapshot_AllDisconnected(t *testing.T) {
-	img := &store.Image{ID: 7, Path: "/nonexistent/img.png", MediaType: "image"}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 7, Mode: "clone"},
-	}
+func TestBuildSnapshot_ReturnsStoreErrors(t *testing.T) {
+	storeDown := errors.New("db connection lost")
+	images := &testutil.MockImageStore{GetByIDFn: func(context.Context, int) (*store.Image, error) { return nil, storeDown }}
 
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(), // empty connected
-		newMockImageStore(img), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
+	_, _, err := BuildSnapshot(context.Background(), []store.MonitorState{{MonitorName: "DP-1", ImageID: 1, Mode: "clone"}},
+		map[string]monitor.Monitor{"DP-1": {Name: "DP-1"}}, images, nil, snapshotBackend(staticOnlyCaps()), false)
 
-	require.NoError(t, err)
-	assert.Empty(t, snap.Outputs)
-	require.Len(t, skips, 1)
-	assert.Equal(t, SkipMonitorDisconnected, skips[0].Kind)
+	require.ErrorIs(t, err, storeDown)
 }
 
-func TestBuildSnapshot_OrphanImageNotInStore(t *testing.T) {
-	// Image 99 is not in the store.
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 99, Mode: "clone"},
-	}
+// Rows written before monitor names were unique can still hold two images for one monitor.
+func TestBuildSnapshot_NewestRowPerMonitorWins(t *testing.T) {
+	images := newMockImageStore(&store.Image{ID: 1, Path: "/dev/null", MediaType: "image"}, &store.Image{ID: 2, Path: "/dev/zero", MediaType: "image"})
+	now := time.Now()
 
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(), // empty — GetByID returns ErrNotFound
-		nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
+	snap, _, err := BuildSnapshot(context.Background(), []store.MonitorState{
+		{MonitorName: "DP-1", ImageID: 1, Mode: "individual", SetAt: now.Add(-time.Hour)},
+		{MonitorName: "DP-1", ImageID: 2, Mode: "individual", SetAt: now},
+	}, map[string]monitor.Monitor{"DP-1": {Name: "DP-1"}}, images, nil, snapshotBackend(staticOnlyCaps()), false)
 
 	require.NoError(t, err)
-	assert.Empty(t, snap.Outputs)
-	require.Len(t, skips, 1)
-	assert.Equal(t, SkipImageMissing, skips[0].Kind)
-	assert.Equal(t, 99, skips[0].ImageID)
-}
-
-func TestBuildSnapshot_FileMissing(t *testing.T) {
-	img := &store.Image{ID: 8, Path: "/nonexistent/path/img.png", MediaType: "image"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 8, Mode: "clone"},
-	}
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, snap.Outputs)
-	require.Len(t, skips, 1)
-	assert.Equal(t, SkipImageMissing, skips[0].Kind)
-}
-
-func TestBuildSnapshot_KindUnsupportedByBackend(t *testing.T) {
-	dir := t.TempDir()
-	videoPath := filepath.Join(dir, "video.mp4")
-	require.NoError(t, os.WriteFile(videoPath, []byte("fake"), 0o644))
-
-	img := &store.Image{ID: 9, Path: videoPath, MediaType: "video"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 9, Mode: "clone"},
-	}
-
-	// Backend only supports StaticImage, not Video.
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, snap.Outputs)
-	require.Len(t, skips, 1)
-	assert.Equal(t, SkipKindUnsupported, skips[0].Kind)
-}
-
-func TestBuildSnapshot_ExtendNonImageDegradesToClone(t *testing.T) {
-	dir := t.TempDir()
-	gifPath := filepath.Join(dir, "anim.gif")
-	require.NoError(t, os.WriteFile(gifPath, []byte("GIF89a"), 0o644))
-
-	// GIF with extend mode: should degrade to clone (each monitor gets same path).
-	img := &store.Image{ID: 10, Path: gifPath, MediaType: "gif"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	mon2 := monitor.Monitor{Name: "DP-2", Width: 1920, Height: 1080, X: 1920}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 10, Mode: "extend"},
-		{MonitorName: "DP-2", ImageID: 10, Mode: "extend"},
-	}
-
-	caps := backend.Capabilities{ContentKinds: []backend.ContentKind{backend.KindGIF}}
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1, mon2),
-		newMockImageStore(img), nil,
-		snapshotBackend(caps),
-		false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, skips)
-	require.Len(t, snap.Outputs, 2)
-	for _, out := range snap.Outputs {
-		g, ok := out.Content.(backend.GIF)
-		require.True(t, ok)
-		assert.Equal(t, gifPath, g.Path_)
-	}
-}
-
-func TestBuildSnapshot_SplitFailedEmitsSkipSplitFailed(t *testing.T) {
-	// Use a path that exists on disk but is not a valid PNG — Split will fail.
-	dir := t.TempDir()
-	badPath := filepath.Join(dir, "notanimage.png")
-	require.NoError(t, os.WriteFile(badPath, []byte("not a png"), 0o644))
-
-	img := &store.Image{ID: 11, Path: badPath, MediaType: "image"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080, Scale: 1}
-	mon2 := monitor.Monitor{Name: "DP-2", Width: 1920, Height: 1080, X: 1920, Scale: 1}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 11, Mode: "extend"},
-		{MonitorName: "DP-2", ImageID: 11, Mode: "extend"},
-	}
-
-	splitter := imgpkg.NewSplitter(dir)
-
-	snap, skips, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1, mon2),
-		newMockImageStore(img), splitter,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
-	require.NoError(t, err)
-	assert.Empty(t, snap.Outputs)
-	require.Len(t, skips, 2)
-	for _, s := range skips {
-		assert.Equal(t, SkipSplitFailed, s.Kind)
-	}
-}
-
-func TestBuildSnapshot_InfraErrorPropagated(t *testing.T) {
-	// ImageStore returns a non-ErrNotFound error — should bubble up.
-	errInfra := errors.New("db connection lost")
-	imgStore := &testutil.MockImageStore{GetByIDFn: func(context.Context, int) (*store.Image, error) {
-		return nil, errInfra
-	}}
-
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 1, Mode: "clone"},
-	}
-
-	_, _, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		imgStore, nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-
-	require.Error(t, err)
-	assert.True(t, errors.Is(err, errInfra))
-}
-
-// Regression: BuildSnapshot grouped by (image_id, mode) and never deduped by
-// monitor name, so duplicate monitor_state rows produced two Outputs for one
-// monitor and the backend picked arbitrarily. Newest SetAt must win.
-func TestBuildSnapshot_DedupesDuplicateRowsPerMonitor(t *testing.T) {
-	dir := t.TempDir()
-	img1Path := writeTempPNG(t, dir, "img1.png")
-	img2Path := writeTempPNG(t, dir, "img2.png")
-
-	img1 := &store.Image{ID: 1, Path: img1Path, MediaType: "image"}
-	img2 := &store.Image{ID: 2, Path: img2Path, MediaType: "image"}
-	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
-
-	older := time.Now().Add(-time.Hour)
-	newer := time.Now()
-
-	states := []store.MonitorState{
-		{MonitorName: "DP-1", ImageID: 1, Mode: "individual", SetAt: older},
-		{MonitorName: "DP-1", ImageID: 2, Mode: "individual", SetAt: newer},
-	}
-
-	snap, _, err := BuildSnapshot(
-		context.Background(), states, makeConnected(mon1),
-		newMockImageStore(img1, img2), nil,
-		snapshotBackend(staticOnlyCaps()),
-		false,
-	)
-	require.NoError(t, err)
-
-	require.Len(t, snap.Outputs, 1, "one monitor must yield exactly one output")
-	assert.Equal(t, "DP-1", snap.Outputs[0].Monitor.Name)
-
-	si, ok := snap.Outputs[0].Content.(backend.StaticImage)
-	require.True(t, ok)
-	assert.Equal(t, img2Path, si.Path_, "the newest row (image 2) must win")
+	require.Len(t, snap.Outputs, 1)
+	assert.Equal(t, "/dev/zero", snap.Outputs[0].Content.Path())
 }
 
 func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing.T) {

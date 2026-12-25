@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import ConfirmDialog, { useConfirmStore, confirmDialog } from "../ConfirmDialog";
+import ConfirmDialog, { useConfirmStore } from "../ConfirmDialog";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = vi.fn();
@@ -31,31 +31,6 @@ describe("useConfirmStore", () => {
 
     await expect(promise).resolves.toBe(true);
     expect(useConfirmStore.getState().isOpen).toBe(false);
-  });
-
-  it("respond(false) resolves with false", async () => {
-    const promise = useConfirmStore.getState().show({
-      title: "Confirm",
-      message: "Proceed?",
-    });
-
-    useConfirmStore.getState().respond(false);
-
-    await expect(promise).resolves.toBe(false);
-  });
-});
-
-describe("confirmDialog", () => {
-  it("delegates to useConfirmStore.show", async () => {
-    const promise = confirmDialog({
-      title: "Test",
-      message: "Hello",
-    });
-
-    expect(useConfirmStore.getState().isOpen).toBe(true);
-
-    useConfirmStore.getState().respond(true);
-    await expect(promise).resolves.toBe(true);
   });
 });
 

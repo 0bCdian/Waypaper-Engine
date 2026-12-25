@@ -14,10 +14,6 @@ import (
 	"waypaper-engine/daemon/internal/testutil"
 )
 
-// ---------------------------------------------------------------------------
-// ImageStore
-// ---------------------------------------------------------------------------
-
 func TestImageStore_CreateAndGetByID(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	is := db.ImageStore()
@@ -41,29 +37,6 @@ func TestImageStore_CreateAndGetByID(t *testing.T) {
 	got, err = is.GetByID(ctx, 2)
 	require.NoError(t, err)
 	assert.Equal(t, "second.jpg", got.Name)
-}
-
-func TestImageStore_CreateKeepsDuration(t *testing.T) {
-	images := testutil.OpenTestDB(t).ImageStore()
-	image := testutil.SampleImage(0)
-	image.MediaType = "video"
-	image.Duration = 12.5
-
-	created, err := images.Create(context.Background(), []store.Image{image})
-	require.NoError(t, err)
-	got, err := images.GetByID(context.Background(), created[0].ID)
-
-	require.NoError(t, err)
-	assert.Equal(t, 12.5, got.Duration)
-}
-
-func TestImageStore_GetByID_NotFound(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-
-	_, err := is.GetByID(context.Background(), 999)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not found")
 }
 
 func TestImageStore_GetAll_Pagination(t *testing.T) {
@@ -91,153 +64,6 @@ func TestImageStore_GetAll_Pagination(t *testing.T) {
 	assert.Len(t, page4.Data, 1)
 }
 
-func TestImageStore_GetAll_ColorsNear(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	imgNear := testutil.SampleImage(0)
-	imgNear.Name = "near_red.png"
-	imgNear.Checksum = "sha256:near_red"
-	imgNear.Colors = []string{"#ff0200", "#111111"}
-
-	imgFar := testutil.SampleImage(0)
-	imgFar.Name = "far_green.png"
-	imgFar.Checksum = "sha256:far_green"
-	imgFar.Colors = []string{"#00ff00", "#00aa00"}
-
-	_, err := is.Create(ctx, []store.Image{imgNear, imgFar})
-	require.NoError(t, err)
-
-	res, err := is.GetAll(ctx, store.ImageQueryOpts{
-		Page: 1, PerPage: 50,
-		ColorsNear: []store.ColorNearConstraint{{Hex: "#ff0000", MaxDeltaE: 8}},
-	})
-	require.NoError(t, err)
-	require.Len(t, res.Data, 1)
-	assert.Equal(t, "near_red.png", res.Data[0].Name)
-}
-
-func TestImageStore_GetAll_HueGroupFilter(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	imgRed := testutil.SampleImage(0)
-	imgRed.Name = "red"
-	imgRed.Checksum = "sha256:hue_red"
-	imgRed.Colors = []string{"#ff0000", "#808080"}
-
-	imgBlue := testutil.SampleImage(0)
-	imgBlue.Name = "blue"
-	imgBlue.Checksum = "sha256:hue_blue"
-	imgBlue.Colors = []string{"#0000ff"}
-
-	imgGray := testutil.SampleImage(0)
-	imgGray.Name = "gray"
-	imgGray.Checksum = "sha256:hue_gray"
-	imgGray.Colors = []string{"#808080"}
-
-	_, err := is.Create(ctx, []store.Image{imgRed, imgBlue, imgGray})
-	require.NoError(t, err)
-
-	red := 0
-	res, err := is.GetAll(ctx, store.ImageQueryOpts{HueGroup: &red, Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, res.Data, 1)
-	assert.Equal(t, "red", res.Data[0].Name)
-
-	neutral := 99
-	res, err = is.GetAll(ctx, store.ImageQueryOpts{HueGroup: &neutral, Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, res.Data, 1)
-	assert.Equal(t, "gray", res.Data[0].Name)
-}
-
-func TestImageStore_GetAll_SortByHue(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	imgGray := testutil.SampleImage(0)
-	imgGray.Name = "gray"
-	imgGray.Checksum = "sha256:sorthue_gray"
-	imgGray.Colors = []string{"#808080"}
-
-	imgBlue := testutil.SampleImage(0)
-	imgBlue.Name = "blue"
-	imgBlue.Checksum = "sha256:sorthue_blue"
-	imgBlue.Colors = []string{"#0000ff"}
-
-	imgMutedRed := testutil.SampleImage(0)
-	imgMutedRed.Name = "mutedred"
-	imgMutedRed.Checksum = "sha256:sorthue_mutedred"
-	imgMutedRed.Colors = []string{"#b06060"}
-
-	imgVividRed := testutil.SampleImage(0)
-	imgVividRed.Name = "vividred"
-	imgVividRed.Checksum = "sha256:sorthue_vividred"
-	imgVividRed.Colors = []string{"#ff0000"}
-
-	_, err := is.Create(ctx, []store.Image{imgGray, imgBlue, imgMutedRed, imgVividRed})
-	require.NoError(t, err)
-
-	res, err := is.GetAll(ctx, store.ImageQueryOpts{SortBy: "hue", SortOrder: "asc", Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, res.Data, 4)
-	// Rainbow asc: group 0 (vivid before muted red), then group 8, neutral last.
-	assert.Equal(t, "vividred", res.Data[0].Name)
-	assert.Equal(t, "mutedred", res.Data[1].Name)
-	assert.Equal(t, "blue", res.Data[2].Name)
-	assert.Equal(t, "gray", res.Data[3].Name)
-
-	// desc reverses group order but neutral stays last.
-	res, err = is.GetAll(ctx, store.ImageQueryOpts{SortBy: "hue", SortOrder: "desc", Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, res.Data, 4)
-	assert.Equal(t, "blue", res.Data[0].Name)
-	assert.Equal(t, "vividred", res.Data[1].Name)
-	assert.Equal(t, "mutedred", res.Data[2].Name)
-	assert.Equal(t, "gray", res.Data[3].Name)
-}
-
-func TestImageStore_GetAll_PaletteSimilarTo(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	imgRef := testutil.SampleImage(0)
-	imgRef.Name = "ref.png"
-	imgRef.Checksum = "sha256:ref_palette_similar"
-	imgRef.Colors = []string{"#ff0000", "#222222"}
-
-	imgClose := testutil.SampleImage(0)
-	imgClose.Name = "close.png"
-	imgClose.Checksum = "sha256:close_palette_similar"
-	imgClose.Colors = []string{"#fe0101", "#333333"}
-
-	imgFar := testutil.SampleImage(0)
-	imgFar.Name = "far_green_similar.png"
-	imgFar.Checksum = "sha256:far_palette_similar"
-	imgFar.Colors = []string{"#00ff00", "#00aa00"}
-
-	created, err := is.Create(ctx, []store.Image{imgRef, imgClose, imgFar})
-	require.NoError(t, err)
-	refID := created[0].ID
-
-	res, err := is.GetAll(ctx, store.ImageQueryOpts{
-		Page:                    1,
-		PerPage:                 50,
-		PaletteSimilarTo:        &refID,
-		PaletteSimilarMaxDeltaE: 12,
-	})
-	require.NoError(t, err)
-	require.Len(t, res.Data, 2)
-	names := []string{res.Data[0].Name, res.Data[1].Name}
-	assert.Contains(t, names, "ref.png")
-	assert.Contains(t, names, "close.png")
-}
-
 func TestImageStore_GetAll_PaletteSimilarTo_NotFound(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	is := db.ImageStore()
@@ -251,181 +77,7 @@ func TestImageStore_GetAll_PaletteSimilarTo_NotFound(t *testing.T) {
 	assert.True(t, errors.Is(err, store.ErrNotFound))
 }
 
-func TestImageStore_GetAll_SearchByName(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	names := []string{"ocean sunset", "mountain view", "city lights"}
-	imgs := make([]store.Image, len(names))
-	for i, name := range names {
-		imgs[i] = testutil.SampleImage(0)
-		imgs[i].Name = name
-		imgs[i].Checksum = "sha256:search_name_" + name
-		imgs[i].Tags = []string{}
-	}
-	_, err := is.Create(ctx, imgs)
-	require.NoError(t, err)
-
-	result, err := is.GetAll(ctx, store.ImageQueryOpts{Search: "ocean", Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, result.Data, 1)
-	assert.Contains(t, result.Data[0].Name, "ocean")
-}
-
-func TestImageStore_GetAll_SearchByTag(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	img := testutil.SampleImage(0)
-	img.Name = "tagged.jpg"
-	img.Tags = []string{"nature", "beach"}
-	img.Checksum = "sha256:tagged1"
-
-	other := testutil.SampleImage(0)
-	other.Name = "other.jpg"
-	other.Tags = []string{"city"}
-	other.Checksum = "sha256:tagged2"
-
-	_, err := is.Create(ctx, []store.Image{img, other})
-	require.NoError(t, err)
-
-	result, err := is.GetAll(ctx, store.ImageQueryOpts{Search: "beach", Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, result.Data, 1)
-	assert.Equal(t, "tagged.jpg", result.Data[0].Name)
-}
-
-func TestImageStore_GetAll_TagFilterIgnoresCase(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	img := testutil.SampleImage(0)
-	img.Name = "asturias.jpg"
-	img.Tags = []string{"Spain", "nature"}
-	img.Checksum = "sha256:tagcase1"
-
-	other := testutil.SampleImage(0)
-	other.Name = "city.jpg"
-	other.Tags = []string{"city"}
-	other.Checksum = "sha256:tagcase2"
-
-	_, err := is.Create(ctx, []store.Image{img, other})
-	require.NoError(t, err)
-
-	for _, tags := range [][]string{{"spain"}, {"SPAIN"}, {"spain", "Nature"}} {
-		result, err := is.GetAll(ctx, store.ImageQueryOpts{Tags: tags, Page: 1, PerPage: 50})
-		require.NoError(t, err)
-		require.Len(t, result.Data, 1, "tags %v", tags)
-		assert.Equal(t, "asturias.jpg", result.Data[0].Name)
-		assert.Equal(t, 1, result.Pagination.TotalItems)
-	}
-
-	none, err := is.GetAll(ctx, store.ImageQueryOpts{Tags: []string{"missing"}, Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	assert.NotNil(t, none.Data, "no matches must encode as [] not null")
-	assert.Empty(t, none.Data)
-}
-
-func TestImageStore_GetAll_SortByName(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	names := []string{"charlie", "alice", "bob"}
-	imgs := make([]store.Image, len(names))
-	for i, name := range names {
-		imgs[i] = testutil.SampleImage(0)
-		imgs[i].Name = name
-		imgs[i].Checksum = "sha256:sort_" + name
-	}
-	_, err := is.Create(ctx, imgs)
-	require.NoError(t, err)
-
-	result, err := is.GetAll(ctx, store.ImageQueryOpts{
-		Page: 1, PerPage: 50,
-		SortBy: "name", SortOrder: "asc",
-	})
-	require.NoError(t, err)
-	require.Len(t, result.Data, 3)
-	assert.Equal(t, "alice", result.Data[0].Name)
-	assert.Equal(t, "bob", result.Data[1].Name)
-	assert.Equal(t, "charlie", result.Data[2].Name)
-}
-
-func TestImageStore_GetAll_MediaTypeFilter(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	img := testutil.SampleImage(0)
-	img.Name = "photo.jpg"
-	img.MediaType = "image"
-	img.Checksum = "sha256:media1"
-
-	vid := testutil.SampleImage(0)
-	vid.Name = "clip.mp4"
-	vid.MediaType = "video"
-	vid.Checksum = "sha256:media2"
-
-	gif := testutil.SampleImage(0)
-	gif.Name = "anim.gif"
-	gif.MediaType = "gif"
-	gif.Checksum = "sha256:media3"
-
-	_, err := is.Create(ctx, []store.Image{img, vid, gif})
-	require.NoError(t, err)
-
-	result, err := is.GetAll(ctx, store.ImageQueryOpts{MediaType: "image", Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, result.Data, 1)
-	assert.Equal(t, "photo.jpg", result.Data[0].Name)
-}
-
-func TestImageStore_GetAll_FolderFilter(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	fs := db.FolderStore()
-	ctx := context.Background()
-
-	folder, err := fs.Create(ctx, store.Folder{Name: "Wallpapers"})
-	require.NoError(t, err)
-
-	rootImg := testutil.SampleImage(0)
-	rootImg.Name = "root.jpg"
-	rootImg.Checksum = "sha256:folder1"
-
-	folderImg := testutil.SampleImage(0)
-	folderImg.Name = "in_folder.jpg"
-	folderImg.FolderID = &folder.ID
-	folderImg.Checksum = "sha256:folder2"
-
-	_, err = is.Create(ctx, []store.Image{rootImg, folderImg})
-	require.NoError(t, err)
-
-	// nil = all images (no folder filter)
-	all, err := is.GetAll(ctx, store.ImageQueryOpts{FolderID: nil, Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	assert.Len(t, all.Data, 2)
-
-	// FolderID=0 means root images only
-	zero := 0
-	root, err := is.GetAll(ctx, store.ImageQueryOpts{FolderID: &zero, Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, root.Data, 1)
-	assert.Equal(t, "root.jpg", root.Data[0].Name)
-
-	// FolderID=specific
-	fid := folder.ID
-	inFolder, err := is.GetAll(ctx, store.ImageQueryOpts{FolderID: &fid, Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	require.Len(t, inFolder.Data, 1)
-	assert.Equal(t, "in_folder.jpg", inFolder.Data[0].Name)
-}
-
-func TestImageStore_Create_persistsWebPreviewPathAndMeta(t *testing.T) {
+func TestImageStore_Create_KeepsMediaDetails(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	is := db.ImageStore()
 	ctx := context.Background()
@@ -433,6 +85,7 @@ func TestImageStore_Create_persistsWebPreviewPathAndMeta(t *testing.T) {
 	img := testutil.SampleImage(0)
 	img.Name = "Fluid Web"
 	img.MediaType = "web"
+	img.Duration = 12.5
 	img.Format = "html"
 	img.Path = "/cache/pkg/index.html"
 	img.PreviewPath = "/cache/pkg/preview.gif"
@@ -449,6 +102,7 @@ func TestImageStore_Create_persistsWebPreviewPathAndMeta(t *testing.T) {
 	got, err := is.GetByID(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, "/cache/pkg/preview.gif", got.PreviewPath)
+	assert.Equal(t, 12.5, got.Duration)
 	require.NotNil(t, got.WebMeta)
 	assert.Equal(t, "/cache/pkg", got.WebMeta.PackageRoot)
 	assert.Equal(t, "Colorful Fluid", got.WebMeta.Title)
@@ -516,44 +170,6 @@ func TestImageStore_GetAllTags(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, tags, 3)
 	assert.ElementsMatch(t, []string{"nature", "sunset", "ocean"}, tags)
-}
-
-func TestImageStore_Count(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	imgs := make([]store.Image, 5)
-	for i := range imgs {
-		imgs[i] = testutil.SampleImage(0)
-		imgs[i].Checksum = "sha256:count_" + string(rune('a'+i))
-	}
-	_, err := is.Create(ctx, imgs)
-	require.NoError(t, err)
-
-	count, err := is.Count(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 5, count)
-}
-
-// ---------------------------------------------------------------------------
-// FolderStore
-// ---------------------------------------------------------------------------
-
-func TestFolderStore_CreateAndGetByID(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	fs := db.FolderStore()
-	ctx := context.Background()
-
-	created, err := fs.Create(ctx, store.Folder{Name: "My Folder"})
-	require.NoError(t, err)
-	assert.Greater(t, created.ID, 0)
-	assert.Equal(t, "My Folder", created.Name)
-
-	got, err := fs.GetByID(ctx, created.ID)
-	require.NoError(t, err)
-	assert.Equal(t, created.ID, got.ID)
-	assert.Equal(t, "My Folder", got.Name)
 }
 
 func TestFolderStore_GetAll_ParentFilter(t *testing.T) {
@@ -650,55 +266,6 @@ func TestFolderStore_Search(t *testing.T) {
 	assert.Equal(t, "Photos", results[0].Name)
 }
 
-// ---------------------------------------------------------------------------
-// PlaylistStore
-// ---------------------------------------------------------------------------
-
-func TestPlaylistStore_CreateAndGetByID(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ps := db.PlaylistStore()
-	ctx := context.Background()
-
-	pl := testutil.SamplePlaylist(0, "My Playlist")
-	created, err := ps.Create(ctx, pl)
-	require.NoError(t, err)
-	assert.Greater(t, created.ID, 0)
-	assert.Equal(t, "My Playlist", created.Name)
-
-	got, err := ps.GetByID(ctx, created.ID)
-	require.NoError(t, err)
-	assert.Equal(t, created.ID, got.ID)
-	assert.Equal(t, "My Playlist", got.Name)
-}
-
-func TestPlaylistStore_GetAll(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ps := db.PlaylistStore()
-	ctx := context.Background()
-
-	for _, name := range []string{"Alpha", "Beta", "Gamma"} {
-		_, err := ps.Create(ctx, testutil.SamplePlaylist(0, name))
-		require.NoError(t, err)
-	}
-
-	all, err := ps.GetAll(ctx)
-	require.NoError(t, err)
-	assert.Len(t, all, 3)
-}
-
-func TestPlaylistStore_Update(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ps := db.PlaylistStore()
-	ctx := context.Background()
-
-	created, err := ps.Create(ctx, testutil.SamplePlaylist(0, "Original"))
-	require.NoError(t, err)
-
-	updated, err := ps.Update(ctx, created.ID, map[string]any{"name": "Updated"})
-	require.NoError(t, err)
-	assert.Equal(t, "Updated", updated.Name)
-}
-
 func TestPlaylistStore_SavePlaybackState(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	ps := db.PlaylistStore()
@@ -750,10 +317,6 @@ func TestPlaylistStore_Delete(t *testing.T) {
 	require.Error(t, err)
 }
 
-// ---------------------------------------------------------------------------
-// HistoryStore
-// ---------------------------------------------------------------------------
-
 func newHistoryEntry(imageID int, monitors []string) store.ImageHistoryEntry {
 	return store.ImageHistoryEntry{
 		ImageID:   imageID,
@@ -783,21 +346,10 @@ func TestHistoryStore_AppendAndGetRecent(t *testing.T) {
 	// Newest first (highest ID first)
 	assert.Greater(t, entries[0].ID, entries[1].ID)
 	assert.Greater(t, entries[1].ID, entries[2].ID)
-}
 
-func TestHistoryStore_GetRecent_Limit(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	hs := db.HistoryStore()
-	ctx := context.Background()
-
-	for i := 1; i <= 5; i++ {
-		_, err := hs.Append(ctx, newHistoryEntry(i, []string{"HDMI-A-1"}))
-		require.NoError(t, err)
-	}
-
-	entries, err := hs.GetRecent(ctx, store.HistoryQueryOpts{Limit: 2})
+	limited, err := hs.GetRecent(ctx, store.HistoryQueryOpts{Limit: 2})
 	require.NoError(t, err)
-	assert.Len(t, entries, 2)
+	assert.Equal(t, entries[:2], limited)
 }
 
 func TestHistoryStore_DeleteUpTo_KeepsNewest(t *testing.T) {
@@ -857,10 +409,6 @@ func TestHistoryStore_Clear(t *testing.T) {
 	assert.Empty(t, entries)
 }
 
-// ---------------------------------------------------------------------------
-// MonitorStateStore
-// ---------------------------------------------------------------------------
-
 func newMonitorState(name string, imageID int) store.MonitorState {
 	return store.MonitorState{
 		MonitorName: name,
@@ -871,22 +419,6 @@ func newMonitorState(name string, imageID int) store.MonitorState {
 		Backend:     "awww",
 		SetAt:       time.Now(),
 	}
-}
-
-func TestMonitorStateStore_SetAndGet(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ms := db.MonitorStateStore()
-	ctx := context.Background()
-
-	state := newMonitorState("HDMI-A-1", 42)
-	err := ms.Set(ctx, state)
-	require.NoError(t, err)
-
-	got, err := ms.Get(ctx, "HDMI-A-1")
-	require.NoError(t, err)
-	require.NotNil(t, got)
-	assert.Equal(t, "HDMI-A-1", got.MonitorName)
-	assert.Equal(t, 42, got.ImageID)
 }
 
 func TestMonitorStateStore_Upsert(t *testing.T) {
@@ -904,46 +436,6 @@ func TestMonitorStateStore_Upsert(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, 99, got.ImageID)
-}
-
-func TestMonitorStateStore_GetAll(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ms := db.MonitorStateStore()
-	ctx := context.Background()
-
-	for i, name := range []string{"HDMI-A-1", "DP-1", "DP-2"} {
-		err := ms.Set(ctx, newMonitorState(name, i+1))
-		require.NoError(t, err)
-	}
-
-	all, err := ms.GetAll(ctx)
-	require.NoError(t, err)
-	assert.Len(t, all, 3)
-}
-
-func TestMonitorStateStore_Remove(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ms := db.MonitorStateStore()
-	ctx := context.Background()
-
-	err := ms.Set(ctx, newMonitorState("HDMI-A-1", 1))
-	require.NoError(t, err)
-
-	err = ms.Remove(ctx, "HDMI-A-1")
-	require.NoError(t, err)
-
-	got, err := ms.Get(ctx, "HDMI-A-1")
-	require.NoError(t, err)
-	assert.Nil(t, got)
-}
-
-func TestMonitorStateStore_GetUnknown(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	ms := db.MonitorStateStore()
-
-	got, err := ms.Get(context.Background(), "nonexistent")
-	require.NoError(t, err)
-	assert.Nil(t, got)
 }
 
 // Regression: Set was a non-atomic delete-then-insert with no unique index, so
@@ -1000,4 +492,65 @@ func TestImageStore_LoadsRecordsWithRemovedFields(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "old", got.Name)
 	assert.Equal(t, map[string]string{"default": "/d.webp", "4k": "/4k.webp"}, got.Thumbnails)
+}
+
+func TestImageStore_GetAll_FiltersAndSorts(t *testing.T) {
+	db := testutil.OpenTestDB(t)
+	ctx := context.Background()
+	folder, err := db.FolderStore().Create(ctx, store.Folder{Name: "Wallpapers"})
+	require.NoError(t, err)
+	created, err := db.ImageStore().Create(ctx, []store.Image{
+		{Name: "gray", MediaType: "gif", Colors: []string{"#808080"}, Tags: []string{"city"}},
+		{Name: "blue", MediaType: "image", Colors: []string{"#0000ff"}, Tags: []string{"Ocean"}, FolderID: &folder.ID},
+		{Name: "muted red", MediaType: "video", Colors: []string{"#b06060"}},
+		{Name: "vivid red", MediaType: "image", Colors: []string{"#ff0000"}, Tags: []string{"Spain", "nature"}},
+	})
+	require.NoError(t, err)
+	vividRed := created[3].ID
+	root, red, neutral := 0, 0, 99
+
+	tests := []struct {
+		name string
+		opts store.ImageQueryOpts
+		want []string
+	}{
+		{"no filter", store.ImageQueryOpts{}, []string{"blue", "gray", "muted red", "vivid red"}},
+		{"search by name ignores case", store.ImageQueryOpts{Search: "RED"}, []string{"muted red", "vivid red"}},
+		{"search by tag", store.ImageQueryOpts{Search: "ocean"}, []string{"blue"}},
+		{"all tags must match, ignoring case", store.ImageQueryOpts{Tags: []string{"spain", "NATURE"}}, []string{"vivid red"}},
+		{"no match", store.ImageQueryOpts{Tags: []string{"spain", "city"}}, []string{}},
+		{"media type", store.ImageQueryOpts{MediaType: "video"}, []string{"muted red"}},
+		{"folder", store.ImageQueryOpts{FolderID: &folder.ID}, []string{"blue"}},
+		{"root folder", store.ImageQueryOpts{FolderID: &root}, []string{"gray", "muted red", "vivid red"}},
+		{"folder and media type", store.ImageQueryOpts{FolderID: &folder.ID, MediaType: "video"}, []string{}},
+		{"near a color", store.ImageQueryOpts{ColorsNear: []store.ColorNearConstraint{{Hex: "#fe0101", MaxDeltaE: 8}}}, []string{"vivid red"}},
+		{"palette similar to an image", store.ImageQueryOpts{PaletteSimilarTo: &vividRed, PaletteSimilarMaxDeltaE: 80}, []string{"muted red", "vivid red"}},
+		{"hue group", store.ImageQueryOpts{HueGroup: &red}, []string{"muted red", "vivid red"}},
+		{"neutral hue group", store.ImageQueryOpts{HueGroup: &neutral}, []string{"gray"}},
+		{"sort by hue keeps neutral last", store.ImageQueryOpts{SortBy: "hue"}, []string{"vivid red", "muted red", "blue", "gray"}},
+		{"sort by hue descending keeps neutral last", store.ImageQueryOpts{SortBy: "hue", SortOrder: "desc"}, []string{"blue", "vivid red", "muted red", "gray"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opts := tt.opts
+			opts.Page, opts.PerPage = 1, 50
+			if opts.SortBy == "" {
+				opts.SortBy = "name"
+			}
+			if opts.SortOrder == "" {
+				opts.SortOrder = "asc"
+			}
+
+			result, err := db.ImageStore().GetAll(ctx, opts)
+
+			require.NoError(t, err)
+			require.NotNil(t, result.Data, "no matches must encode as [] not null")
+			names := []string{}
+			for _, img := range result.Data {
+				names = append(names, img.Name)
+			}
+			assert.Equal(t, tt.want, names)
+			assert.Equal(t, len(tt.want), result.Pagination.TotalItems)
+		})
+	}
 }

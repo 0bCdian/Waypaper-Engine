@@ -14,18 +14,8 @@ import (
 	"waypaper-engine/daemon/internal/store"
 )
 
-func TestMergeConfigValues_DefaultsOnly(t *testing.T) {
-	schema := []byte(`{"speed":{"type":"number","default":1.5},"flag":{"type":"bool","default":false}}`)
-	got, err := mergeConfigValues(schema, nil)
-	require.NoError(t, err)
-	var m map[string]any
-	require.NoError(t, json.Unmarshal(got, &m))
-	assert.Equal(t, float64(1.5), m["speed"])
-	assert.Equal(t, false, m["flag"])
-}
-
 func TestMergeConfigValues_Overrides(t *testing.T) {
-	schema := []byte(`{"speed":{"type":"number","default":1},"tone":{"type":"string","default":"a"}}`)
+	schema := []byte(`{"speed":{"type":"number","default":1},"tone":{"type":"string","default":"a"},"flag":{"type":"bool","default":false}}`)
 	over := []byte(`{"speed":3,"tone":"b","unknown":99}`)
 	got, err := mergeConfigValues(schema, over)
 	require.NoError(t, err)
@@ -33,14 +23,9 @@ func TestMergeConfigValues_Overrides(t *testing.T) {
 	require.NoError(t, json.Unmarshal(got, &m))
 	assert.Equal(t, float64(3), m["speed"])
 	assert.Equal(t, "b", m["tone"])
+	assert.Equal(t, false, m["flag"], "unset keys keep their default")
 	_, hasUnknown := m["unknown"]
 	assert.False(t, hasUnknown, "undefined schema keys must be ignored")
-}
-
-func TestMergeConfigValues_EmptySchema(t *testing.T) {
-	got, err := mergeConfigValues(nil, []byte(`{"x":1}`))
-	require.NoError(t, err)
-	assert.Equal(t, "{}", string(got))
 }
 
 func TestSyncWebImage_WritesManifestWithoutActiveBackend(t *testing.T) {

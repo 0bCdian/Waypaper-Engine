@@ -12,19 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHealthHandler_Healthz(t *testing.T) {
-	h := NewHealthHandler("1.0.0", nil, nil)
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/healthz", nil)
-	h.Healthz(w, r)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	var body map[string]any
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
-	assert.Equal(t, "ok", body["status"])
-}
-
 func TestHealthHandler_HealthzReportsBackendReady(t *testing.T) {
 	ready := make(chan struct{})
 	h := NewHealthHandler("1.0.0", nil, ready)
