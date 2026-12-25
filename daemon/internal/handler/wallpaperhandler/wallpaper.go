@@ -108,42 +108,12 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := backend.EnsureBackendForMedia(r.Context(), h.registry, h.cfg, img.MediaType); err != nil {
-		httpjson.WriteStructuredError(w, http.StatusBadRequest, "incompatible_backend",
-			err.Error(),
-			map[string]any{
-				"backend":    activeBackendName(h.registry),
-				"media_type": img.MediaType,
-				"image_id":   img.ID,
-				"image_name": img.Name,
-			},
-		)
-		return
-	}
-
-	if err := h.applyWallpaper(r.Context(), img, monitors, req.Mode, "manual"); err != nil {
-		if errors.Is(err, wallpaper.ErrSuperseded) {
-			httpjson.WriteJSON(w, http.StatusOK, SetWallpaperResponse{
-				Status:  "superseded",
-				ImageID: img.ID,
-				Monitor: req.Monitor,
-				Mode:    req.Mode,
-			})
-			return
-		}
-		if errors.Is(err, wallpaper.ErrContentKindUnsupported) {
-			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, SetWallpaperResponse{
-		Status:  "set",
-		ImageID: img.ID,
-		Monitor: req.Monitor,
-		Mode:    req.Mode,
+	h.applyAndRespond(w, r, applyRequest{
+		image:        img,
+		monitors:     monitors,
+		mode:         req.Mode,
+		monitorLabel: req.Monitor,
+		source:       store.HistorySource{Type: "manual"},
 	})
 }
 
@@ -190,42 +160,12 @@ func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := backend.EnsureBackendForMedia(r.Context(), h.registry, h.cfg, img.MediaType); err != nil {
-		httpjson.WriteStructuredError(w, http.StatusBadRequest, "incompatible_backend",
-			err.Error(),
-			map[string]any{
-				"backend":    activeBackendName(h.registry),
-				"media_type": img.MediaType,
-				"image_id":   img.ID,
-				"image_name": img.Name,
-			},
-		)
-		return
-	}
-
-	if err := h.applyWallpaper(r.Context(), img, monitors, req.Mode, "random"); err != nil {
-		if errors.Is(err, wallpaper.ErrSuperseded) {
-			httpjson.WriteJSON(w, http.StatusOK, RandomWallpaperResponse{
-				Status:  "superseded",
-				ImageID: img.ID,
-				Monitor: req.Monitor,
-				Mode:    req.Mode,
-			})
-			return
-		}
-		if errors.Is(err, wallpaper.ErrContentKindUnsupported) {
-			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, RandomWallpaperResponse{
-		Status:  "set",
-		ImageID: img.ID,
-		Monitor: req.Monitor,
-		Mode:    req.Mode,
+	h.applyAndRespond(w, r, applyRequest{
+		image:        img,
+		monitors:     monitors,
+		mode:         req.Mode,
+		monitorLabel: req.Monitor,
+		source:       store.HistorySource{Type: "random"},
 	})
 }
 
@@ -349,13 +289,38 @@ func (h *WallpaperHandler) resolveMonitors(ctx context.Context, names []string, 
 	return []monitor.Monitor{mon}, nil
 }
 
-// applyWallpaper delegates to the shared wallpaper.Apply function.
-func (h *WallpaperHandler) applyWallpaper(ctx context.Context, img *store.Image, monitors []monitor.Monitor, mode monitor.MonitorMode, source string) error {
-	return wallpaper.Apply(ctx, wallpaper.ApplyOpts{
+type applyRequest struct {
+	image        *store.Image
+	monitors     []monitor.Monitor
+	mode         monitor.MonitorMode
+	monitorLabel string
+	source       store.HistorySource
+	skipHistory  bool
+}
+
+// applyAndRespond applies the wallpaper, writes the response and reports
+// whether it was applied.
+func (h *WallpaperHandler) applyAndRespond(w http.ResponseWriter, r *http.Request, req applyRequest) bool {
+	ctx := r.Context()
+	img := req.image
+	if err := backend.EnsureBackendForMedia(ctx, h.registry, h.cfg, img.MediaType); err != nil {
+		httpjson.WriteStructuredError(w, http.StatusBadRequest, "incompatible_backend",
+			err.Error(),
+			map[string]any{
+				"backend":    activeBackendName(h.registry),
+				"media_type": img.MediaType,
+				"image_id":   img.ID,
+				"image_name": img.Name,
+			},
+		)
+		return false
+	}
+
+	err := wallpaper.Apply(ctx, wallpaper.ApplyOpts{
 		Image:             img,
-		Monitors:          monitors,
-		Mode:              mode,
-		Source:            store.HistorySource{Type: source},
+		Monitors:          req.monitors,
+		Mode:              req.mode,
+		Source:            req.source,
 		Backend:           h.registry.Active(),
 		Splitter:          h.splitter,
 		History:           h.historyStore,
@@ -363,7 +328,27 @@ func (h *WallpaperHandler) applyWallpaper(ctx context.Context, img *store.Image,
 		Bus:               h.bus,
 		VideoAudioDefault: wallpaper.VideoAudioDefaultFromCfg(h.cfg),
 		HistoryLimit:      wallpaper.HistoryLimitFromCfg(h.cfg),
+		SkipHistory:       req.skipHistory,
 	})
+	status := "set"
+	switch {
+	case errors.Is(err, wallpaper.ErrSuperseded):
+		status = "superseded"
+	case errors.Is(err, wallpaper.ErrContentKindUnsupported):
+		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+		return false
+	case err != nil:
+		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+		return false
+	}
+
+	httpjson.WriteJSON(w, http.StatusOK, SetWallpaperResponse{
+		Status:  status,
+		ImageID: img.ID,
+		Monitor: req.monitorLabel,
+		Mode:    req.mode,
+	})
+	return status == "set"
 }
 
 // stepHistory returns the entry adjacent to cur in entries (newest first):
@@ -432,50 +417,15 @@ func (h *WallpaperHandler) navigateHistory(w http.ResponseWriter, r *http.Reques
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := backend.EnsureBackendForMedia(ctx, h.registry, h.cfg, img.MediaType); err != nil {
-		httpjson.WriteStructuredError(w, http.StatusBadRequest, "incompatible_backend", err.Error(),
-			map[string]any{
-				"backend":    activeBackendName(h.registry),
-				"media_type": img.MediaType,
-				"image_id":   img.ID,
-				"image_name": img.Name,
-			},
-		)
-		return
-	}
-
-	mode := monitor.MonitorMode(target.Mode)
-	err = wallpaper.Apply(ctx, wallpaper.ApplyOpts{
-		Image:             img,
-		Monitors:          monitors,
-		Mode:              mode,
-		Source:            store.HistorySource{Type: "history", HistoryID: &target.ID},
-		Backend:           h.registry.Active(),
-		Splitter:          h.splitter,
-		History:           h.historyStore,
-		MonState:          h.monitorStateStore,
-		Bus:               h.bus,
-		VideoAudioDefault: wallpaper.VideoAudioDefaultFromCfg(h.cfg),
-		SkipHistory:       true,
+	applied := h.applyAndRespond(w, r, applyRequest{
+		image:        img,
+		monitors:     monitors,
+		mode:         monitor.MonitorMode(target.Mode),
+		monitorLabel: strings.Join(target.Monitors, ","),
+		source:       store.HistorySource{Type: "history", HistoryID: &target.ID},
+		skipHistory:  true,
 	})
-	status := "set"
-	switch {
-	case errors.Is(err, wallpaper.ErrSuperseded):
-		status = "superseded"
-	case errors.Is(err, wallpaper.ErrContentKindUnsupported):
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	case err != nil:
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	default:
+	if applied {
 		h.navCur = target.ID
 	}
-
-	httpjson.WriteJSON(w, http.StatusOK, SetWallpaperResponse{
-		Status:  status,
-		ImageID: img.ID,
-		Monitor: strings.Join(target.Monitors, ","),
-		Mode:    mode,
-	})
 }
