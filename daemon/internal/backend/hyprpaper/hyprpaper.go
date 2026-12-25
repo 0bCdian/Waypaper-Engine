@@ -172,5 +172,9 @@ func (h *Hyprpaper) loadConfigFromViper() *Config {
 }
 
 func (h *Hyprpaper) ValidateConfig(raw json.RawMessage) error {
-	return backend.UnmarshalValidateConfig[Config](raw)
+	cfg, err := backend.ParseConfig[Config](raw)
+	if err != nil {
+		return err
+	}
+	return backend.CheckOneOf("fit_mode", cfg.FitMode, FitCover, FitContain, FitTile, FitFill)
 }

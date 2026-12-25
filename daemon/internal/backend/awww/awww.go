@@ -3,10 +3,12 @@ package awww
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -21,7 +23,7 @@ const (
 	daemonBinary = "awww-daemon"
 )
 
-var validDaemonFormats = map[string]bool{"argb": true, "abgr": true, "rgb": true, "bgr": true}
+var hexColor = regexp.MustCompile(`^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
 func awwwDaemonArgs(format string) []string {
 	args := []string{"--no-cache"}
@@ -271,15 +273,32 @@ func (a *Awww) loadConfigFromViper() *Config {
 }
 
 func (a *Awww) ValidateConfig(raw json.RawMessage) error {
-	var cfg Config
-	if err := json.Unmarshal(raw, &cfg); err != nil {
-		return fmt.Errorf("awww: parse config: %w", err)
+	cfg, err := backend.ParseConfig[Config](raw)
+	if err != nil {
+		return err
 	}
-	if cfg.TransitionDuration < 0 || cfg.TransitionDuration > 120 {
-		return fmt.Errorf("awww: transition_duration must be between 0 and 120 seconds")
+	checks := []error{
+		backend.CheckOneOf("transition_type", cfg.TransitionType, TransitionNone, TransitionSimple, TransitionFade,
+			TransitionLeft, TransitionRight, TransitionTop, TransitionBottom, TransitionWipe, TransitionWave,
+			TransitionGrow, TransitionCenter, TransitionAny, TransitionOuter, TransitionRandom),
+		backend.CheckRange("transition_step", cfg.TransitionStep, 0, 255),
+		backend.CheckRange("transition_duration", cfg.TransitionDuration, 0, 120),
+		backend.CheckRange("transition_fps", cfg.TransitionFPS, 0, 65535),
+		backend.CheckNumbers("transition_bezier", cfg.TransitionBezier, 4),
+		backend.CheckNumbers("transition_wave", cfg.TransitionWave, 2),
+		backend.CheckOneOf("resize", cfg.Resize, ResizeCrop, ResizeFit, ResizeNone, ResizeStretch),
+		backend.CheckOneOf("filter_type", cfg.FilterType, FilterLanczos3, FilterBilinear, FilterCatmullRom,
+			FilterMitchell, FilterNearest),
+		backend.CheckOneOf("daemon_format", cfg.DaemonFormat, "argb", "abgr", "rgb", "bgr"),
 	}
-	if f := strings.ToLower(strings.TrimSpace(cfg.DaemonFormat)); f != "" && !validDaemonFormats[f] {
-		return fmt.Errorf("awww: daemon_format must be one of argb, abgr, rgb, bgr")
+	if !strings.Contains(string(cfg.TransitionPos), ",") {
+		checks = append(checks, backend.CheckOneOf("transition_pos", cfg.TransitionPos, PosCenter, PosTop, PosBottom,
+			PosLeft, PosRight, PosTopLeft, PosTopRight, PosBottomLeft, PosBottomRight))
+	} else {
+		checks = append(checks, backend.CheckNumbers("transition_pos", string(cfg.TransitionPos), 2))
 	}
-	return nil
+	if cfg.FillColor != "" && !hexColor.MatchString(cfg.FillColor) {
+		checks = append(checks, fmt.Errorf("fill_color must be a hex color like 1e1e2e, not %q", cfg.FillColor))
+	}
+	return errors.Join(checks...)
 }

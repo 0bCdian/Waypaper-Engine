@@ -1,7 +1,6 @@
 package walqt
 
 import (
-	"math"
 	"waypaper-engine/daemon/internal/backend/walqt/walqtclient"
 )
 
@@ -16,11 +15,6 @@ func parallaxZoomFromPercent(pct int) float32 {
 		return 1.0
 	}
 	return z
-}
-
-func isFiniteFloat32(f float32) bool {
-	x := float64(f)
-	return !math.IsNaN(x) && !math.IsInf(x, 0)
 }
 
 func buildParallaxRequestBody(cfg *Config) walqtclient.ParallaxRequest {
