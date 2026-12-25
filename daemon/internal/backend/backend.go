@@ -55,8 +55,3 @@ func KindForMedia(mediaType string) ContentKind {
 		return KindStaticImage
 	}
 }
-
-func UnmarshalValidateConfig[T any](raw json.RawMessage) error {
-	var cfg T
-	return json.Unmarshal(raw, &cfg)
-}

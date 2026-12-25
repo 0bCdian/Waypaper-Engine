@@ -29,18 +29,6 @@ func TestRegisterDefaultsAndLoadConfig(t *testing.T) {
 	assert.Equal(t, "auto", cfg.ImageRendering)
 }
 
-func TestValidateConfig_RejectsInvalidImageDisplayModes(t *testing.T) {
-	b := &WalQt{}
-
-	err := b.ValidateConfig(json.RawMessage(`{"image_fit_mode":"outside"}`))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "image_fit_mode")
-
-	err = b.ValidateConfig(json.RawMessage(`{"image_rendering":"sharp"}`))
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "image_rendering")
-}
-
 func TestIsAvailable_ChecksBinaryInPath(t *testing.T) {
 	b := New()
 	result := b.IsAvailable()

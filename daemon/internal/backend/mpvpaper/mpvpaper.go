@@ -3,6 +3,7 @@ package mpvpaper
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os/exec"
@@ -87,9 +88,6 @@ func (m *Mpvpaper) Apply(ctx context.Context, snap backend.Snapshot) error {
 	}
 
 	cfg := m.loadConfigFromViper()
-	if err := validateConfig(cfg); err != nil {
-		return err
-	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -156,24 +154,17 @@ func (m *Mpvpaper) SetConfigReader(r backend.ConfigReader) {
 }
 
 func (m *Mpvpaper) ValidateConfig(raw json.RawMessage) error {
-	var c Config
-	if err := json.Unmarshal(raw, &c); err != nil {
-		return fmt.Errorf("mpvpaper: parse config: %w", err)
-	}
-	return validateConfig(&c)
-}
-
-func validateConfig(cfg *Config) error {
-	if cfg == nil {
-		return nil
-	}
-	if cfg.Verbose < 0 || cfg.Verbose > 2 {
-		return fmt.Errorf("mpvpaper: verbose must be 0, 1, or 2")
+	cfg, err := backend.ParseConfig[Config](raw)
+	if err != nil {
+		return err
 	}
 	if cfg.SlideshowSecs < 0 {
-		return fmt.Errorf("mpvpaper: slideshow_secs must be >= 0")
+		return fmt.Errorf("slideshow_secs must not be negative")
 	}
-	return nil
+	return errors.Join(
+		backend.CheckRange("verbose", cfg.Verbose, 0, 2),
+		backend.CheckOneOf("layer", cfg.Layer, "background", "bottom", "top", "overlay"),
+	)
 }
 
 func (m *Mpvpaper) loadConfigFromViper() *Config {

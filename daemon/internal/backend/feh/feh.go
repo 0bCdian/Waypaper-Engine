@@ -153,7 +153,11 @@ func (f *Feh) loadModeFromViper() FehMode {
 }
 
 func (f *Feh) ValidateConfig(raw json.RawMessage) error {
-	return backend.UnmarshalValidateConfig[Config](raw)
+	cfg, err := backend.ParseConfig[Config](raw)
+	if err != nil {
+		return err
+	}
+	return backend.CheckOneOf("mode", cfg.Mode, ModeFill, ModeScale, ModeTile, ModeCenter, ModeMax)
 }
 
 func modeToFlag(mode FehMode) string {

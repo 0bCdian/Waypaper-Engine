@@ -29,22 +29,6 @@ const (
 	transitionOriginPctMax = 200
 )
 
-var validImageFitModes = map[string]struct{}{
-	"fill":       {},
-	"contain":    {},
-	"cover":      {},
-	"none":       {},
-	"scale-down": {},
-}
-
-var validImageRenderingModes = map[string]struct{}{
-	"auto":         {},
-	"smooth":       {},
-	"high-quality": {},
-	"crisp-edges":  {},
-	"pixelated":    {},
-}
-
 func intFromViperPrefixes(v backend.ConfigReader, wantKey string, fallback int) int {
 	if v == nil {
 		return fallback
@@ -523,34 +507,22 @@ func (w *WalQt) SetConfigReader(r backend.ConfigReader) {
 }
 
 func (w *WalQt) ValidateConfig(raw json.RawMessage) error {
-	var cfg Config
-	if err := json.Unmarshal(raw, &cfg); err != nil {
-		return fmt.Errorf("wal-qt: parse config: %w", err)
+	cfg, err := backend.ParseConfig[Config](raw)
+	if err != nil {
+		return err
 	}
-	if s := strings.TrimSpace(cfg.TransitionBezier); s != "" {
-		if _, err := parseTransitionBezierStrict(s); err != nil {
-			return fmt.Errorf("wal-qt: invalid transition_bezier: %w", err)
-		}
+	if t := walqtclient.LoadRequestTransition(cfg.Transition); t != "" && !t.Valid() {
+		return fmt.Errorf("unknown transition %q", cfg.Transition)
 	}
-	if s := strings.ToLower(strings.TrimSpace(cfg.ParallaxDirection)); s != "" {
-		if s != "horizontal" && s != "vertical" {
-			return fmt.Errorf("wal-qt: parallax_direction must be horizontal or vertical")
-		}
-	}
-	if s := strings.ToLower(strings.TrimSpace(cfg.ImageFitMode)); s != "" {
-		if _, ok := validImageFitModes[s]; !ok {
-			return fmt.Errorf("wal-qt: image_fit_mode must be one of fill, contain, cover, none, scale-down")
-		}
-	}
-	if s := strings.ToLower(strings.TrimSpace(cfg.ImageRendering)); s != "" {
-		if _, ok := validImageRenderingModes[s]; !ok {
-			return fmt.Errorf("wal-qt: image_rendering must be one of auto, smooth, high-quality, crisp-edges, pixelated")
-		}
-	}
-	if err := validateEnvEntries(cfg.Env); err != nil {
-		return fmt.Errorf("wal-qt: %w", err)
-	}
-	return nil
+	return errors.Join(
+		backend.CheckNumbers("transition_bezier", cfg.TransitionBezier, 4),
+		backend.CheckNumbers("parallax_easing", cfg.ParallaxEasing, 4),
+		backend.CheckOneOf("parallax_compositor_driver", cfg.ParallaxCompositorDriver, "auto", "off", "hyprland", "sway"),
+		backend.CheckOneOf("parallax_direction", cfg.ParallaxDirection, "horizontal", "vertical"),
+		backend.CheckOneOf("image_fit_mode", cfg.ImageFitMode, "fill", "contain", "cover", "none", "scale-down"),
+		backend.CheckOneOf("image_rendering", cfg.ImageRendering, "auto", "smooth", "high-quality", "crisp-edges", "pixelated"),
+		validateEnvEntries(cfg.Env),
+	)
 }
 
 func (w *WalQt) loadConfigFromViper() *Config {

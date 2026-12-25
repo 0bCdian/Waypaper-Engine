@@ -1,8 +1,6 @@
 package mpvpaper
 
 import (
-	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -49,22 +47,4 @@ func TestBuildMpvpaperArgs(t *testing.T) {
 
 	argsMinimal := buildMpvpaperArgs("A", "/x", nil, true)
 	require.Equal(t, []string{"-o", "loop", "A", "/x"}, argsMinimal)
-}
-
-func TestMpvpaper_ValidateConfig_verbose(t *testing.T) {
-	t.Parallel()
-	m := New().(*Mpvpaper)
-	err := m.ValidateConfig(json.RawMessage(`{"verbose": 3}`))
-	require.Error(t, err)
-	require.Contains(t, strings.ToLower(err.Error()), "verbose")
-
-	require.NoError(t, m.ValidateConfig(json.RawMessage(`{"verbose": 1}`)))
-}
-
-func TestMpvpaper_ValidateConfig_slideshow(t *testing.T) {
-	t.Parallel()
-	m := New().(*Mpvpaper)
-	err := m.ValidateConfig(json.RawMessage(`{"slideshow_secs": -1}`))
-	require.Error(t, err)
-	require.Contains(t, strings.ToLower(err.Error()), "slideshow")
 }

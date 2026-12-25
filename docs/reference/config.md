@@ -57,7 +57,7 @@ Section patches (`app`, `daemon`, `monitors`, `wallhaven`) aren't range-checked.
 
 ## `[backend]`
 
-Which setter is active ([Backends](/manual/backends)).
+Which setter is active ([Backends](/manual/backends)). The API and the CLI reject backend settings with a value outside the ones listed here.
 
 | Key | Default | Description |
 | --- | ------- | ----------- |
@@ -69,20 +69,18 @@ Which setter is active ([Backends](/manual/backends)).
 
 ### `[backend.awww]`
 
-Rejected on write: `transition_duration` outside 0 to 120, invalid `daemon_format`.
-
 | Key | Default | Description |
 | --- | ------- | ----------- |
 | `transition_type` | `"wipe"` | `none`, `simple`, `fade`, `left`, `right`, `top`, `bottom`, `wipe`, `wave`, `grow`, `center`, `any`, `outer`, `random`. |
-| `transition_step` | `90` | Step size per frame. Skipped when `transition_type = "none"`. |
+| `transition_step` | `90` | Step size per frame, `0` to `255`. Skipped when `transition_type = "none"`. |
 | `transition_duration` | `3` | Seconds, `0` to `120`. `0` omits the flag. |
 | `transition_fps` | `60` | Transition frame rate. |
 | `transition_angle` | `45` | Angle in degrees for directional effects. |
-| `transition_pos` | `"center"` | Origin for `grow` / `outer`: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
+| `transition_pos` | `"center"` | Origin for `grow` / `outer`: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`, or `x,y`. |
 | `transition_bezier` | `"0.25,0.1,0.25,1.0"` | Easing curve: four comma-separated numbers. |
 | `transition_wave` | `"20,20"` | `width,height` for the `wave` effect. |
 | `resize` | `"crop"` | `crop`, `fit`, `no`, `stretch`. |
-| `fill_color` | `"000000"` | Padding colour for `fit` / `no`; hex, no `#`. |
+| `fill_color` | `"000000"` | Padding colour for `fit` / `no`; 6 or 8 hex digits. |
 | `filter_type` | `"Lanczos3"` | `Lanczos3`, `Bilinear`, `CatmullRom`, `Mitchell`, `Nearest`. |
 | `invert_y` | `false` | Invert the Y axis of the transition position. |
 | `daemon_format` | `""` | Pixel format for `awww-daemon`: `""` (awww default), `argb`, `abgr`, `rgb`, `bgr`. |
@@ -108,20 +106,18 @@ Rejected on write: `transition_duration` outside 0 to 120, invalid `daemon_forma
 
 ### `[backend.mpvpaper]`
 
-Rejected on write: `verbose` outside 0 to 2, negative `slideshow_secs`.
-
 | Key | Default | Description |
 | --- | ------- | ----------- |
 | `mpv_options` | `"loop"` | mpv option string, passed as `-o`. |
 | `verbose` | `0` | `0`, `1` (`-v`), `2` (`-vv`). |
 | `auto_pause` | `false` | Pause when the wallpaper is hidden (`-p`). |
 | `auto_stop` | `false` | Stop when the wallpaper is hidden (`-s`). |
-| `layer` | `""` | Passed as `-l <layer>` when set. |
+| `layer` | `""` | `background`, `bottom`, `top`, `overlay`. Empty uses the mpvpaper default. |
 | `slideshow_secs` | `0` | Passed as `-n <secs>` when above 0. |
 
 ### `[backend.wal-qt]`
 
-Qt WebEngine host for image, video and HTML wallpapers ([HTML wallpapers](/manual/html-wallpapers)). Rejected on write: bad `transition_bezier`, `parallax_direction`, `image_fit_mode` or `image_rendering`; any `env` entry that isn't `KEY=VALUE` or sets `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`, `DISPLAY`, `PATH`, `HOME`, `LD_PRELOAD` or `LD_LIBRARY_PATH`.
+Qt WebEngine host for image, video and HTML wallpapers ([HTML wallpapers](/manual/html-wallpapers)). Rejected on write: any `env` entry that isn't `KEY=VALUE` or sets `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`, `DISPLAY`, `PATH`, `HOME`, `LD_PRELOAD` or `LD_LIBRARY_PATH`.
 
 **Connection**
 
