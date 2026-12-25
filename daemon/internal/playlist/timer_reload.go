@@ -8,8 +8,7 @@ import (
 )
 
 // timerReloadAfterPlaylistDocumentChange rebuilds the timer scheduler after the persisted playlist
-// document changed (PATCH). Same role as legacy Node updatePlaylist() → reload rows from DB,
-// timedPlaylist(firstPlay): stop old interval, re-apply the current slide from the new images[]
+// document changed (PATCH): stop the old one, re-apply the current slide from the new images[]
 // slice, install a fresh scheduler.
 //
 // anchorRow is the playlist row to apply first — typically from resolvePlaylistRowForPlayback so the
@@ -21,17 +20,13 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 	anchorRow int,
 	inst *store.ActivePlaylistInstance,
 ) error {
-	startIdx, tIdx, tCur := timerReconcileSchedulerConfig(pl.Configuration.Order, len(pl.Images), anchorRow)
-
 	newSched := NewScheduler(SchedulerConfig{
-		Type:         "timer",
-		Interval:     pl.Configuration.Interval,
-		Order:        pl.Configuration.Order,
-		TotalImages:  len(pl.Images),
-		StartIndex:   startIdx,
-		TimeSlots:    nil,
-		TimerIndices: tIdx,
-		TimerCursor:  tCur,
+		Type:        "timer",
+		Interval:    pl.Configuration.Interval,
+		Order:       pl.Configuration.Order,
+		TotalImages: len(pl.Images),
+		StartIndex:  anchorRow,
+		StartPaused: inst.Paused,
 	})
 
 	m.mu.Lock()
@@ -91,15 +86,7 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 	})
 	newSched.AfterManualNavigation(row)
 
-	paused := inst.Paused
-	if paused {
-		newSched.Pause()
-	}
-
 	nextAt := newSched.NextChangeAt()
-	if paused {
-		nextAt = nil
-	}
 
 	m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
 		upd.PlaylistName = pl.Name
@@ -113,7 +100,7 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 
 	slog.Debug("playlist timer reload done",
 		"playlist_id", playlistID,
-		"paused", paused,
+		"paused", inst.Paused,
 		"next_change_at", nextAt)
 
 	return nil

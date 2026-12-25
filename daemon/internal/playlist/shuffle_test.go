@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -21,7 +22,7 @@ func newShuffledManager(t *testing.T, order []int) (*Manager, *inMemPlaylistStor
 		ID:            1,
 		Name:          "shuffled",
 		Configuration: store.PlaylistConfiguration{Type: "timer", Interval: 3600, Order: "random"},
-		Playback:      &store.PlaylistPlayback{TimerIndices: order},
+		Playback:      &store.PlaylistPlayback{TimerIndices: order, CurrentIndex: order[0]},
 	}
 	for id := range order {
 		images[id] = &store.Image{ID: id, Path: "/x.jpg", MediaType: "image"}
@@ -59,13 +60,15 @@ func TestShuffle_NextAndPreviousFollowTheTimerOrder(t *testing.T) {
 
 func TestShuffle_TickSavesThePositionItMovedTo(t *testing.T) {
 	ctx := context.Background()
-	mgr, playlistStore, _ := newShuffledManager(t, []int{2, 0, 3, 1})
+	order := []int{2, 0, 3, 1}
+	mgr, playlistStore, _ := newShuffledManager(t, order)
 
 	require.Equal(t, 0, mgr.onTick(ctx, 1, 0, monitor.Target{Monitors: []string{"DP-1"}}))
 
 	pl, err := playlistStore.GetByID(ctx, 1)
 	require.NoError(t, err)
-	assert.Equal(t, 0, pl.Playback.TimerIndices[pl.Playback.TimerCursor])
+	assert.Equal(t, order, pl.Playback.TimerIndices)
+	assert.Equal(t, 0, pl.Playback.CurrentIndex)
 }
 
 func TestTimerScheduler_ShuffleStartsAtTheShownRow(t *testing.T) {
@@ -76,29 +79,27 @@ func TestTimerScheduler_ShuffleStartsAtTheShownRow(t *testing.T) {
 }
 
 func TestTimerScheduler_ContinuesFromTheAppliedRow(t *testing.T) {
-	sched := newTimerScheduler(SchedulerConfig{Type: "timer", Order: "ordered", TotalImages: 5})
-	sched.interval = time.Millisecond
-	requested := make(chan int)
-	sched.Start(func(row int) int {
-		select {
-		case requested <- row:
-		case <-sched.stopCh:
-		}
-		if row == 1 {
-			return 3
-		}
-		return row
-	})
-	defer sched.Stop()
+	synctest.Test(t, func(t *testing.T) {
+		var requested []int
+		sched := NewScheduler(SchedulerConfig{Type: "timer", Interval: 60, Order: "ordered", TotalImages: 5})
+		sched.Start(func(row int) int {
+			requested = append(requested, row)
+			if row == 1 {
+				return 3
+			}
+			return row
+		})
+		defer sched.Stop()
 
-	assert.Equal(t, 1, <-requested)
-	assert.Equal(t, 4, <-requested)
+		wait(2 * time.Minute)
+		assert.Equal(t, []int{1, 4}, requested)
+	})
 }
 
 func TestStart_TimerContinuesAfterSkippedItems(t *testing.T) {
 	mgr, playlistStore, stateStore := newShuffledManager(t, []int{2, 0, 3, 1})
 	playlistStore.playlists[1].Images[2].MediaType = "video"
-	playlistStore.playlists[1].Playback = &store.PlaylistPlayback{TimerIndices: []int{2, 0, 3, 1}}
+	playlistStore.playlists[1].Playback = &store.PlaylistPlayback{TimerIndices: []int{2, 0, 3, 1}, CurrentIndex: 2}
 
 	require.NoError(t, mgr.Start(context.Background(), 1, monitor.Target{Monitors: []string{"DP-1"}}))
 

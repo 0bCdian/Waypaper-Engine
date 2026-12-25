@@ -3,7 +3,7 @@ package playlist
 import (
 	"context"
 	"log/slog"
-	"slices"
+	"time"
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
@@ -43,52 +43,31 @@ func resolvePlaylistRowForPlayback(inst *store.ActivePlaylistInstance, pl *store
 	return clampPlaylistIndex(inst.CurrentIndex, n)
 }
 
-func (m *Manager) playlistStartIndices(pl *store.Playlist, opts startOpts) (timeSlots []TimeSlot, startIdx int, timerIdx []int, timerCur int) {
+func followsClock(pl *store.Playlist) bool {
+	return pl.Configuration.Type == "time_of_day" || pl.Configuration.Type == "day_of_week"
+}
+
+// startPosition returns the row a run starts on and the saved shuffle it continues, if any.
+// A paused run comes back on its saved row even if the clock has moved on.
+func startPosition(pl *store.Playlist, opts startOpts, now time.Time) (row int, shuffle []int) {
 	pb := pl.Playback
-	n := len(pl.Images)
-	timerFromPB := func() ([]int, int) {
-		if n == 0 || pb == nil {
-			return nil, 0
+	resumePaused := opts.fromPersisted && pb != nil && pb.Paused
+	if followsClock(pl) && !resumePaused {
+		if pl.Configuration.Type == "day_of_week" {
+			return weekdayRow(len(pl.Images), now), nil
 		}
-		if pl.Configuration.Type == "timer" && pl.Configuration.Order == "random" && len(pb.TimerIndices) == n {
-			tIdx := append([]int(nil), pb.TimerIndices...)
-			tCur := pb.TimerCursor
-			if tCur < 0 || tCur >= len(tIdx) {
-				tCur = 0
-			}
-			return tIdx, tCur
+		if slots := buildTimeSlots(pl); len(slots) > 0 {
+			return timeSlotRow(slots, now), nil
 		}
-		return nil, 0
+		return 0, nil
 	}
-
-	// time_of_day: active row follows wall clock (legacy Node findClosestImageIndex).
-	// Persisted playback.current_index must not override that when unpaused — it goes stale as
-	// real time passes (e.g. index 3 at 18:48 while it is already 20:44 and slot 5 is current).
-	if pl.Configuration.Type == "time_of_day" && n > 0 {
-		timeSlots = buildTimeSlots(pl)
-		tIdx, tCur := timerFromPB()
-		if len(timeSlots) == 0 {
-			return timeSlots, 0, tIdx, tCur
-		}
-		if pl.Configuration.AlwaysStartOnFirstImage {
-			return timeSlots, 0, tIdx, tCur
-		}
-		if pb != nil && pb.Paused {
-			return timeSlots, clampPlaylistIndex(pb.CurrentIndex, n), tIdx, tCur
-		}
-		return timeSlots, findClosestTimeSlot(timeSlots), tIdx, tCur
+	if pb == nil || (pl.Configuration.AlwaysStartOnFirstImage && !opts.fromPersisted) {
+		return 0, nil
 	}
-
-	if opts.fromPersisted && pb != nil && n > 0 {
-		tIdx, tCur := timerFromPB()
-		return timeSlots, clampPlaylistIndex(pb.CurrentIndex, n), tIdx, tCur
+	if pl.Configuration.Order == "random" && len(pb.TimerIndices) == len(pl.Images) {
+		shuffle = pb.TimerIndices
 	}
-	timeSlots, startIdx = computeInitialState(pl)
-	if !pl.Configuration.AlwaysStartOnFirstImage && pb != nil && n > 0 {
-		tIdx, tCur := timerFromPB()
-		return timeSlots, clampPlaylistIndex(pb.CurrentIndex, n), tIdx, tCur
-	}
-	return timeSlots, startIdx, nil, 0
+	return clampPlaylistIndex(pb.CurrentIndex, len(pl.Images)), shuffle
 }
 
 func (m *Manager) buildPlayback(inst *store.ActivePlaylistInstance, pl *store.Playlist, run *playlistRun, wasRunning bool) *store.PlaylistPlayback {
@@ -103,7 +82,6 @@ func (m *Manager) buildPlayback(inst *store.ActivePlaylistInstance, pl *store.Pl
 		idx, _, ok := TimerTraversalSnapshot(run.sched)
 		if ok && len(idx) == len(pl.Images) {
 			pb.TimerIndices = idx
-			pb.TimerCursor = slices.Index(idx, pb.CurrentIndex)
 		}
 	}
 	return pb
@@ -177,9 +155,8 @@ func (m *Manager) cancelWaitingRuns(ctx context.Context, matches func(monitors [
 }
 
 func (m *Manager) anyMonitorInUse(names []string) bool {
-	wanted := monitorNameSet2(names)
 	for _, inst := range m.stateStore.GetActivePlaylists() {
-		if monitorsOverlap(inst.Monitors, wanted) {
+		if overlaps(inst.Monitors, names) {
 			return true
 		}
 	}

@@ -16,8 +16,13 @@ import (
 )
 
 // onTick is called by the scheduler when it's time to change the wallpaper.
-// Returns the applied row, or -1 when nothing was applied so the timer scheduler retries it.
+// Returns the applied row, or -1 when nothing was applied so the scheduler tries again soon.
 func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target monitor.Target) int {
+	if _, err := m.connectedDeclaredMonitors(ctx, target.Monitors); err != nil {
+		slog.Debug("playlist tick: waiting for a monitor", "playlist_id", playlistID, "error", err)
+		return -1
+	}
+
 	pl, err := m.playlistStore.GetByID(ctx, playlistID)
 	if err != nil {
 		slog.Warn("playlist tick: load playlist", "playlist_id", playlistID, "error", err)
@@ -49,13 +54,12 @@ func (m *Manager) onTick(ctx context.Context, playlistID int, index int, target 
 		"applied_image_id", pl.Images[effectiveIdx].ImageID,
 		"selection_mode", m.cfg.GetSelectionMode())
 
-	m.recordImageChange(ctx, pl, result, "")
+	m.recordImageChange(ctx, pl, result)
 	return effectiveIdx
 }
 
 // recordImageChange saves the image a running playlist now shows and tells clients.
-// source is empty for ordinary changes.
-func (m *Manager) recordImageChange(ctx context.Context, pl *store.Playlist, result applyResult, source string) {
+func (m *Manager) recordImageChange(ctx context.Context, pl *store.Playlist, result applyResult) {
 	m.mu.RLock()
 	var nextChange *time.Time
 	if run, ok := m.runs[pl.ID]; ok {
@@ -71,16 +75,15 @@ func (m *Manager) recordImageChange(ctx context.Context, pl *store.Playlist, res
 
 	m.persistPlayback(ctx, pl.ID, true)
 
-	data := map[string]any{
-		"playlist_id": pl.ID,
-		"image_index": result.AppliedIndex,
-		"image_id":    pl.Images[result.AppliedIndex].ImageID,
-		"monitors":    result.Monitors,
-	}
-	if source != "" {
-		data["source"] = source
-	}
-	m.bus.Publish(events.Event{Type: events.PlaylistImageChanged, Data: data})
+	m.bus.Publish(events.Event{
+		Type: events.PlaylistImageChanged,
+		Data: map[string]any{
+			"playlist_id": pl.ID,
+			"image_index": result.AppliedIndex,
+			"image_id":    pl.Images[result.AppliedIndex].ImageID,
+			"monitors":    result.Monitors,
+		},
+	})
 }
 
 // updateInstanceIndex updates CurrentIndex and CurrentImageID on an ActivePlaylistInstance.
@@ -296,10 +299,9 @@ func (m *Manager) connectedDeclaredMonitors(ctx context.Context, declared []stri
 	if err != nil {
 		return nil, fmt.Errorf("playlist manager: get monitors: %w", err)
 	}
-	declaredSet := monitorNameSet2(declared)
 	var out []monitor.Monitor
 	for _, mon := range connected {
-		if _, ok := declaredSet[mon.Name]; ok {
+		if slices.Contains(declared, mon.Name) {
 			out = append(out, mon)
 		}
 	}

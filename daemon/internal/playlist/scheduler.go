@@ -2,7 +2,6 @@ package playlist
 
 import (
 	"context"
-	"log/slog"
 	"math/rand"
 	"slices"
 	"sync"
@@ -28,13 +27,9 @@ type SchedulerConfig struct {
 	StartIndex  int
 	// TimeSlots maps image indices to minutes-since-midnight (for time_of_day).
 	TimeSlots []TimeSlot
-	// TimerIndices + TimerCursor restore timer+random traversal (length must match TotalImages).
+	// TimerIndices restores a saved shuffle; nil builds a new play order.
 	TimerIndices []int
-	TimerCursor  int
-	// StartPaused constructs the scheduler already paused. Set when restoring a
-	// playlist that was paused at shutdown, so Start() performs no initial
-	// callback — pausing after Start() races the day_of_week immediate fire.
-	StartPaused bool
+	StartPaused  bool
 }
 
 // TimeSlot maps a minute-since-midnight to an image index.
@@ -44,598 +39,249 @@ type TimeSlot struct {
 }
 
 func NewScheduler(cfg SchedulerConfig) Scheduler {
-	switch cfg.Type {
-	case "timer":
-		return newTimerScheduler(cfg)
-	case "time_of_day":
-		return newTimeOfDayScheduler(cfg)
-	case "day_of_week":
-		return newDayOfWeekScheduler(cfg)
-	default:
-		return newManualScheduler(cfg)
+	if !changesByItself(cfg) {
+		return manualScheduler{}
 	}
-}
-
-func timerReconcileSchedulerConfig(order string, n, row int) (startIdx int, timerIndices []int, timerCur int) {
-	row = clampPlaylistIndex(row, n)
-	if n <= 0 {
-		return 0, nil, 0
+	s := &autoScheduler{
+		cfg:    cfg,
+		now:    time.Now,
+		wake:   make(chan struct{}, 1),
+		paused: cfg.StartPaused,
 	}
-	if order == "random" {
-		indices := make([]int, n)
-		for i := range indices {
-			indices[i] = i
+	s.ctx, s.stop = context.WithCancel(context.Background())
+	if cfg.Type == "timer" {
+		s.order = cfg.TimerIndices
+		if s.order == nil {
+			s.order = newPlayOrder(cfg)
 		}
-		rand.Shuffle(len(indices), func(i, j int) {
-			indices[i], indices[j] = indices[j], indices[i]
-		})
-		for j, v := range indices {
-			if v == row {
-				return 0, indices, j
-			}
-		}
-		return 0, indices, 0
+		s.position = slices.Index(s.order, cfg.StartIndex)
 	}
-	return row, nil, 0
-}
-
-type timerSyncReq struct {
-	playlistIdx int
-	done        chan struct{}
-}
-
-type timerScheduler struct {
-	mu           sync.Mutex
-	interval     time.Duration
-	order        string
-	totalImages  int
-	currentIndex int
-	indices      []int
-	callback     func(int) int
-	activeCancel context.CancelFunc
-	stopCh       chan struct{}
-	stopOnce     sync.Once
-	paused       bool
-	nextChange   *time.Time
-	syncReqCh    chan timerSyncReq
-	resumeCh     chan struct{}
-}
-
-func newTimerScheduler(cfg SchedulerConfig) *timerScheduler {
-	s := &timerScheduler{
-		interval:    time.Duration(cfg.Interval) * time.Second,
-		order:       cfg.Order,
-		totalImages: cfg.TotalImages,
-		stopCh:      make(chan struct{}),
-		syncReqCh:   make(chan timerSyncReq),
-		resumeCh:    make(chan struct{}, 1),
-	}
-	if len(cfg.TimerIndices) == cfg.TotalImages && cfg.TotalImages > 0 {
-		s.indices = append([]int(nil), cfg.TimerIndices...)
-		ci := cfg.TimerCursor
-		if ci < 0 || ci >= len(s.indices) {
-			ci = 0
-		}
-		s.currentIndex = ci
-	} else {
-		s.indices = s.buildIndices()
-		s.currentIndex = slices.Index(s.indices, cfg.StartIndex)
-	}
-	s.paused = cfg.StartPaused
 	return s
 }
 
+func changesByItself(cfg SchedulerConfig) bool {
+	switch cfg.Type {
+	case "timer", "day_of_week":
+		return true
+	case "time_of_day":
+		return len(cfg.TimeSlots) > 0
+	default:
+		return false
+	}
+}
+
+func newPlayOrder(cfg SchedulerConfig) []int {
+	if cfg.Order == "random" {
+		return rand.Perm(cfg.TotalImages)
+	}
+	return rowsInOrder(cfg.TotalImages)
+}
+
+func rowsInOrder(n int) []int {
+	rows := make([]int, n)
+	for i := range rows {
+		rows[i] = i
+	}
+	return rows
+}
+
+// TimerTraversalSnapshot returns the play order of a timer and its position in it.
 func TimerTraversalSnapshot(s Scheduler) ([]int, int, bool) {
-	ts, ok := s.(*timerScheduler)
-	if !ok {
+	auto, ok := s.(*autoScheduler)
+	if !ok || auto.order == nil {
 		return nil, 0, false
 	}
-	idx, cur := ts.snapshotTraversal()
-	return idx, cur, true
+	auto.mu.Lock()
+	defer auto.mu.Unlock()
+	return slices.Clone(auto.order), auto.position, true
 }
 
-func (s *timerScheduler) snapshotTraversal() ([]int, int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]int, len(s.indices))
-	copy(out, s.indices)
-	return out, s.currentIndex
-}
+// checkInterval bounds how late a change can be after a suspend or a clock change,
+// and how soon a failed change is tried again.
+const checkInterval = 10 * time.Second
 
-func (s *timerScheduler) buildIndices() []int {
-	indices := make([]int, s.totalImages)
-	for i := range indices {
-		indices[i] = i
-	}
-	if s.order == "random" {
-		rand.Shuffle(len(indices), func(i, j int) {
-			indices[i], indices[j] = indices[j], indices[i]
-		})
-	}
-	return indices
-}
+// autoScheduler changes the image whenever its deadline passes. A timer moves along its
+// play order; time_of_day and day_of_week look up the row for the current time.
+type autoScheduler struct {
+	cfg      SchedulerConfig
+	order    []int
+	now      func() time.Time
+	callback func(int) int
+	ctx      context.Context
+	stop     context.CancelFunc
+	wake     chan struct{}
 
-func (s *timerScheduler) Start(callback func(int) int) {
-	s.mu.Lock()
-	s.callback = callback
-	if !s.paused {
-		n := time.Now().Add(s.interval)
-		s.nextChange = &n
-	}
-	s.mu.Unlock()
-	go s.runLoop()
-}
+	// changing is held for a whole change, so a manual move waits for it and wins.
+	changing sync.Mutex
 
-func (s *timerScheduler) runLoop() {
-	for {
-		s.mu.Lock()
-		if s.paused {
-			s.nextChange = nil
-			s.mu.Unlock()
-			select {
-			case <-s.stopCh:
-				return
-			case req := <-s.syncReqCh:
-				s.syncToPlaylistIndexAndRelease(req)
-			case <-s.resumeCh:
-			}
-			continue
-		}
-
-		wait := s.interval
-		deadline := time.Now().Add(wait)
-		s.nextChange = &deadline
-		ctx, cancel := context.WithCancel(context.Background())
-		s.activeCancel = cancel
-		s.mu.Unlock()
-
-		waitDone := make(chan struct{})
-		timerDidFire := make(chan struct{}, 1)
-		go func(d time.Duration) {
-			defer close(waitDone)
-			t := time.NewTimer(d)
-			defer t.Stop()
-			select {
-			case <-t.C:
-				select {
-				case timerDidFire <- struct{}{}:
-				default:
-				}
-			case <-ctx.Done():
-			}
-		}(wait)
-
-		var fired bool
-		select {
-		case <-s.stopCh:
-			cancel()
-			s.mu.Lock()
-			s.activeCancel = nil
-			s.mu.Unlock()
-			<-waitDone
-			return
-		case req := <-s.syncReqCh:
-			cancel()
-			s.mu.Lock()
-			s.activeCancel = nil
-			s.mu.Unlock()
-			<-waitDone
-			s.syncToPlaylistIndexAndRelease(req)
-			continue
-		case <-waitDone:
-			cancel()
-			s.mu.Lock()
-			s.activeCancel = nil
-			select {
-			case <-timerDidFire:
-				fired = true
-			default:
-			}
-			if !fired || s.paused {
-				s.mu.Unlock()
-				continue
-			}
-			nextPos := (s.currentIndex + 1) % len(s.indices)
-			imgIdx := s.indices[nextPos]
-			cb := s.callback
-			deadline := time.Now().Add(s.interval)
-			s.nextChange = &deadline
-			s.mu.Unlock()
-
-			applied := imgIdx
-			if cb != nil {
-				applied = cb(imgIdx)
-			}
-			if applied < 0 {
-				slog.Debug("timer scheduler tick skipped, nothing applied",
-					"playlist_row_index", imgIdx)
-				continue
-			}
-
-			s.mu.Lock()
-			s.currentIndex = slices.Index(s.indices, applied)
-			s.mu.Unlock()
-		}
-	}
-}
-
-func (s *timerScheduler) syncToPlaylistIndexAndRelease(req timerSyncReq) {
-	s.mu.Lock()
-	if s.activeCancel != nil {
-		s.activeCancel()
-		s.activeCancel = nil
-	}
-	s.currentIndex = slices.Index(s.indices, req.playlistIdx)
-	if !s.paused {
-		n := time.Now().Add(s.interval)
-		s.nextChange = &n
-	} else {
-		s.nextChange = nil
-	}
-	s.mu.Unlock()
-	close(req.done)
-}
-
-func (s *timerScheduler) AfterManualNavigation(playlistImageIndex int) {
-	done := make(chan struct{})
-	req := timerSyncReq{playlistIdx: playlistImageIndex, done: done}
-	select {
-	case s.syncReqCh <- req:
-		<-done
-	case <-s.stopCh:
-	}
-}
-
-func (s *timerScheduler) Stop() {
-	s.stopOnce.Do(func() {
-		close(s.stopCh)
-		s.mu.Lock()
-		if s.activeCancel != nil {
-			s.activeCancel()
-			s.activeCancel = nil
-		}
-		s.nextChange = nil
-		s.mu.Unlock()
-	})
-}
-
-func (s *timerScheduler) Pause() {
-	s.mu.Lock()
-	s.paused = true
-	if s.activeCancel != nil {
-		s.activeCancel()
-		s.activeCancel = nil
-	}
-	s.nextChange = nil
-	s.mu.Unlock()
-}
-
-func (s *timerScheduler) Resume() {
-	s.mu.Lock()
-	s.paused = false
-	deadline := time.Now().Add(s.interval)
-	s.nextChange = &deadline
-	s.mu.Unlock()
-	select {
-	case s.resumeCh <- struct{}{}:
-	default:
-	}
-}
-
-func (s *timerScheduler) NextChangeAt() *time.Time {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.nextChange == nil {
-		return nil
-	}
-	t := wallClock(*s.nextChange)
-	return &t
-}
-
-type timeOfDayScheduler struct {
 	mu         sync.Mutex
-	slots      []TimeSlot
-	callback   func(int) int
-	stopCh     chan struct{}
-	stopOnce   sync.Once
+	position   int
 	paused     bool
-	nextChange *time.Time
-	resumeCh   chan struct{}
+	nextChange time.Time
 }
 
-func newTimeOfDayScheduler(cfg SchedulerConfig) *timeOfDayScheduler {
-	return &timeOfDayScheduler{
-		slots:    cfg.TimeSlots,
-		stopCh:   make(chan struct{}),
-		resumeCh: make(chan struct{}, 1),
-		paused:   cfg.StartPaused,
-	}
-}
-
-func (s *timeOfDayScheduler) Start(callback func(int) int) {
-	s.mu.Lock()
+func (s *autoScheduler) Start(callback func(int) int) {
 	s.callback = callback
-	if !s.paused {
-		if _, dur := s.nextTransition(); dur > 0 {
-			next := time.Now().Add(dur)
-			s.nextChange = &next
-		}
-	}
-	s.mu.Unlock()
-
-	go s.loop()
-}
-
-func (s *timeOfDayScheduler) loop() {
-	for {
-		s.mu.Lock()
-		paused := s.paused
-		s.mu.Unlock()
-
-		if paused {
-			select {
-			case <-s.stopCh:
-				return
-			case <-s.resumeCh:
-			}
-			continue
-		}
-
-		nextSlot, dur := s.nextTransition()
-		if nextSlot == nil {
-			return
-		}
-
-		s.mu.Lock()
-		next := time.Now().Add(dur)
-		s.nextChange = &next
-		s.mu.Unlock()
-
-		timer := time.NewTimer(dur)
-		select {
-		case <-s.stopCh:
-			timer.Stop()
-			return
-		case <-s.resumeCh:
-			timer.Stop()
-			continue
-		case <-timer.C:
-			s.mu.Lock()
-			stillRunning := !s.paused
-			cb := s.callback
-			s.mu.Unlock()
-			if stillRunning && cb != nil {
-				_ = cb(nextSlot.ImageIndex)
-			}
-		}
-	}
-}
-
-func (s *timeOfDayScheduler) nextTransition() (*TimeSlot, time.Duration) {
-	if len(s.slots) == 0 {
-		return nil, 0
-	}
-
-	now := time.Now()
-	nowMinutes := now.Hour()*60 + now.Minute()
-
-	for i := range s.slots {
-		if s.slots[i].Minutes > nowMinutes {
-			target := todayAt(s.slots[i].Minutes)
-			return &s.slots[i], time.Until(target)
-		}
-	}
-
-	target := todayAt(s.slots[0].Minutes).Add(24 * time.Hour)
-	return &s.slots[0], time.Until(target)
-}
-
-func todayAt(minutesSinceMidnight int) time.Time {
-	now := time.Now()
-	return time.Date(now.Year(), now.Month(), now.Day(),
-		minutesSinceMidnight/60, minutesSinceMidnight%60, 0, 0, now.Location())
-}
-
-func (s *timeOfDayScheduler) Stop() {
-	s.stopOnce.Do(func() {
-		close(s.stopCh)
-		s.mu.Lock()
-		s.nextChange = nil
-		s.mu.Unlock()
-	})
-}
-
-func (s *timeOfDayScheduler) Pause() {
 	s.mu.Lock()
-	s.paused = true
-	s.nextChange = nil
+	s.nextChange = s.deadlineAfter(s.now())
 	s.mu.Unlock()
+	go s.run()
 }
 
-func (s *timeOfDayScheduler) Resume() {
+func (s *autoScheduler) run() {
+	for {
+		s.changeIfDue()
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-s.wake:
+		case <-time.After(s.untilNextCheck()):
+		}
+	}
+}
+
+func (s *autoScheduler) changeIfDue() {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+
+	s.mu.Lock()
+	now := s.now()
+	if s.paused || s.remaining(now) > 0 {
+		s.mu.Unlock()
+		return
+	}
+	row := s.dueRow(now)
+	s.nextChange = s.deadlineAfter(now)
+	s.mu.Unlock()
+
+	applied := s.callback(row)
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if applied < 0 {
+		s.nextChange = s.now().Add(checkInterval)
+		return
+	}
+	s.position = slices.Index(s.order, applied)
+}
+
+func (s *autoScheduler) untilNextCheck() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.paused {
+		return checkInterval
+	}
+	return min(s.remaining(s.now()), checkInterval)
+}
+
+// remaining takes the shorter of the monotonic and the wall clock wait: the first stands
+// still during a suspend, the second grows when the clock is set back.
+func (s *autoScheduler) remaining(now time.Time) time.Duration {
+	return min(s.nextChange.Sub(now), wallClock(s.nextChange).Sub(now))
+}
+
+func (s *autoScheduler) dueRow(now time.Time) int {
+	switch s.cfg.Type {
+	case "time_of_day":
+		return timeSlotRow(s.cfg.TimeSlots, now)
+	case "day_of_week":
+		return weekdayRow(s.cfg.TotalImages, now)
+	default:
+		return s.order[(s.position+1)%len(s.order)]
+	}
+}
+
+func (s *autoScheduler) deadlineAfter(now time.Time) time.Time {
+	switch s.cfg.Type {
+	case "time_of_day":
+		for _, slot := range s.cfg.TimeSlots {
+			if start := minuteOfDay(now, 0, slot.Minutes); start.After(now) {
+				return start
+			}
+		}
+		return minuteOfDay(now, 1, s.cfg.TimeSlots[0].Minutes)
+	case "day_of_week":
+		return minuteOfDay(now, 1, 0)
+	default:
+		return now.Add(time.Duration(s.cfg.Interval) * time.Second)
+	}
+}
+
+func (s *autoScheduler) AfterManualNavigation(playlistImageIndex int) {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	s.mu.Lock()
+	s.position = slices.Index(s.order, playlistImageIndex)
+	s.nextChange = s.deadlineAfter(s.now())
+	s.mu.Unlock()
+	s.recheck()
+}
+
+func (s *autoScheduler) Stop() {
+	s.Pause()
+	s.stop()
+}
+
+func (s *autoScheduler) Pause() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.paused = true
+}
+
+func (s *autoScheduler) Resume() {
 	s.mu.Lock()
 	s.paused = false
-	if _, dur := s.nextTransition(); dur > 0 {
-		next := time.Now().Add(dur)
-		s.nextChange = &next
-	}
+	s.nextChange = s.deadlineAfter(s.now())
 	s.mu.Unlock()
+	s.recheck()
+}
 
+func (s *autoScheduler) recheck() {
 	select {
-	case s.resumeCh <- struct{}{}:
+	case s.wake <- struct{}{}:
 	default:
 	}
 }
 
-func (s *timeOfDayScheduler) NextChangeAt() *time.Time {
+func (s *autoScheduler) NextChangeAt() *time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.nextChange == nil {
+	if s.paused {
 		return nil
 	}
-	t := wallClock(*s.nextChange)
-	return &t
+	next := wallClock(s.nextChange)
+	return &next
 }
 
-func (s *timeOfDayScheduler) AfterManualNavigation(_ int) {}
+type manualScheduler struct{}
 
-type dayOfWeekScheduler struct {
-	mu          sync.Mutex
-	totalImages int
-	callback    func(int) int
-	stopCh      chan struct{}
-	stopOnce    sync.Once
-	paused      bool
-	nextChange  *time.Time
-	resumeCh    chan struct{}
-}
+func (manualScheduler) Start(func(int) int)       {}
+func (manualScheduler) Stop()                     {}
+func (manualScheduler) Pause()                    {}
+func (manualScheduler) Resume()                   {}
+func (manualScheduler) NextChangeAt() *time.Time  { return nil }
+func (manualScheduler) AfterManualNavigation(int) {}
 
-func newDayOfWeekScheduler(cfg SchedulerConfig) *dayOfWeekScheduler {
-	return &dayOfWeekScheduler{
-		totalImages: cfg.TotalImages,
-		stopCh:      make(chan struct{}),
-		resumeCh:    make(chan struct{}, 1),
-		paused:      cfg.StartPaused,
-	}
-}
-
-func (s *dayOfWeekScheduler) Start(callback func(int) int) {
-	s.mu.Lock()
-	s.callback = callback
-	paused := s.paused
-	if !paused {
-		now := time.Now()
-		tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-		s.nextChange = &tomorrow
-	}
-	s.mu.Unlock()
-
-	go func() {
-		if !paused {
-			weekday := int(time.Now().Weekday())
-			idx := min(weekday, s.totalImages-1)
-			s.mu.Lock()
-			cb := s.callback
-			s.mu.Unlock()
-			if cb != nil {
-				_ = cb(idx)
-			}
-		}
-		s.scheduleNext()
-	}()
-}
-
-func (s *dayOfWeekScheduler) scheduleNext() {
-	for {
-		s.mu.Lock()
-		paused := s.paused
-		s.mu.Unlock()
-
-		if paused {
-			select {
-			case <-s.stopCh:
-				return
-			case <-s.resumeCh:
-			}
-			continue
-		}
-
-		now := time.Now()
-		tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-		dur := time.Until(tomorrow)
-
-		s.mu.Lock()
-		s.nextChange = &tomorrow
-		s.mu.Unlock()
-
-		timer := time.NewTimer(dur)
-		select {
-		case <-s.stopCh:
-			timer.Stop()
-			return
-		case <-s.resumeCh:
-			timer.Stop()
-			continue
-		case <-timer.C:
-			s.mu.Lock()
-			stillRunning := !s.paused
-			cb := s.callback
-			s.mu.Unlock()
-			if stillRunning && cb != nil {
-				weekday := int(time.Now().Weekday())
-				idx := min(weekday, s.totalImages-1)
-				_ = cb(idx)
-			}
+// timeSlotRow returns the row of the latest slot that has started. Before the first slot
+// of the day that is yesterday's last one. Slots must be sorted by time.
+func timeSlotRow(slots []TimeSlot, now time.Time) int {
+	for _, slot := range slices.Backward(slots) {
+		if !minuteOfDay(now, 0, slot.Minutes).After(now) {
+			return slot.ImageIndex
 		}
 	}
+	return slots[len(slots)-1].ImageIndex
 }
 
-func (s *dayOfWeekScheduler) Stop() {
-	s.stopOnce.Do(func() {
-		close(s.stopCh)
-		s.mu.Lock()
-		s.nextChange = nil
-		s.mu.Unlock()
-	})
+func weekdayRow(totalImages int, now time.Time) int {
+	return min(int(now.Weekday()), totalImages-1)
 }
 
-func (s *dayOfWeekScheduler) Pause() {
-	s.mu.Lock()
-	s.paused = true
-	s.nextChange = nil
-	s.mu.Unlock()
+func minuteOfDay(day time.Time, daysLater, minutes int) time.Time {
+	return time.Date(day.Year(), day.Month(), day.Day()+daysLater, 0, minutes, 0, 0, day.Location())
 }
 
-func (s *dayOfWeekScheduler) Resume() {
-	s.mu.Lock()
-	s.paused = false
-	now := time.Now()
-	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
-	s.nextChange = &tomorrow
-	s.mu.Unlock()
-
-	select {
-	case s.resumeCh <- struct{}{}:
-	default:
-	}
-}
-
-func (s *dayOfWeekScheduler) NextChangeAt() *time.Time {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.nextChange == nil {
-		return nil
-	}
-	t := wallClock(*s.nextChange)
-	return &t
-}
-
-func (s *dayOfWeekScheduler) AfterManualNavigation(_ int) {}
-
-type manualScheduler struct {
-	totalImages  int
-	currentIndex int
-}
-
-func newManualScheduler(cfg SchedulerConfig) *manualScheduler {
-	return &manualScheduler{
-		totalImages:  cfg.TotalImages,
-		currentIndex: cfg.StartIndex,
-	}
-}
-
-func (s *manualScheduler) Start(_ func(int) int) {}
-
-func (s *manualScheduler) Stop() {}
-
-func (s *manualScheduler) Pause() {}
-
-func (s *manualScheduler) Resume() {}
-
-func (s *manualScheduler) NextChangeAt() *time.Time { return nil }
-
-func (s *manualScheduler) AfterManualNavigation(_ int) {}
-
+// wallClock drops the monotonic reading, which would hide the time spent in a suspend.
 func wallClock(t time.Time) time.Time {
 	return t.Round(0)
 }

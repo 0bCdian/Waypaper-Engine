@@ -3,12 +3,12 @@ package playlist
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/testutil"
@@ -113,15 +113,10 @@ func TestReconcileAfterPlaylistUpdate_InsertAndReorder(t *testing.T) {
 	mgr.mu.RUnlock()
 	require.NotNil(t, run, "playlist run must still be active after reconcile")
 
-	ts, ok := run.sched.(*timerScheduler)
+	schedIndices, schedIdx, ok := TimerTraversalSnapshot(run.sched)
 	require.True(t, ok)
 
-	ts.mu.Lock()
-	schedIdx := ts.currentIndex
-	schedIndices := append([]int(nil), ts.indices...)
-	ts.mu.Unlock()
-
-	assert.Equal(t, 1, schedIdx, "scheduler.currentIndex must equal img2's slot (1) in the new 5-image list")
+	assert.Equal(t, 1, schedIdx, "the scheduler position must equal img2's slot (1) in the new 5-image list")
 	nextPos := (schedIdx + 1) % len(schedIndices)
 	assert.Equal(t, 2, schedIndices[nextPos], "next tick index must be 2 (img4)")
 
@@ -208,24 +203,20 @@ func TestReconcileAfterPlaylistUpdate_CurrentImageMovedSlot(t *testing.T) {
 	mgr.mu.RUnlock()
 	require.NotNil(t, run)
 
-	ts, ok := run.sched.(*timerScheduler)
+	schedIndices, schedIdx, ok := TimerTraversalSnapshot(run.sched)
 	require.True(t, ok)
 
-	ts.mu.Lock()
-	schedIdx := ts.currentIndex
-	schedIndices := append([]int(nil), ts.indices...)
-	ts.mu.Unlock()
-
 	// img3 is now at slot 0; scheduler must reflect that.
-	assert.Equal(t, 0, schedIdx, "scheduler.currentIndex must equal img3's new slot (0)")
+	assert.Equal(t, 0, schedIdx, "the scheduler position must equal img3's new slot (0)")
 	nextPos := (schedIdx + 1) % len(schedIndices)
 	assert.Equal(t, 1, schedIndices[nextPos], "next tick must be slot 1 = img1 in new order")
 }
 
-// TestReconcileAfterPlaylistUpdate_ShortInterval_TickShowsNextImage is an
-// end-to-end timing test: it sets a very short scheduler interval and lets the
-// timer fire naturally, verifying the first post-reconcile tick shows img4.
-func TestReconcileAfterPlaylistUpdate_ShortInterval_TickShowsNextImage(t *testing.T) {
+func TestReconcileAfterPlaylistUpdate_NextTickShowsNextImage(t *testing.T) {
+	synctest.Test(t, reconcileThenTick)
+}
+
+func reconcileThenTick(t *testing.T) {
 	ctx := context.Background()
 
 	images := map[int]*store.Image{
@@ -283,53 +274,11 @@ func TestReconcileAfterPlaylistUpdate_ShortInterval_TickShowsNextImage(t *testin
 
 	require.NoError(t, mgr.ReconcileAfterPlaylistUpdate(ctx, 3))
 
-	// After reconcile, override the scheduler interval to trigger ticks fast.
-	mgr.mu.RLock()
-	run := mgr.runs[3]
-	mgr.mu.RUnlock()
-	require.NotNil(t, run)
-
-	ts, ok := run.sched.(*timerScheduler)
-	require.True(t, ok)
-
-	ts.mu.Lock()
-	ts.interval = 20 * time.Millisecond
-	ts.mu.Unlock()
-
-	// runLoop is already parked on a timer built from the old 3600s interval;
-	// assigning ts.interval does not disturb it. AfterManualNavigation blocks
-	// until the loop restarts its wait, so the new interval is in effect on
-	// return. Without it this test races the reconcile's own sync and flakes.
-	ts.AfterManualNavigation(resolvePlaylistRowForPlayback(stateStore.GetActivePlaylistByID(3), playlistStore.playlists[3]))
-
-	// Wait for at least one tick beyond the reconcile re-apply.
-	deadline := time.Now().Add(500 * time.Millisecond)
-	var img4Seen bool
-	for time.Now().Before(deadline) {
-		time.Sleep(30 * time.Millisecond)
-		rec.mu.Lock()
-		calls := append([]backend.Snapshot(nil), rec.calls...)
-		rec.mu.Unlock()
-		// calls[0] = startPlaylist img1, calls[1] = reconcile img2, calls[2+] = ticks
-		for i := 2; i < len(calls); i++ {
-			if len(calls[i].Outputs) == 0 {
-				continue
-			}
-			path := calls[i].Outputs[0].Content.Path()
-			if path == "/4.jpg" {
-				img4Seen = true
-				break
-			}
-			// Any call that is NOT img4 before img4 is a bug (img4+img5 skipped).
-			if path != "/2.jpg" {
-				t.Errorf("unexpected image before img4: got %s, want /4.jpg", path)
-				return
-			}
-		}
-		if img4Seen {
-			break
-		}
-	}
-
-	assert.True(t, img4Seen, "first tick after reconcile must show img4 (/4.jpg)")
+	rec.mu.Lock()
+	rec.calls = nil
+	rec.mu.Unlock()
+	wait(time.Hour)
+	require.Len(t, rec.calls, 1)
+	assert.Equal(t, "/4.jpg", rec.calls[0].Outputs[0].Content.Path())
+	mgr.StopAll()
 }

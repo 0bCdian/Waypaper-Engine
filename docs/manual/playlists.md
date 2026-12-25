@@ -73,7 +73,7 @@ A monitor can run only one playlist. For per-monitor playlists, start A on `DP-1
 
 ## Restarts and suspend
 
-Playlists resume after a daemon restart, a crash or a suspend. A restart brings back everything you didn't stop yourself. A paused playlist comes back paused, and the timer starts a fresh interval. Time-of-day goes to the slot for the current time.
+Playlists resume after a daemon restart, a crash or a suspend. A restart brings back everything you didn't stop yourself. A paused playlist comes back paused, and the timer starts a fresh interval. Time-of-day and day-of-week go to the image for the current time.
 
 After waking from suspend, running playlists catch up. Time-of-day and day-of-week jump to the right image, and a timer advances by one image however long you slept.
 
