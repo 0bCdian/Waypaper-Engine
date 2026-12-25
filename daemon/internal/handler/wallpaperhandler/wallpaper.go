@@ -219,6 +219,11 @@ func (h *WallpaperHandler) GetCurrent(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, resp)
 }
 
+// ClearHistoryResponse is the JSON body for DELETE /images/history.
+type ClearHistoryResponse struct {
+	Status string `json:"status"`
+}
+
 // ClearHistory handles DELETE /images/history.
 func (h *WallpaperHandler) ClearHistory(w http.ResponseWriter, r *http.Request) {
 	if err := h.historyStore.Clear(r.Context()); err != nil {
@@ -226,10 +231,7 @@ func (h *WallpaperHandler) ClearHistory(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "history"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("history"))
 
 	httpjson.WriteJSON(w, http.StatusOK, ClearHistoryResponse{Status: "cleared"})
 }
@@ -296,6 +298,14 @@ type applyRequest struct {
 	monitorLabel string
 	source       store.HistorySource
 	skipHistory  bool
+}
+
+// SetWallpaperResponse is the JSON body for POST /wallpaper/set.
+type SetWallpaperResponse struct {
+	Status  string              `json:"status"`
+	ImageID int                 `json:"image_id"`
+	Monitor string              `json:"monitor"`
+	Mode    monitor.MonitorMode `json:"mode"`
 }
 
 // applyAndRespond applies the wallpaper, writes the response and reports

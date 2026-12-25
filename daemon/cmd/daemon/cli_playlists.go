@@ -224,7 +224,7 @@ func buildPlaylistStartCmd() *cobra.Command {
 				return err
 			}
 			body := map[string]any{
-				"monitors": parseStringList(monitors),
+				"monitors": splitCSV(monitors),
 				"extend":   extend,
 			}
 			return doJSONRequest("POST", "/playlists/"+id+"/start", body)
@@ -238,90 +238,42 @@ func buildPlaylistStartCmd() *cobra.Command {
 	return cmd
 }
 
-func buildPlaylistStopCmd() *cobra.Command {
+func playlistActionCmd(use, short, action string, aliases ...string) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "stop [id]",
-		Short: "Stop a running playlist",
-		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := resolvePlaylistArg(cmd, args)
-			if err != nil {
-				return err
-			}
-			return doSimpleRequest("POST", "/playlists/"+id+"/stop")
-		},
-	}
-	addPlaylistNameFlag(cmd)
-	return cmd
-}
-
-func buildPlaylistPauseCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "pause [id]",
-		Short: "Pause a running playlist",
-		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := resolvePlaylistArg(cmd, args)
-			if err != nil {
-				return err
-			}
-			return doSimpleRequest("POST", "/playlists/"+id+"/pause")
-		},
-	}
-	addPlaylistNameFlag(cmd)
-	return cmd
-}
-
-func buildPlaylistResumeCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "resume [id]",
-		Short: "Resume a paused playlist",
-		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := resolvePlaylistArg(cmd, args)
-			if err != nil {
-				return err
-			}
-			return doSimpleRequest("POST", "/playlists/"+id+"/resume")
-		},
-	}
-	addPlaylistNameFlag(cmd)
-	return cmd
-}
-
-func buildPlaylistNextCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "next [id]",
-		Short: "Advance to next image in a playlist",
-		Args:  cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := resolvePlaylistArg(cmd, args)
-			if err != nil {
-				return err
-			}
-			return doSimpleRequest("POST", "/playlists/"+id+"/next")
-		},
-	}
-	addPlaylistNameFlag(cmd)
-	return cmd
-}
-
-func buildPlaylistPrevCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:     "prev [id]",
-		Short:   "Go back to previous image in a playlist",
-		Aliases: []string{"previous"},
+		Use:     use,
+		Short:   short,
+		Aliases: aliases,
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := resolvePlaylistArg(cmd, args)
 			if err != nil {
 				return err
 			}
-			return doSimpleRequest("POST", "/playlists/"+id+"/previous")
+			return doSimpleRequest("POST", "/playlists/"+id+"/"+action)
 		},
 	}
 	addPlaylistNameFlag(cmd)
 	return cmd
+}
+
+func buildPlaylistStopCmd() *cobra.Command {
+	return playlistActionCmd("stop [id]", "Stop a running playlist", "stop")
+}
+
+func buildPlaylistPauseCmd() *cobra.Command {
+	return playlistActionCmd("pause [id]", "Pause a running playlist", "pause")
+}
+
+func buildPlaylistResumeCmd() *cobra.Command {
+	return playlistActionCmd("resume [id]", "Resume a paused playlist", "resume")
+}
+
+func buildPlaylistNextCmd() *cobra.Command {
+	return playlistActionCmd("next [id]", "Advance to next image in a playlist", "next")
+}
+
+func buildPlaylistPrevCmd() *cobra.Command {
+	return playlistActionCmd("prev [id]", "Go back to previous image in a playlist", "previous", "previous")
 }
 
 func buildPlaylistActiveCmd() *cobra.Command {
@@ -334,65 +286,33 @@ func buildPlaylistActiveCmd() *cobra.Command {
 	}
 }
 
-func buildPlaylistStopAllCmd() *cobra.Command {
+func playlistAllCmd(use, short, action string, aliases ...string) *cobra.Command {
 	return &cobra.Command{
-		Use:   "stop-all",
-		Short: "Stop all running playlists",
+		Use:     use,
+		Short:   short,
+		Aliases: aliases,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/playlists/active/stop")
+			return doSimpleRequest("POST", "/playlists/active/"+action)
 		},
 	}
+}
+
+func buildPlaylistStopAllCmd() *cobra.Command {
+	return playlistAllCmd("stop-all", "Stop all running playlists", "stop")
 }
 
 func buildPlaylistPauseAllCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "pause-all",
-		Short: "Pause all running playlists",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/playlists/active/pause")
-		},
-	}
+	return playlistAllCmd("pause-all", "Pause all running playlists", "pause")
 }
 
 func buildPlaylistResumeAllCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "resume-all",
-		Short: "Resume all paused playlists",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/playlists/active/resume")
-		},
-	}
+	return playlistAllCmd("resume-all", "Resume all paused playlists", "resume")
 }
 
 func buildPlaylistNextAllCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "next-all",
-		Short: "Advance all running playlists to next image",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/playlists/active/next")
-		},
-	}
+	return playlistAllCmd("next-all", "Advance all running playlists to next image", "next")
 }
 
 func buildPlaylistPrevAllCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:     "prev-all",
-		Short:   "Reverse all running playlists to previous image",
-		Aliases: []string{"previous-all"},
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/playlists/active/previous")
-		},
-	}
-}
-
-func parseStringList(s string) []string {
-	result := []string{}
-	for _, part := range strings.Split(s, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		result = append(result, part)
-	}
-	return result
+	return playlistAllCmd("prev-all", "Reverse all running playlists to previous image", "previous", "previous-all")
 }

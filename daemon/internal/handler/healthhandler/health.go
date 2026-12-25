@@ -28,6 +28,11 @@ func NewHealthHandler(version string, shutdownFn func(), backendReady <-chan str
 	}
 }
 
+type HealthzResponse struct {
+	Status       string `json:"status"`
+	BackendReady bool   `json:"backend_ready"`
+}
+
 // Healthz handles GET /healthz.
 func (h *HealthHandler) Healthz(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, HealthzResponse{
@@ -46,6 +51,16 @@ func (h *HealthHandler) isBackendReady() bool {
 	default:
 		return false
 	}
+}
+
+type InfoResponse struct {
+	Version   string `json:"version"`
+	PID       int    `json:"pid"`
+	Hostname  string `json:"hostname"`
+	Uptime    string `json:"uptime"`
+	GoVersion string `json:"go_version"`
+	OS        string `json:"os"`
+	Arch      string `json:"arch"`
 }
 
 // Info handles GET /info.

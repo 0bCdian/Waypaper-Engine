@@ -20,13 +20,7 @@ func NewConfigHandler(ctrl *control.Controller) *ConfigHandler {
 }
 
 func (h *ConfigHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
-	merged, err := h.control.MergedConfigJSON()
-	if err != nil {
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, merged)
+	h.writeMergedConfig(w)
 }
 
 func (h *ConfigHandler) PatchConfig(w http.ResponseWriter, r *http.Request) {
@@ -43,13 +37,7 @@ func (h *ConfigHandler) PatchConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	merged, err := h.control.MergedConfigJSON()
-	if err != nil {
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, merged)
+	h.writeMergedConfig(w)
 }
 
 func (h *ConfigHandler) PostResetAll(w http.ResponseWriter, r *http.Request) {
@@ -57,12 +45,7 @@ func (h *ConfigHandler) PostResetAll(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	merged, err := h.control.MergedConfigJSON()
-	if err != nil {
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, merged)
+	h.writeMergedConfig(w)
 }
 
 func (h *ConfigHandler) GetSection(w http.ResponseWriter, r *http.Request) {
@@ -87,93 +70,6 @@ func (h *ConfigHandler) PatchSection(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown section: %s", section)
 		return
 	}
-	h.patchSection(w, r, section)
-}
-
-func (h *ConfigHandler) GetNamedBackendConfig(w http.ResponseWriter, r *http.Request) {
-	name := namedBackendFromRequest(r)
-	if name == "" {
-		httpjson.WriteError(w, http.StatusBadRequest, "backend name is required")
-		return
-	}
-	if !h.control.NamedBackendExists(name) {
-		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown backend: %s", name)
-		return
-	}
-	raw, err := h.control.GetBackendConfig(name)
-	if err != nil {
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(raw)
-}
-
-func (h *ConfigHandler) PatchNamedBackendConfig(w http.ResponseWriter, r *http.Request) {
-	name := namedBackendFromRequest(r)
-	if name == "" {
-		httpjson.WriteError(w, http.StatusBadRequest, "backend name is required")
-		return
-	}
-	var raw json.RawMessage
-	if err := httpjson.ParseBody(r, &raw); err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := h.control.UpdateBackendConfig(r.Context(), name, raw); err != nil {
-		var inv *control.InvalidBackendConfigError
-		switch {
-		case errors.As(err, &inv):
-			httpjson.WriteErrorf(w, http.StatusBadRequest, "%s", err.Error())
-		case errors.Is(err, control.ErrUnknownBackend):
-			httpjson.WriteErrorf(w, http.StatusNotFound, "unknown backend: %s", name)
-		default:
-			httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		}
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
-}
-
-func (h *ConfigHandler) PostResetNamedBackendConfig(w http.ResponseWriter, r *http.Request) {
-	name := namedBackendFromRequest(r)
-	if name == "" {
-		httpjson.WriteError(w, http.StatusBadRequest, "backend name is required")
-		return
-	}
-	if !h.control.NamedBackendExists(name) {
-		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown backend: %s", name)
-		return
-	}
-	if err := h.control.ResetBackendConfigToDefaults(r.Context(), name); err != nil {
-		var inv *control.InvalidBackendConfigError
-		switch {
-		case errors.As(err, &inv):
-			httpjson.WriteErrorf(w, http.StatusBadRequest, "%s", err.Error())
-		case errors.Is(err, control.ErrUnknownBackend):
-			httpjson.WriteErrorf(w, http.StatusNotFound, "unknown backend: %s", name)
-		default:
-			httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		}
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": "reset"})
-}
-
-func namedBackendFromRequest(r *http.Request) string {
-	raw := chi.URLParam(r, "backend")
-	if raw == "" {
-		return ""
-	}
-	name, err := url.PathUnescape(raw)
-	if err != nil {
-		return raw
-	}
-	return name
-}
-
-func (h *ConfigHandler) patchSection(w http.ResponseWriter, r *http.Request, section string) {
 	var values map[string]any
 	if err := httpjson.ParseBody(r, &values); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
@@ -192,4 +88,76 @@ func (h *ConfigHandler) patchSection(w http.ResponseWriter, r *http.Request, sec
 	}
 
 	httpjson.WriteJSON(w, http.StatusOK, data)
+}
+
+func (h *ConfigHandler) GetNamedBackendConfig(w http.ResponseWriter, r *http.Request) {
+	name := namedBackendFromRequest(r)
+	if !h.control.NamedBackendExists(name) {
+		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown backend: %s", name)
+		return
+	}
+	raw, err := h.control.GetBackendConfig(name)
+	if err != nil {
+		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(raw)
+}
+
+func (h *ConfigHandler) PatchNamedBackendConfig(w http.ResponseWriter, r *http.Request) {
+	name := namedBackendFromRequest(r)
+	var raw json.RawMessage
+	if err := httpjson.ParseBody(r, &raw); err != nil {
+		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.control.UpdateBackendConfig(r.Context(), name, raw); err != nil {
+		writeBackendConfigError(w, name, err)
+		return
+	}
+	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": "updated"})
+}
+
+func (h *ConfigHandler) PostResetNamedBackendConfig(w http.ResponseWriter, r *http.Request) {
+	name := namedBackendFromRequest(r)
+	if err := h.control.ResetBackendConfigToDefaults(r.Context(), name); err != nil {
+		writeBackendConfigError(w, name, err)
+		return
+	}
+	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": "reset"})
+}
+
+func namedBackendFromRequest(r *http.Request) string {
+	raw := chi.URLParam(r, "backend")
+	if raw == "" {
+		return ""
+	}
+	name, err := url.PathUnescape(raw)
+	if err != nil {
+		return raw
+	}
+	return name
+}
+
+func (h *ConfigHandler) writeMergedConfig(w http.ResponseWriter) {
+	merged, err := h.control.MergedConfigJSON()
+	if err != nil {
+		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	httpjson.WriteJSON(w, http.StatusOK, merged)
+}
+
+func writeBackendConfigError(w http.ResponseWriter, name string, err error) {
+	var inv *control.InvalidBackendConfigError
+	switch {
+	case errors.As(err, &inv):
+		httpjson.WriteErrorf(w, http.StatusBadRequest, "%s", err.Error())
+	case errors.Is(err, control.ErrUnknownBackend):
+		httpjson.WriteErrorf(w, http.StatusNotFound, "unknown backend: %s", name)
+	default:
+		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
+	}
 }

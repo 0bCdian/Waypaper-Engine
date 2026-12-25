@@ -85,16 +85,7 @@ func buildStopCmd() *cobra.Command {
 		Use:   "stop",
 		Short: "Stop the running daemon",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			resp, err := doRequest("POST", "/shutdown", nil)
-			if err != nil {
-				return fmt.Errorf("failed to stop daemon: %w", err)
-			}
-			defer resp.Body.Close()
-			if err := checkResponse(resp); err != nil {
-				return err
-			}
-			printJSON(resp.Body)
-			return nil
+			return doSimpleRequest("POST", "/shutdown")
 		},
 	}
 }

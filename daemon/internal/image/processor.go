@@ -87,10 +87,7 @@ func (p *Processor) BackfillMissingVideoBrowserPreviews(ctx context.Context) {
 		if !wrotePreview {
 			return
 		}
-		p.bus.Publish(events.Event{
-			Type: events.GalleryChanged,
-			Data: map[string]any{"domain": "images"},
-		})
+		p.bus.Publish(events.NewGalleryChanged("images"))
 	}()
 
 	page := 1
@@ -184,10 +181,7 @@ func (p *Processor) EnsureBrowserVideoPreview(ctx context.Context, id int, force
 	if err != nil {
 		return nil, err
 	}
-	p.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "images"},
-	})
+	p.bus.Publish(events.NewGalleryChanged("images"))
 	return updated, nil
 }
 
@@ -500,10 +494,7 @@ func (p *Processor) emitTerminal(ctx context.Context, batchID string, total, suc
 	}
 
 	if succeeded > 0 {
-		p.bus.Publish(events.Event{
-			Type: events.GalleryChanged,
-			Data: map[string]any{"domain": "images"},
-		})
+		p.bus.Publish(events.NewGalleryChanged("images"))
 	}
 
 	return ctx.Err()

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"strings"
+	"encoding/json"
 
 	"github.com/spf13/cobra"
 )
@@ -42,16 +42,7 @@ Example:
   waypaper-daemon config set daemon '{"log_level":"debug"}'`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			resp, err := doRequest("PATCH", "/config/"+args[0], strings.NewReader(args[1]))
-			if err != nil {
-				return err
-			}
-			defer resp.Body.Close()
-			if err := checkResponse(resp); err != nil {
-				return err
-			}
-			printJSON(resp.Body)
-			return nil
+			return doJSONRequest("PATCH", "/config/"+args[0], json.RawMessage(args[1]))
 		},
 	}
 }

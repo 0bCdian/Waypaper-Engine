@@ -85,10 +85,7 @@ func (h *PlaylistHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "playlists"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("playlists"))
 
 	httpjson.WriteJSON(w, http.StatusCreated, created)
 }
@@ -136,10 +133,7 @@ func (h *PlaylistHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "playlists"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("playlists"))
 
 	httpjson.WriteJSON(w, http.StatusOK, pl)
 }
@@ -157,10 +151,7 @@ func (h *PlaylistHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.bus.Publish(events.Event{
-		Type: events.GalleryChanged,
-		Data: map[string]any{"domain": "playlists"},
-	})
+	h.bus.Publish(events.NewGalleryChanged("playlists"))
 
 	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
@@ -218,21 +209,6 @@ func (h *PlaylistHandler) Start(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": "started"})
 }
 
-// playlistAction is the shared handler for single-playlist lifecycle operations.
-func (h *PlaylistHandler) playlistAction(w http.ResponseWriter, r *http.Request,
-	action func(ctx context.Context, id int) error, statusWord string) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err := action(r.Context(), id); err != nil {
-		httpjson.WriteError(w, http.StatusNotFound, err.Error())
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"status": statusWord})
-}
-
 // Stop handles POST /playlists/{id}/stop.
 func (h *PlaylistHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	h.playlistAction(w, r, h.manager.Stop, "stopped")
@@ -250,12 +226,12 @@ func (h *PlaylistHandler) Resume(w http.ResponseWriter, r *http.Request) {
 
 // Next handles POST /playlists/{id}/next.
 func (h *PlaylistHandler) Next(w http.ResponseWriter, r *http.Request) {
-	h.playlistAdvanceAction(w, r, h.manager.Next, "advanced")
+	h.playlistAction(w, r, h.manager.Next, "advanced")
 }
 
 // Previous handles POST /playlists/{id}/previous.
 func (h *PlaylistHandler) Previous(w http.ResponseWriter, r *http.Request) {
-	h.playlistAdvanceAction(w, r, h.manager.Previous, "rewound")
+	h.playlistAction(w, r, h.manager.Previous, "rewound")
 }
 
 type JumpRequest struct {
@@ -269,13 +245,13 @@ func (h *PlaylistHandler) Jump(w http.ResponseWriter, r *http.Request) {
 		httpjson.WriteError(w, http.StatusBadRequest, "image_id is required")
 		return
 	}
-	h.playlistAdvanceAction(w, r, func(ctx context.Context, id int) error {
+	h.playlistAction(w, r, func(ctx context.Context, id int) error {
 		return h.manager.JumpTo(ctx, id, *req.ImageID)
 	}, "jumped")
 }
 
-// playlistAdvanceAction handles next, previous and jump with 400 for disallowed playlist types.
-func (h *PlaylistHandler) playlistAdvanceAction(w http.ResponseWriter, r *http.Request,
+// playlistAction is the shared handler for single-playlist lifecycle operations.
+func (h *PlaylistHandler) playlistAction(w http.ResponseWriter, r *http.Request,
 	action func(ctx context.Context, id int) error, statusWord string) {
 	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
 	if err != nil {
@@ -295,6 +271,12 @@ func (h *PlaylistHandler) playlistAdvanceAction(w http.ResponseWriter, r *http.R
 
 // --- Bulk active-playlist lifecycle actions ---
 
+// StopAllResponse is the JSON body for POST /playlists/active/stop.
+type StopAllResponse struct {
+	Message string `json:"message"`
+	Stopped int    `json:"stopped"`
+}
+
 // StopAll handles POST /playlists/active/stop.
 func (h *PlaylistHandler) StopAll(w http.ResponseWriter, r *http.Request) {
 	count := h.manager.StopAll()
@@ -302,6 +284,12 @@ func (h *PlaylistHandler) StopAll(w http.ResponseWriter, r *http.Request) {
 		Message: "all playlists stopped",
 		Stopped: count,
 	})
+}
+
+// PauseAllResponse is the JSON body for POST /playlists/active/pause.
+type PauseAllResponse struct {
+	Message string `json:"message"`
+	Paused  int    `json:"paused"`
 }
 
 // PauseAll handles POST /playlists/active/pause.
@@ -313,6 +301,12 @@ func (h *PlaylistHandler) PauseAll(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ResumeAllResponse is the JSON body for POST /playlists/active/resume.
+type ResumeAllResponse struct {
+	Message string `json:"message"`
+	Resumed int    `json:"resumed"`
+}
+
 // ResumeAll handles POST /playlists/active/resume.
 func (h *PlaylistHandler) ResumeAll(w http.ResponseWriter, r *http.Request) {
 	count := h.manager.ResumeAll(r.Context())
@@ -320,6 +314,12 @@ func (h *PlaylistHandler) ResumeAll(w http.ResponseWriter, r *http.Request) {
 		Message: "all playlists resumed",
 		Resumed: count,
 	})
+}
+
+// NextAllResponse is the JSON body for POST /playlists/active/next.
+type NextAllResponse struct {
+	Message  string `json:"message"`
+	Advanced int    `json:"advanced"`
 }
 
 // NextAll handles POST /playlists/active/next.
@@ -337,6 +337,12 @@ func (h *PlaylistHandler) NextAll(w http.ResponseWriter, r *http.Request) {
 		Message:  "all playlists advanced",
 		Advanced: count,
 	})
+}
+
+// PreviousAllResponse is the JSON body for POST /playlists/active/previous.
+type PreviousAllResponse struct {
+	Message  string `json:"message"`
+	Reversed int    `json:"reversed"`
 }
 
 // PreviousAll handles POST /playlists/active/previous.
