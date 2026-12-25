@@ -73,6 +73,20 @@ func TestStart_noDeclaredMonitorConnectedFails(t *testing.T) {
 	require.Error(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-9"}}))
 }
 
+func TestStart_onOtherMonitorsStopsTheOldRun(t *testing.T) {
+	ctx := context.Background()
+	mgr, _, stateStore := newTargetTestManager(t, "DP-1", "DP-2")
+	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
+	oldRun := mgr.runs[1]
+
+	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-2"}}))
+
+	require.Error(t, oldRun.playCtx.Err())
+	assert.Nil(t, oldRun.sched.NextChangeAt())
+	assert.Equal(t, []string{"DP-2"}, stateStore.GetActivePlaylistByID(1).Monitors)
+	assert.Equal(t, 1, mgr.StopAll())
+}
+
 func TestStartStopStart_declaredSetIsIdenticalEveryTime(t *testing.T) {
 	ctx := context.Background()
 	mgr, _, stateStore := newTargetTestManager(t, "DP-1")

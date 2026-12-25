@@ -112,7 +112,7 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 
 	targetNames := monitorNameSet2(target.Monitors)
 	for _, inst := range m.stateStore.GetActivePlaylists() {
-		if monitorsOverlap(inst.Monitors, targetNames) {
+		if inst.PlaylistID == playlistID || monitorsOverlap(inst.Monitors, targetNames) {
 			id := inst.PlaylistID
 			instCopy := inst
 			m.persistPlaybackWithInst(ctx, id, &instCopy, false)

@@ -67,7 +67,7 @@ waypaper-daemon playlist create "Night" --type timer --interval 1800 --order ran
 
 ## One playlist per monitor
 
-A monitor can run only one playlist. For per-monitor playlists, start A on `DP-1` and B on `HDMI-A-1`. Starting a playlist on a monitor that already has one stops that other playlist entirely, even on its other monitors. For one playlist on two monitors, start it on both at once (Clone mode, or `-m DP-1,HDMI-A-1`).
+A monitor can run only one playlist. For per-monitor playlists, start A on `DP-1` and B on `HDMI-A-1`. Starting a playlist on a monitor that already has one stops that other playlist entirely, even on its other monitors. A playlist also runs in one place only: starting it on other monitors moves it there. For one playlist on two monitors, start it on both at once (Clone mode, or `-m DP-1,HDMI-A-1`).
 
 **Stretch** (`--extend`) spans one image across the monitors. Only static images are stretched; anything else falls back to clone. See [Displays & monitors](/manual/displays).
 
