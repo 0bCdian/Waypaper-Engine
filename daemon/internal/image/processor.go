@@ -78,7 +78,7 @@ func NewProcessor(
 // ffprobes each file, and transcodes to H.264 when the codec is not reliably playable
 // in Chromium (e.g. HEVC). Idempotent: skips rows that already have preview_path set.
 func (p *Processor) BackfillMissingVideoBrowserPreviews(ctx context.Context) {
-	if resolveFFmpeg() == "" {
+	if resolveTool("ffmpeg") == "" {
 		slog.Warn("video preview backfill skipped: ffmpeg not found (PATH and standard locations)")
 		return
 	}
@@ -163,7 +163,7 @@ func (p *Processor) EnsureBrowserVideoPreview(ctx context.Context, id int, force
 	if _, err := os.Stat(img.Path); err != nil {
 		return nil, fmt.Errorf("source file missing: %w", err)
 	}
-	if resolveFFmpeg() == "" {
+	if resolveTool("ffmpeg") == "" {
 		return nil, fmt.Errorf("ffmpeg not available")
 	}
 	meta, err := probeVideo(img.Path)
@@ -236,7 +236,10 @@ type preProcessResult struct {
 	checksum   string
 	colors     []string
 	duration   float64
-	err        error
+
+	needsBrowserPreview bool
+	codec               string
+	err                 error
 }
 
 func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchID string, folderID *int) ([]store.Image, error) {
@@ -257,15 +260,7 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 	}
 
 	// Allocate dest paths sequentially to avoid TOCTOU races with UniquePath.
-	type validated struct {
-		sourcePath string
-		destPath   string
-		name       string
-		ext        string
-		format     string
-		mediaType  string
-	}
-	validPaths := make([]validated, 0, total)
+	results := make([]preProcessResult, 0, total)
 	preErrors := make(map[int]string) // index -> error message
 
 	for i, path := range paths {
@@ -276,32 +271,34 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 			continue
 		}
 		name := filepath.Base(path)
-		destPath := system.UniquePath(filepath.Join(p.imagesDir, name))
-		validPaths = append(validPaths, validated{
+		results = append(results, preProcessResult{
 			sourcePath: path,
-			destPath:   destPath,
+			destPath:   system.UniquePath(filepath.Join(p.imagesDir, name)),
 			name:       name,
 			ext:        ext,
 			format:     format,
-			mediaType:  mediaTypeForExt(ext, format),
+		})
+	}
+
+	publishError := func(path, message string, current int) {
+		slog.Warn("failed to import image", "path", path, "error", message)
+		p.bus.Publish(events.Event{
+			Type: events.ImageError,
+			Data: map[string]any{
+				"batch_id":   batchID,
+				"path":       path,
+				"error":      message,
+				"current":    current,
+				"total":      total,
+				"elapsed_ms": time.Since(startTime).Milliseconds(),
+			},
 		})
 	}
 
 	// Emit errors for paths that failed validation up front.
 	errCount := len(preErrors)
 	for i, errMsg := range preErrors {
-		slog.Warn("failed to process image", "path", paths[i], "error", errMsg)
-		p.bus.Publish(events.Event{
-			Type: events.ImageError,
-			Data: map[string]any{
-				"batch_id":   batchID,
-				"path":       paths[i],
-				"error":      errMsg,
-				"current":    i + 1,
-				"total":      total,
-				"elapsed_ms": time.Since(startTime).Milliseconds(),
-			},
-		})
+		publishError(paths[i], errMsg, i+1)
 	}
 
 	if ctx.Err() != nil {
@@ -310,17 +307,16 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 
 	// --- Phase 1: parallel pre-processing (checksum, stat, copy, dimensions, palette) ---
 	workers := runtime.NumCPU()
-	results := make([]preProcessResult, len(validPaths))
 
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(workers)
 
-	for i, v := range validPaths {
+	for i := range results {
 		g.Go(func() error {
 			if gctx.Err() != nil {
 				return gctx.Err()
 			}
-			results[i] = p.preProcessOne(v.sourcePath, v.destPath, v.name, v.ext, v.format)
+			results[i] = p.preProcessOne(results[i])
 			return nil
 		})
 	}
@@ -333,6 +329,7 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 
 	// --- Phase 2: fast sequential DB inserts (ordered, consistent IDs) ---
 	var created []store.Image
+	var createdFrom []preProcessResult // parallel to created
 	progressCounter := errCount
 
 	for _, r := range results {
@@ -343,18 +340,7 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 
 		if r.err != nil {
 			errCount++
-			slog.Warn("failed to process image", "path", r.sourcePath, "error", r.err)
-			p.bus.Publish(events.Event{
-				Type: events.ImageError,
-				Data: map[string]any{
-					"batch_id":   batchID,
-					"path":       r.sourcePath,
-					"error":      r.err.Error(),
-					"current":    progressCounter,
-					"total":      total,
-					"elapsed_ms": time.Since(startTime).Milliseconds(),
-				},
-			})
+			publishError(r.sourcePath, r.err.Error(), progressCounter)
 			continue
 		}
 
@@ -377,22 +363,12 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 		}})
 		if err != nil {
 			errCount++
-			slog.Warn("failed to create image record", "path", r.sourcePath, "error", err)
-			p.bus.Publish(events.Event{
-				Type: events.ImageError,
-				Data: map[string]any{
-					"batch_id":   batchID,
-					"path":       r.sourcePath,
-					"error":      err.Error(),
-					"current":    progressCounter,
-					"total":      total,
-					"elapsed_ms": time.Since(startTime).Milliseconds(),
-				},
-			})
+			publishError(r.sourcePath, err.Error(), progressCounter)
 			continue
 		}
 
 		created = append(created, imgs[0])
+		createdFrom = append(createdFrom, r)
 	}
 
 	if ctx.Err() != nil {
@@ -416,21 +392,15 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 			}
 			img := &created[i]
 
-			if img.MediaType == "video" {
-				meta, probeErr := probeVideo(img.Path)
-				if probeErr != nil {
-					slog.Warn("video codec probe failed, skipping browser preview transcode",
-						"image_id", img.ID, "error", probeErr)
-				} else if meta.NeedsBrowserPreview {
-					ppath, transErr := p.thumbnailer.WriteBrowserVideoPreview(img.Path, img.ID)
-					if transErr != nil {
-						slog.Warn("browser video preview transcode failed",
-							"image_id", img.ID, "codec", meta.CodecName, "error", transErr)
-					} else {
-						img.PreviewPath = ppath
-						if _, upErr := p.imageStore.Update(tgctx, img.ID, map[string]any{"preview_path": ppath}); upErr != nil {
-							slog.Warn("persist video preview path failed", "image_id", img.ID, "error", upErr)
-						}
+			if source := createdFrom[i]; source.needsBrowserPreview {
+				ppath, transErr := p.thumbnailer.WriteBrowserVideoPreview(img.Path, img.ID)
+				if transErr != nil {
+					slog.Warn("browser video preview transcode failed",
+						"image_id", img.ID, "codec", source.codec, "error", transErr)
+				} else {
+					img.PreviewPath = ppath
+					if _, upErr := p.imageStore.Update(tgctx, img.ID, map[string]any{"preview_path": ppath}); upErr != nil {
+						slog.Warn("persist video preview path failed", "image_id", img.ID, "error", upErr)
 					}
 				}
 			}
@@ -466,32 +436,20 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 
 // emitTerminal publishes the final batch event (complete or cancelled) and images_updated.
 func (p *Processor) emitTerminal(ctx context.Context, batchID string, total, succeeded, failed int, startTime time.Time) error {
-	cancelled := ctx.Err() != nil
-	elapsed := time.Since(startTime).Milliseconds()
-
-	if cancelled {
-		p.bus.Publish(events.Event{
-			Type: events.ProcessingCancelled,
-			Data: map[string]any{
-				"batch_id":   batchID,
-				"total":      total,
-				"succeeded":  succeeded,
-				"failed":     failed,
-				"elapsed_ms": elapsed,
-			},
-		})
-	} else {
-		p.bus.Publish(events.Event{
-			Type: events.ProcessingComplete,
-			Data: map[string]any{
-				"batch_id":   batchID,
-				"total":      total,
-				"succeeded":  succeeded,
-				"failed":     failed,
-				"elapsed_ms": elapsed,
-			},
-		})
+	eventType := events.ProcessingComplete
+	if ctx.Err() != nil {
+		eventType = events.ProcessingCancelled
 	}
+	p.bus.Publish(events.Event{
+		Type: eventType,
+		Data: map[string]any{
+			"batch_id":   batchID,
+			"total":      total,
+			"succeeded":  succeeded,
+			"failed":     failed,
+			"elapsed_ms": time.Since(startTime).Milliseconds(),
+		},
+	})
 
 	if succeeded > 0 {
 		p.bus.Publish(events.NewGalleryChanged("images"))
@@ -502,14 +460,8 @@ func (p *Processor) emitTerminal(ctx context.Context, batchID string, total, suc
 
 // preProcessOne handles the CPU/IO-bound work for a single file: stat, checksum,
 // copy, dimensions, and palette extraction. Does not touch the database.
-func (p *Processor) preProcessOne(sourcePath, destPath, name, ext, format string) preProcessResult {
-	r := preProcessResult{
-		sourcePath: sourcePath,
-		destPath:   destPath,
-		name:       name,
-		ext:        ext,
-		format:     format,
-	}
+func (p *Processor) preProcessOne(r preProcessResult) preProcessResult {
+	sourcePath, destPath, ext, format := r.sourcePath, r.destPath, r.ext, r.format
 
 	info, err := os.Stat(sourcePath)
 	if err != nil {
@@ -532,11 +484,11 @@ func (p *Processor) preProcessOne(sourcePath, destPath, name, ext, format string
 
 	r.mediaType = mediaTypeForExt(ext, format)
 	if r.mediaType == "video" {
-		if resolveFFmpeg() == "" {
+		if resolveTool("ffmpeg") == "" {
 			r.err = fmt.Errorf("video import requires ffmpeg (install ffmpeg or ensure it is in PATH)")
 			return r
 		}
-		if resolveFFprobe() == "" {
+		if resolveTool("ffprobe") == "" {
 			r.err = fmt.Errorf("video import requires ffprobe (install ffmpeg or ensure it is in PATH)")
 			return r
 		}
@@ -548,6 +500,8 @@ func (p *Processor) preProcessOne(sourcePath, destPath, name, ext, format string
 		r.width = meta.Width
 		r.height = meta.Height
 		r.duration = meta.Duration
+		r.needsBrowserPreview = meta.NeedsBrowserPreview
+		r.codec = meta.CodecName
 		colors, perr := extractVideoPaletteColors(context.Background(), destPath, meta.Duration, meta.Width, meta.Height)
 		if perr != nil {
 			slog.Warn("video palette extraction failed, continuing without colors",
@@ -635,7 +589,7 @@ func h264Baseline4KChromiumIssue(codec, profile string, width, height int) bool 
 }
 
 func probeVideo(path string) (probedVideo, error) {
-	ffprobe := resolveFFprobe()
+	ffprobe := resolveTool("ffprobe")
 	if ffprobe == "" {
 		return probedVideo{}, fmt.Errorf("ffprobe not found in PATH or standard locations")
 	}

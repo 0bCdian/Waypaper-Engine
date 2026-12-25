@@ -83,7 +83,7 @@ func subsamplePixelsForVideoPalette(pixels []rgbPixel) []rgbPixel {
 
 // extractVideoPaletteColors pools hi-res samples from several timestamps, subsamples, then one k-means in LAB.
 func extractVideoPaletteColors(ctx context.Context, videoPath string, duration float64, videoW, videoH int) ([]string, error) {
-	if resolveFFmpeg() == "" {
+	if resolveTool("ffmpeg") == "" {
 		return nil, fmt.Errorf("ffmpeg not available")
 	}
 	maxEdge := videoPaletteLongEdgeCap(videoW, videoH)
@@ -97,7 +97,7 @@ func extractVideoPaletteColors(ctx context.Context, videoPath string, duration f
 	for _, t := range seeks {
 		t := t
 		g.Go(func() error {
-			framePath, cleanup, err := FFmpegExtractFrameAt(gctx, videoPath, t)
+			framePath, cleanup, err := extractFrame(gctx, videoPath, fmt.Sprintf("%.6f", t))
 			if err != nil {
 				return nil
 			}

@@ -3,16 +3,13 @@ package image
 import (
 	"fmt"
 	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 	"math"
 	"math/rand"
-	"os"
 	"sort"
 
 	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
+
+	"waypaper-engine/daemon/internal/cielab"
 )
 
 const (
@@ -29,15 +26,9 @@ func ExtractPalette(imagePath string, numColors int) ([]string, error) {
 		numColors = defaultNumColors
 	}
 
-	f, err := os.Open(imagePath)
+	src, err := openImage(imagePath)
 	if err != nil {
-		return nil, fmt.Errorf("palette: open: %w", err)
-	}
-	defer f.Close()
-
-	src, _, err := image.Decode(f)
-	if err != nil {
-		return nil, fmt.Errorf("palette: decode: %w", err)
+		return nil, fmt.Errorf("palette: %w", err)
 	}
 
 	sampled := downsample(src, sampleSize)
@@ -54,15 +45,15 @@ func paletteHexFromPixels(pixels []rgbPixel, numColors int) ([]string, error) {
 		return nil, fmt.Errorf("palette: no pixels extracted")
 	}
 
-	labs := make([]labColor, len(pixels))
+	labs := make([]cielab.Lab, len(pixels))
 	for i, p := range pixels {
-		labs[i] = rgbToLab(p)
+		labs[i] = cielab.FromRGB(p.r, p.g, p.b)
 	}
 
 	centroids := kmeansLab(labs, numColors, maxIterations, convergenceEps)
 
 	type centroidWithCount struct {
-		lab   labColor
+		lab   cielab.Lab
 		count int
 	}
 	counts := make([]centroidWithCount, len(centroids))
@@ -87,7 +78,7 @@ func paletteHexFromPixels(pixels []rgbPixel, numColors int) ([]string, error) {
 
 	hexColors := make([]string, len(counts))
 	for i, cc := range counts {
-		r, g, b := labToRGB(cc.lab)
+		r, g, b := cielab.ToRGB(cc.lab)
 		hexColors[i] = fmt.Sprintf("#%02x%02x%02x", r, g, b)
 	}
 
@@ -100,12 +91,7 @@ func decodeVideoFramePixelsForPalette(imagePath string, maxEdge int) ([]rgbPixel
 	if maxEdge > 0 && maxEdge < sampleSize {
 		maxEdge = sampleSize
 	}
-	f, err := os.Open(imagePath)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	src, _, err := image.Decode(f)
+	src, err := openImage(imagePath)
 	if err != nil {
 		return nil, err
 	}
@@ -167,128 +153,21 @@ func extractPixels(img image.Image) []rgbPixel {
 	return pixels
 }
 
-// --- CIELAB color space ---
-
-type labColor struct {
-	l, a, b float64
-}
-
-func rgbToLab(p rgbPixel) labColor {
-	x, y, z := rgbToXYZ(p)
-	return xyzToLab(x, y, z)
-}
-
-func labToRGB(lab labColor) (uint8, uint8, uint8) {
-	x, y, z := labToXYZ(lab)
-	return xyzToRGB(x, y, z)
-}
-
-func rgbToXYZ(p rgbPixel) (float64, float64, float64) {
-	r := linearize(float64(p.r) / 255.0)
-	g := linearize(float64(p.g) / 255.0)
-	b := linearize(float64(p.b) / 255.0)
-
-	x := r*0.4124564 + g*0.3575761 + b*0.1804375
-	y := r*0.2126729 + g*0.7151522 + b*0.0721750
-	z := r*0.0193339 + g*0.1191920 + b*0.9503041
-	return x, y, z
-}
-
-func xyzToLab(x, y, z float64) labColor {
-	const (
-		xn = 0.950470
-		yn = 1.0
-		zn = 1.088830
-	)
-	fx := labF(x / xn)
-	fy := labF(y / yn)
-	fz := labF(z / zn)
-
-	return labColor{
-		l: 116.0*fy - 16.0,
-		a: 500.0 * (fx - fy),
-		b: 200.0 * (fy - fz),
-	}
-}
-
-func labToXYZ(lab labColor) (float64, float64, float64) {
-	const (
-		xn = 0.950470
-		yn = 1.0
-		zn = 1.088830
-	)
-	fy := (lab.l + 16.0) / 116.0
-	fx := lab.a/500.0 + fy
-	fz := fy - lab.b/200.0
-
-	x := xn * labFInv(fx)
-	y := yn * labFInv(fy)
-	z := zn * labFInv(fz)
-	return x, y, z
-}
-
-func xyzToRGB(x, y, z float64) (uint8, uint8, uint8) {
-	r := x*3.2404542 + y*-1.5371385 + z*-0.4985314
-	g := x*-0.9692660 + y*1.8760108 + z*0.0415560
-	b := x*0.0556434 + y*-0.2040259 + z*1.0572252
-
-	return gammaCorrect(r), gammaCorrect(g), gammaCorrect(b)
-}
-
-func linearize(v float64) float64 {
-	if v <= 0.04045 {
-		return v / 12.92
-	}
-	return math.Pow((v+0.055)/1.055, 2.4)
-}
-
-func gammaCorrect(v float64) uint8 {
-	if v <= 0.0031308 {
-		v = 12.92 * v
-	} else {
-		v = 1.055*math.Pow(v, 1.0/2.4) - 0.055
-	}
-	c := int(math.Round(v * 255))
-	if c < 0 {
-		c = 0
-	}
-	if c > 255 {
-		c = 255
-	}
-	return uint8(c)
-}
-
-func labF(t float64) float64 {
-	const delta = 6.0 / 29.0
-	if t > delta*delta*delta {
-		return math.Cbrt(t)
-	}
-	return t/(3*delta*delta) + 4.0/29.0
-}
-
-func labFInv(t float64) float64 {
-	const delta = 6.0 / 29.0
-	if t > delta {
-		return t * t * t
-	}
-	return 3 * delta * delta * (t - 4.0/29.0)
-}
-
-func labDistance(a, b labColor) float64 {
-	dl := a.l - b.l
-	da := a.a - b.a
-	db := a.b - b.b
+func labDistance(a, b cielab.Lab) float64 {
+	dl := a.L - b.L
+	da := a.A - b.A
+	db := a.B - b.B
 	return dl*dl + da*da + db*db
 }
 
 // --- k-means clustering ---
 
-func kmeansLab(points []labColor, k, maxIter int, eps float64) []labColor {
+func kmeansLab(points []cielab.Lab, k, maxIter int, eps float64) []cielab.Lab {
 	if k > len(points) {
 		k = len(points)
 	}
 
-	centroids := make([]labColor, k)
+	centroids := make([]cielab.Lab, k)
 	perm := rand.Perm(len(points))
 	for i := 0; i < k; i++ {
 		centroids[i] = points[perm[i]]
@@ -310,14 +189,14 @@ func kmeansLab(points []labColor, k, maxIter int, eps float64) []labColor {
 			assignments[i] = nearest
 		}
 
-		newCentroids := make([]labColor, k)
+		newCentroids := make([]cielab.Lab, k)
 		counts := make([]int, k)
 
 		for i, p := range points {
 			ci := assignments[i]
-			newCentroids[ci].l += p.l
-			newCentroids[ci].a += p.a
-			newCentroids[ci].b += p.b
+			newCentroids[ci].L += p.L
+			newCentroids[ci].A += p.A
+			newCentroids[ci].B += p.B
 			counts[ci]++
 		}
 
@@ -325,9 +204,9 @@ func kmeansLab(points []labColor, k, maxIter int, eps float64) []labColor {
 		for ci := range newCentroids {
 			if counts[ci] > 0 {
 				n := float64(counts[ci])
-				newCentroids[ci].l /= n
-				newCentroids[ci].a /= n
-				newCentroids[ci].b /= n
+				newCentroids[ci].L /= n
+				newCentroids[ci].A /= n
+				newCentroids[ci].B /= n
 			} else {
 				newCentroids[ci] = centroids[ci]
 			}
