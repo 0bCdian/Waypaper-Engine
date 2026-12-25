@@ -3,6 +3,7 @@ package wallpaper
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 
 	"waypaper-engine/daemon/internal/backend"
@@ -33,6 +34,7 @@ type SkipReason struct {
 // assignment groups monitor_state rows that share the same image and mode.
 type assignment struct {
 	imageID int
+	path    string // set for files outside the gallery, whose image ID is 0
 	mode    string // raw string from MonitorState.Mode
 	rows    []store.MonitorState
 }
@@ -60,6 +62,7 @@ func BuildSnapshot(
 	// --- Step 1: group rows by (image_id, mode) ---
 	type assignKey struct {
 		imageID int
+		path    string
 		mode    string
 	}
 	seen := make(map[assignKey]int) // key → index into assignments
@@ -67,12 +70,16 @@ func BuildSnapshot(
 
 	for _, s := range states {
 		k := assignKey{imageID: s.ImageID, mode: s.Mode}
+		if s.ImageID == 0 {
+			k.path = s.ImagePath
+		}
 		idx, exists := seen[k]
 		if !exists {
 			idx = len(assignments)
 			seen[k] = idx
 			assignments = append(assignments, assignment{
 				imageID: s.ImageID,
+				path:    k.path,
 				mode:    s.Mode,
 			})
 		}
@@ -114,8 +121,8 @@ func BuildSnapshot(
 			}
 		}
 
-		// 2b. Look up image in DB.
-		img, err := images.GetByID(ctx, asgn.imageID)
+		// 2b. Look up the image.
+		img, err := assignedImage(ctx, images, asgn)
 		if err != nil {
 			if !errors.Is(err, store.ErrNotFound) {
 				return backend.Snapshot{}, nil, err
@@ -169,6 +176,17 @@ func BuildSnapshot(
 	}
 
 	return snap, skips, nil
+}
+
+func assignedImage(ctx context.Context, images store.ImageStore, asgn assignment) (*store.Image, error) {
+	if asgn.imageID != 0 {
+		return images.GetByID(ctx, asgn.imageID)
+	}
+	img, err := ImageFromFile(asgn.path)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", store.ErrNotFound, err)
+	}
+	return img, nil
 }
 
 // dedupeStatesByMonitor keeps one row per monitor name — the one with the newest

@@ -1,28 +1,27 @@
 package main
 
 import (
-	"fmt"
-	"strconv"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 )
 
 func buildSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "set <image-id>",
-		Short: "Set a wallpaper by image ID",
+		Use:   "set <file>",
+		Short: "Set an image, GIF or video file as the wallpaper, without adding it to the gallery",
 		Args:  cobra.ExactArgs(1),
 	}
 	target := addTargetFlags(cmd)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		id, err := strconv.Atoi(args[0])
+		path, err := filepath.Abs(args[0])
 		if err != nil {
-			return fmt.Errorf("invalid image ID %q: %w", args[0], err)
+			return err
 		}
 		return send("POST", "/wallpaper/set", struct {
-			ImageID int `json:"image_id"`
+			Path string `json:"path"`
 			*wallpaperTarget
-		}{id, target})
+		}{path, target})
 	}
 	return cmd
 }

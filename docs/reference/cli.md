@@ -197,10 +197,10 @@ Set a random wallpaper from the gallery
 ## waypaper-daemon set
 
 ```sh
-waypaper-daemon set <image-id> [flags]
+waypaper-daemon set <file> [flags]
 ```
 
-Set a wallpaper by image ID
+Set an image, GIF or video file as the wallpaper, without adding it to the gallery
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |

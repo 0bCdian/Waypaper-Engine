@@ -12,6 +12,7 @@ User-facing changes, newest first. Downloads are on [GitHub Releases](https://gi
 - New endpoint `POST /playlists/{id}/jump` shows a given image of a running playlist.
 - Breaking for custom themes: CSS theme files no longer load. Themes in `~/.config/waypaper-engine/themes/` are now JSON and need a `category` of `light` or `dark`. See [Themes](/manual/themes).
 - Removed Loop Studio, including its YouTube downloads and video export, along with `POST /images/{id}/video-loop-export`, `POST /images/{id}/extract-video-palette` and `GET /capabilities`. Videos already in your gallery are unaffected.
+- `waypaper-daemon set <file>` shows an image, GIF or video without adding it to the gallery. It replaces `set <image-id>`. `POST /wallpaper/set` takes a `path` too.
 - Breaking for scripts: the CLI only controls the app now. The `images`, `folders` and `wallpaper` commands are gone (use `set`, `random`, `next` and `previous`), and so is creating, editing and deleting playlists. Playlist commands take a name or an ID instead of `--name`, and act on every running playlist without one, which replaces `stop-all` and the like. Output is plain text unless you add `--json`, and `config set` takes a key and a value: `config set app.theme nord`. See the [CLI](/reference/cli) reference.
 - Mistyped CLI commands now fail instead of printing help, and errors are one line.
 - Switching to a backend that is not installed no longer restarts the current one.

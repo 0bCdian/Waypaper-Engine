@@ -58,7 +58,7 @@ func TestCommandsSendRequests(t *testing.T) {
 		command string
 		want    sentRequest
 	}{
-		{"set 42 -m DP-1,DP-2 --mode extend", sentRequest{"POST", "/wallpaper/set", `{"image_id":42,"monitors":["DP-1","DP-2"],"mode":"extend"}`}},
+		{"set /pics/a.jpg -m DP-1,DP-2 --mode extend", sentRequest{"POST", "/wallpaper/set", `{"path":"/pics/a.jpg","monitors":["DP-1","DP-2"],"mode":"extend"}`}},
 		{"random", sentRequest{"POST", "/wallpaper/random", `{"mode":"individual"}`}},
 		{"next", sentRequest{"POST", "/wallpaper/history/next", ""}},
 		{"playlist start evening -m DP-1 --extend", sentRequest{"POST", "/playlists/3/start", `{"monitors":["DP-1"],"extend":true}`}},

@@ -36,10 +36,10 @@ This is the app's selection only. CLI calls take their own flags (see below) and
 ## From the CLI
 
 ```sh
-waypaper-daemon monitors                   # list monitors
-waypaper-daemon set 42 -m DP-1             # one monitor
-waypaper-daemon set 42 --mode clone        # all monitors, same image
-waypaper-daemon set 42 --mode extend       # stretch across all
+waypaper-daemon monitors                          # list monitors
+waypaper-daemon set ~/pics/a.jpg -m DP-1          # one monitor
+waypaper-daemon set ~/pics/a.jpg --mode clone     # all monitors, same image
+waypaper-daemon set ~/pics/a.jpg --mode extend    # stretch across all
 ```
 
 Every monitor and `--mode individual` are the defaults. `individual` across several monitors still puts the same image on each, like `clone`; for a different image per monitor, make one call per `-m`. Full flags in the [CLI reference](/reference/cli).

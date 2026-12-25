@@ -536,6 +536,16 @@ func (p *Processor) preProcessOne(r preProcessResult) preProcessResult {
 	return r
 }
 
+// MediaTypeOf returns the media type of a file that can be imported on its own.
+func MediaTypeOf(path string) (string, error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	format, ok := supportedExtensions[ext]
+	if !ok {
+		return "", fmt.Errorf("%s is not a supported image, GIF or video", path)
+	}
+	return mediaTypeForExt(ext, format), nil
+}
+
 func mediaTypeForExt(ext, format string) string {
 	if isVideoExtension(ext) {
 		return "video"

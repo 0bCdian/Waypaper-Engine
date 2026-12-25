@@ -56,7 +56,7 @@ Failures return a non-2xx status and:
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/wallpaper/current` | Current wallpaper per monitor, for connected monitors on the active backend. |
-| POST | `/wallpaper/set` | Body: `image_id`, `monitor` or `monitors`, `mode` (`individual`, `clone`, `extend`). |
+| POST | `/wallpaper/set` | Body: `image_id`, or `path` for a file outside the gallery (absolute; image, GIF or video), `monitor` or `monitors`, `mode` (`individual`, `clone`, `extend`). |
 | POST | `/wallpaper/random` | Optional body: `monitor` (default `*`), `monitors` (a list, overrides `monitor`), `mode` (default `individual`). |
 | POST | `/wallpaper/history/previous`, `/wallpaper/history/next` | Step back or forward through history without logging the replay. `404` at either end. |
 
