@@ -15,6 +15,7 @@ import (
 	"waypaper-engine/daemon/internal/events"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 // ---------------------------------------------------------------------------
@@ -44,20 +45,6 @@ func (b *recordingBackend) Apply(_ context.Context, snap backend.Snapshot) error
 	b.calls = append(b.calls, snap)
 	return nil
 }
-
-// simpleRegistry wraps a single backend.
-type simpleRegistry struct {
-	active backend.Backend
-}
-
-func (r *simpleRegistry) Register(_ backend.Backend) error { return nil }
-func (r *simpleRegistry) Get(_ string) (backend.Backend, bool) {
-	return r.active, r.active != nil
-}
-func (r *simpleRegistry) HasActive() bool                  { return r.active != nil }
-func (r *simpleRegistry) Active() backend.Backend          { return r.active }
-func (r *simpleRegistry) SetActive(_ string) error         { return nil }
-func (r *simpleRegistry) Available() []backend.BackendInfo { return nil }
 
 // inMemPlaylistStore holds playlists in memory (thread-safe).
 type inMemPlaylistStore struct {
@@ -336,7 +323,7 @@ func TestRestorePersistedRuns_DoesNotReapplyWallpaper(t *testing.T) {
 		&noopHistoryStore{},
 		imageStore,
 		&noopMonitorStateStore{},
-		&simpleRegistry{active: rec},
+		testutil.NewRegistry(t, rec),
 		monMgr,
 		&noopBus{},
 		nil, // splitter — not needed for individual mode with no split

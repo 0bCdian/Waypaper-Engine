@@ -15,7 +15,7 @@ type waylandWebConfigPusher interface {
 // PushWallpaperConfigToRenderer forwards merged web wallpaper config to wal-qt when active.
 func PushWallpaperConfigToRenderer(
 	ctx context.Context,
-	reg backend.Registry,
+	reg *backend.Registry,
 	sourceTarget string,
 	values json.RawMessage,
 ) error {
@@ -37,7 +37,7 @@ func PushWallpaperConfigToRenderer(
 // (e.g. audio_reactive) without reloading the page.
 func PushWebCapabilitiesToRenderer(
 	ctx context.Context,
-	reg backend.Registry,
+	reg *backend.Registry,
 	sourceTarget string,
 	caps json.RawMessage,
 ) error {

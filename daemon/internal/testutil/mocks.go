@@ -24,7 +24,6 @@ var (
 	_ events.Bus              = (*MockBus)(nil)
 	_ config.ConfigManager    = (*MockConfigManager)(nil)
 	_ backend.Backend         = (*MockBackend)(nil)
-	_ backend.Registry        = (*MockRegistry)(nil)
 	_ monitor.MonitorManager  = (*MockMonitorManager)(nil)
 )
 
@@ -504,14 +503,14 @@ func (m *MockBackend) Name() string {
 	if m.NameFn != nil {
 		return m.NameFn()
 	}
-	return ""
+	return "mock"
 }
 
 func (m *MockBackend) IsAvailable() bool {
 	if m.IsAvailableFn != nil {
 		return m.IsAvailableFn()
 	}
-	return false
+	return true
 }
 
 func (m *MockBackend) Capabilities() backend.Capabilities {
@@ -556,62 +555,7 @@ func (m *MockBackend) ValidateConfig(raw json.RawMessage) error {
 }
 
 // ---------------------------------------------------------------------------
-// 11. MockRegistry
-// ---------------------------------------------------------------------------
-
-type MockRegistry struct {
-	RegisterFn  func(b backend.Backend) error
-	GetFn       func(name string) (backend.Backend, bool)
-	ActiveFn    func() backend.Backend
-	HasActiveFn func() bool
-	SetActiveFn func(name string) error
-	AvailableFn func() []backend.BackendInfo
-}
-
-func (m *MockRegistry) Register(b backend.Backend) error {
-	if m.RegisterFn != nil {
-		return m.RegisterFn(b)
-	}
-	return nil
-}
-
-func (m *MockRegistry) Get(name string) (backend.Backend, bool) {
-	if m.GetFn != nil {
-		return m.GetFn(name)
-	}
-	return nil, false
-}
-
-func (m *MockRegistry) Active() backend.Backend {
-	if m.ActiveFn != nil {
-		return m.ActiveFn()
-	}
-	return nil
-}
-
-func (m *MockRegistry) HasActive() bool {
-	if m.HasActiveFn != nil {
-		return m.HasActiveFn()
-	}
-	return m.ActiveFn != nil
-}
-
-func (m *MockRegistry) SetActive(name string) error {
-	if m.SetActiveFn != nil {
-		return m.SetActiveFn(name)
-	}
-	return nil
-}
-
-func (m *MockRegistry) Available() []backend.BackendInfo {
-	if m.AvailableFn != nil {
-		return m.AvailableFn()
-	}
-	return nil
-}
-
-// ---------------------------------------------------------------------------
-// 12. MockMonitorManager
+// 11. MockMonitorManager
 // ---------------------------------------------------------------------------
 
 type MockMonitorManager struct {

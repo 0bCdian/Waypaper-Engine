@@ -21,7 +21,7 @@ import (
 // Stops when stopCtx is cancelled or after maxAttempts.
 func StartDeferredDaemonRestore(
 	stopCtx context.Context,
-	reg backend.Registry,
+	reg *backend.Registry,
 	cfg config.ConfigManager,
 	monitorStateStore store.MonitorStateStore,
 	monManager monitor.MonitorManager,
@@ -98,7 +98,7 @@ func StartDeferredDaemonRestore(
 func Restore(
 	ctx context.Context,
 	monitorStateStore store.MonitorStateStore,
-	reg backend.Registry,
+	reg *backend.Registry,
 	cfg config.ConfigManager,
 	monManager monitor.MonitorManager,
 	images store.ImageStore,

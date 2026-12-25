@@ -9,13 +9,14 @@ import (
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/config"
 	"waypaper-engine/daemon/internal/events"
+	"waypaper-engine/daemon/internal/testutil"
 
 	"github.com/spf13/viper"
 )
 
 func TestUpdateBackendConfigValidatesBeforePersisting(t *testing.T) {
 	cfg := newFakeConfig("awww")
-	reg := newFakeRegistry(newFakeBackend("awww", withValidateErr(errors.New("bad config"))))
+	reg := testutil.NewRegistry(t, newFakeBackend("awww", withValidateErr(errors.New("bad config"))))
 	c := NewController(cfg, reg, newFakeBus(), (&fakeRestorer{}).Restore)
 
 	err := c.UpdateBackendConfig(context.Background(), "awww", json.RawMessage(`{"x":true}`))
@@ -32,7 +33,7 @@ func TestUpdateBackendConfigDoesNotRestoreForInactiveBackend(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	active := newFakeBackend("awww")
 	inactive := newFakeBackend("wal-qt")
-	reg := newFakeRegistry(active, inactive)
+	reg := testutil.NewRegistry(t, active, inactive)
 	restorer := &fakeRestorer{}
 	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
@@ -50,7 +51,7 @@ func TestUpdateBackendConfigDoesNotRestoreForInactiveBackend(t *testing.T) {
 func TestUpdateBackendConfigRestoresActiveBackend(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	active := newFakeBackend("awww")
-	reg := newFakeRegistry(active)
+	reg := testutil.NewRegistry(t, active)
 	restorer := &fakeRestorer{}
 	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
@@ -69,7 +70,7 @@ func TestActivateBackendSwitchesRestoresAndPublishes(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	oldActive := newFakeBackend("awww")
 	newActive := newFakeBackend("wal-qt")
-	reg := newFakeRegistry(oldActive, newActive)
+	reg := testutil.NewRegistry(t, oldActive, newActive)
 	bus := newFakeBus()
 	restorer := &fakeRestorer{}
 	c := NewController(cfg, reg, bus, restorer.Restore)
@@ -101,7 +102,7 @@ func TestActivateBackendSwitchesRestoresAndPublishes(t *testing.T) {
 
 func TestResetBackendConfigToDefaults_UnknownBackend(t *testing.T) {
 	cfg := newFakeConfig("awww")
-	reg := newFakeRegistry(newFakeBackend("awww"))
+	reg := testutil.NewRegistry(t, newFakeBackend("awww"))
 	c := NewController(cfg, reg, newFakeBus(), nil)
 
 	err := c.ResetBackendConfigToDefaults(context.Background(), "nope")
@@ -113,7 +114,7 @@ func TestResetBackendConfigToDefaults_UnknownBackend(t *testing.T) {
 func TestResetBackendConfigToDefaults_SyncsWhenActive(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	active := newFakeBackend("awww")
-	reg := newFakeRegistry(active)
+	reg := testutil.NewRegistry(t, active)
 	restorer := &fakeRestorer{}
 	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
@@ -129,7 +130,7 @@ func TestResetBackendConfigToDefaults_SkipsSyncWhenInactive(t *testing.T) {
 	cfg := newFakeConfig("awww")
 	active := newFakeBackend("awww")
 	inactive := newFakeBackend("feh")
-	reg := newFakeRegistry(active, inactive)
+	reg := testutil.NewRegistry(t, active, inactive)
 	restorer := &fakeRestorer{}
 	c := NewController(cfg, reg, newFakeBus(), restorer.Restore)
 
@@ -257,51 +258,6 @@ func (f *fakeBackend) RegisterDefaults(v *viper.Viper) {}
 
 func (f *fakeBackend) ValidateConfig(raw json.RawMessage) error {
 	return f.validateErr
-}
-
-type fakeRegistry struct {
-	backends map[string]backend.Backend
-	active   string
-}
-
-var _ backend.Registry = (*fakeRegistry)(nil)
-
-func newFakeRegistry(backends ...backend.Backend) *fakeRegistry {
-	reg := &fakeRegistry{backends: make(map[string]backend.Backend)}
-	for _, b := range backends {
-		reg.backends[b.Name()] = b
-		if reg.active == "" {
-			reg.active = b.Name()
-		}
-	}
-	return reg
-}
-
-func (f *fakeRegistry) Register(b backend.Backend) error {
-	f.backends[b.Name()] = b
-	return nil
-}
-
-func (f *fakeRegistry) Get(name string) (backend.Backend, bool) {
-	b, ok := f.backends[name]
-	return b, ok
-}
-
-func (f *fakeRegistry) HasActive() bool { return f.active != "" }
-func (f *fakeRegistry) Active() backend.Backend {
-	return f.backends[f.active]
-}
-
-func (f *fakeRegistry) SetActive(name string) error {
-	if _, ok := f.backends[name]; !ok {
-		return errors.New("unknown backend")
-	}
-	f.active = name
-	return nil
-}
-
-func (f *fakeRegistry) Available() []backend.BackendInfo {
-	return nil
 }
 
 type fakeBus struct {

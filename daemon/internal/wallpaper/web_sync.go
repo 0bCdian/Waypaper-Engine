@@ -28,7 +28,7 @@ func MergedWallpaperConfigForImage(img *store.Image) json.RawMessage {
 // wallpaper_config_overrides to its manifest file and pushes both to the live
 // renderer if one is registered. img must be a web-type image with non-nil WebMeta.
 // Both sync paths run; individual failures are logged as warnings, not returned.
-func SyncWebImageToRenderer(ctx context.Context, registry backend.Registry, img *store.Image) {
+func SyncWebImageToRenderer(ctx context.Context, registry *backend.Registry, img *store.Image) {
 	if img == nil || !strings.EqualFold(strings.TrimSpace(img.MediaType), "web") || img.WebMeta == nil {
 		return
 	}

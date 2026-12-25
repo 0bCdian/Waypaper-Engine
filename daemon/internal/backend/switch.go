@@ -9,7 +9,7 @@ import (
 
 var switchMu sync.Mutex
 
-func SwitchActiveBackend(ctx context.Context, reg Registry, name string) (Backend, error) {
+func SwitchActiveBackend(ctx context.Context, reg *Registry, name string) (Backend, error) {
 	switchMu.Lock()
 	defer switchMu.Unlock()
 
@@ -43,7 +43,7 @@ func SwitchActiveBackend(ctx context.Context, reg Registry, name string) (Backen
 	return newBackend, nil
 }
 
-func rollback(ctx context.Context, reg Registry, name string) error {
+func rollback(ctx context.Context, reg *Registry, name string) error {
 	if err := reg.SetActive(name); err != nil {
 		return fmt.Errorf("rollback set active %q: %w", name, err)
 	}

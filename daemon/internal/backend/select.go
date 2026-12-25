@@ -7,7 +7,7 @@ import (
 	"waypaper-engine/daemon/internal/config"
 )
 
-func EnsureBackendForMedia(ctx context.Context, reg Registry, cfg config.ConfigManager, mediaType string) error {
+func EnsureBackendForMedia(ctx context.Context, reg *Registry, cfg config.ConfigManager, mediaType string) error {
 	mode := cfg.GetSelectionMode()
 	targetName, err := PickBackend(reg, mode, mediaType, cfg.GetAutoPriorities())
 	if err != nil {
@@ -23,7 +23,7 @@ func EnsureBackendForMedia(ctx context.Context, reg Registry, cfg config.ConfigM
 	return err
 }
 
-func PickBackend(reg Registry, mode string, mediaType string, priorities config.AutoPriorities) (string, error) {
+func PickBackend(reg *Registry, mode string, mediaType string, priorities config.AutoPriorities) (string, error) {
 	if mode != "auto" {
 		active := reg.Active()
 		if active == nil {

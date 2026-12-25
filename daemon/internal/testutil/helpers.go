@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/store"
 )
 
@@ -93,4 +94,19 @@ func JSONBody(t *testing.T, v any) *strings.Reader {
 		t.Fatalf("JSONBody: marshal: %v", err)
 	}
 	return strings.NewReader(string(data))
+}
+
+// NewRegistry returns a real registry holding the given backends, with active in use.
+func NewRegistry(t *testing.T, active backend.Backend, others ...backend.Backend) *backend.Registry {
+	t.Helper()
+	reg := backend.NewRegistry()
+	for _, b := range append([]backend.Backend{active}, others...) {
+		if err := reg.Register(b); err != nil {
+			t.Fatalf("NewRegistry: %v", err)
+		}
+	}
+	if err := reg.SetActive(active.Name()); err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	return reg
 }

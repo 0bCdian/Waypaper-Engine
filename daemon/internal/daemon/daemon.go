@@ -40,7 +40,7 @@ const (
 type Options struct {
 	SocketPath       string
 	DB               *store.DB
-	Registry         backend.Registry
+	Registry         *backend.Registry
 	Cfg              config.ConfigManager
 	ImagesDir        string
 	ThumbnailsDir    string
@@ -235,7 +235,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 		slog.Error("server shutdown error", "error", err)
 	}
 
-	if opts.Registry.HasActive() {
+	if opts.Registry.Active() != nil {
 		if err := opts.Registry.Active().Shutdown(shutdownCtx); err != nil {
 			slog.Warn("backend shutdown error", "error", err)
 		}
@@ -278,7 +278,7 @@ func watchMonitors(ctx context.Context, monManager monitor.MonitorManager, bus e
 func initBackendAndRestore(ctx context.Context, opts Options, bus events.Bus, monManager monitor.MonitorManager, splitter *image.Splitter, playlistMgr *playlist.Manager) {
 	restoreDone := make(chan struct{})
 	switch {
-	case !opts.Registry.HasActive():
+	case opts.Registry.Active() == nil:
 		slog.Warn("no wallpaper backend is installed; daemon running in degraded mode")
 		checked := make([]string, 0)
 		for _, info := range opts.Registry.Available() {

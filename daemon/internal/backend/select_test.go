@@ -29,38 +29,13 @@ func (s *stubBackend) Apply(_ context.Context, _ backend.Snapshot) error { retur
 func (s *stubBackend) RegisterDefaults(_ *viper.Viper)                   {}
 func (s *stubBackend) ValidateConfig(_ json.RawMessage) error            { return nil }
 
-type stubRegistry struct {
-	backends map[string]*stubBackend
-	active   *stubBackend
-}
-
-func (r *stubRegistry) Register(_ backend.Backend) error { return nil }
-func (r *stubRegistry) SetActive(_ string) error         { return nil }
-func (r *stubRegistry) Available() []backend.BackendInfo { return nil }
-
-func (r *stubRegistry) HasActive() bool { return r.active != nil }
-func (r *stubRegistry) Active() backend.Backend {
-	if r.active == nil {
-		return nil
-	}
-	return r.active
-}
-func (r *stubRegistry) Get(name string) (backend.Backend, bool) {
-	b, ok := r.backends[name]
-	if !ok {
-		return nil, false
-	}
-	return b, true
-}
-
-func newStubRegistry(active string, bs ...*stubBackend) *stubRegistry {
-	reg := &stubRegistry{backends: make(map[string]*stubBackend)}
+func newStubRegistry(t *testing.T, active string, bs ...*stubBackend) *backend.Registry {
+	t.Helper()
+	reg := backend.NewRegistry()
 	for _, b := range bs {
-		reg.backends[b.name] = b
-		if b.name == active {
-			reg.active = b
-		}
+		require.NoError(t, reg.Register(b))
 	}
+	require.NoError(t, reg.SetActive(active))
 	return reg
 }
 
@@ -92,42 +67,42 @@ func defaultPriorities() config.AutoPriorities {
 }
 
 func TestPickBackend_FixedMode(t *testing.T) {
-	reg := newStubRegistry("awww", awww, utauri)
+	reg := newStubRegistry(t, "awww", awww, utauri)
 	name, err := backend.PickBackend(reg, "fixed", "video", defaultPriorities())
 	require.NoError(t, err)
 	assert.Equal(t, "awww", name)
 }
 
 func TestPickBackend_Auto_Image(t *testing.T) {
-	reg := newStubRegistry("awww", awww, utauri, mpv)
+	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
 	name, err := backend.PickBackend(reg, "auto", "image", defaultPriorities())
 	require.NoError(t, err)
 	assert.Equal(t, "awww", name)
 }
 
 func TestPickBackend_Auto_Video(t *testing.T) {
-	reg := newStubRegistry("awww", awww, utauri, mpv)
+	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
 	name, err := backend.PickBackend(reg, "auto", "video", defaultPriorities())
 	require.NoError(t, err)
 	assert.Equal(t, "mpvpaper", name)
 }
 
 func TestPickBackend_Auto_Web(t *testing.T) {
-	reg := newStubRegistry("awww", awww, utauri, mpv)
+	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
 	name, err := backend.PickBackend(reg, "auto", "web", defaultPriorities())
 	require.NoError(t, err)
 	assert.Equal(t, "wal-qt", name)
 }
 
 func TestPickBackend_Auto_GIF_UsesImagePriority(t *testing.T) {
-	reg := newStubRegistry("awww", awww, utauri, mpv)
+	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
 	name, err := backend.PickBackend(reg, "auto", "gif", defaultPriorities())
 	require.NoError(t, err)
 	assert.Equal(t, "awww", name)
 }
 
 func TestPickBackend_Auto_SkipsUnavailable(t *testing.T) {
-	reg := newStubRegistry("wal-qt", unavailFeh, utauri)
+	reg := newStubRegistry(t, "wal-qt", unavailFeh, utauri)
 	prio := config.AutoPriorities{Image: []string{"feh", "wal-qt"}}
 	name, err := backend.PickBackend(reg, "auto", "image", prio)
 	require.NoError(t, err)
@@ -135,7 +110,7 @@ func TestPickBackend_Auto_SkipsUnavailable(t *testing.T) {
 }
 
 func TestPickBackend_Auto_SkipsUnregistered(t *testing.T) {
-	reg := newStubRegistry("awww", awww)
+	reg := newStubRegistry(t, "awww", awww)
 	prio := config.AutoPriorities{Image: []string{"nonexistent", "awww"}}
 	name, err := backend.PickBackend(reg, "auto", "image", prio)
 	require.NoError(t, err)
@@ -143,7 +118,7 @@ func TestPickBackend_Auto_SkipsUnregistered(t *testing.T) {
 }
 
 func TestPickBackend_Auto_NoCompatible(t *testing.T) {
-	reg := newStubRegistry("awww", awww)
+	reg := newStubRegistry(t, "awww", awww)
 	prio := config.AutoPriorities{Video: []string{"awww"}}
 	_, err := backend.PickBackend(reg, "auto", "video", prio)
 	require.Error(t, err)
@@ -151,7 +126,7 @@ func TestPickBackend_Auto_NoCompatible(t *testing.T) {
 }
 
 func TestPickBackend_Auto_EmptyPriorityList(t *testing.T) {
-	reg := newStubRegistry("awww", awww)
+	reg := newStubRegistry(t, "awww", awww)
 	prio := config.AutoPriorities{Web: []string{}}
 	_, err := backend.PickBackend(reg, "auto", "web", prio)
 	require.Error(t, err)
@@ -159,7 +134,7 @@ func TestPickBackend_Auto_EmptyPriorityList(t *testing.T) {
 }
 
 func TestPickBackend_Auto_MissingCategory(t *testing.T) {
-	reg := newStubRegistry("awww", awww)
+	reg := newStubRegistry(t, "awww", awww)
 	prio := config.AutoPriorities{Image: []string{"awww"}}
 	_, err := backend.PickBackend(reg, "auto", "web", prio)
 	require.Error(t, err)

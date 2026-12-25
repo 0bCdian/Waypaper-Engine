@@ -11,6 +11,7 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 // TestStartPlaylist_SetsSlotStartedAt verifies that starting a timer playlist
@@ -45,7 +46,7 @@ func TestStartPlaylist_SetsSlotStartedAt(t *testing.T) {
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	before := time.Now()
@@ -101,7 +102,7 @@ func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: rec}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, rec), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-1"}}))
@@ -156,7 +157,7 @@ func TestPauseResume_SlotStartedAtTracksNextChangeAt(t *testing.T) {
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	require.NoError(t, mgr.Start(ctx, 4, monitor.Target{Monitors: []string{"DP-1"}}))

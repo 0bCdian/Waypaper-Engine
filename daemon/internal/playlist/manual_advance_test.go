@@ -10,6 +10,7 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 func intPtr(v int) *int { return &v }
@@ -58,7 +59,7 @@ func TestNext_RejectsTimeOfDayAndDayOfWeek(t *testing.T) {
 			mgr := NewManager(
 				playlistStore, stateStore, &noopHistoryStore{},
 				&stubImageStore{images: images}, &noopMonitorStateStore{},
-				&simpleRegistry{active: &recordingBackend{}}, monMgr, &noopBus{}, nil, &noopConfig{},
+				testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
 			)
 
 			require.NoError(t, mgr.Start(ctx, tc.pl.ID, monitor.Target{Monitors: []string{"DP-1"}}))
@@ -112,7 +113,7 @@ func TestNextAll_MixedSkipsScheduleOnly(t *testing.T) {
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
@@ -161,7 +162,7 @@ func TestNextAll_AllSchedulePlaylistsReturnsErr(t *testing.T) {
 	mgr := NewManager(
 		playlistStore, stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}}, monMgr, &noopBus{}, nil, &noopConfig{},
+		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
 	)
 
 	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
@@ -186,7 +187,7 @@ func TestNextAll_NoActivePlaylists(t *testing.T) {
 		newInMemPlaylistStore(pl), newInMemStateStore(), &noopHistoryStore{},
 		&stubImageStore{images: map[int]*store.Image{1: {ID: 1, Path: "/1.jpg", MediaType: "image"}}},
 		&noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}},
+		testutil.NewRegistry(t, &recordingBackend{}),
 		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}},
 		&noopBus{}, nil, &noopConfig{},
 	)
@@ -211,7 +212,7 @@ func TestJumpTo(t *testing.T) {
 	mgr := NewManager(
 		newInMemPlaylistStore(pl), stateStore, &noopHistoryStore{},
 		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		&simpleRegistry{active: &recordingBackend{}},
+		testutil.NewRegistry(t, &recordingBackend{}),
 		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}, &noopBus{}, nil, &noopConfig{},
 	)
 	require.Error(t, mgr.JumpTo(ctx, pl.ID, 3), "not running")

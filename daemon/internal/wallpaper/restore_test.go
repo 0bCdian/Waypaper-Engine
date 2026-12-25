@@ -33,9 +33,7 @@ func TestRestore_ExtendGroup_VideoUsesClone(t *testing.T) {
 			return nil
 		},
 	}
-	reg := &testutil.MockRegistry{
-		ActiveFn: func() backend.Backend { return mockBe },
-	}
+	reg := testutil.NewRegistry(t, mockBe)
 	mss := &testutil.MockMonitorStateStore{
 		GetAllFn: func(context.Context) ([]store.MonitorState, error) {
 			return []store.MonitorState{
@@ -81,7 +79,7 @@ func TestRestore_TwoIndividualImageRows(t *testing.T) {
 			return nil
 		},
 	}
-	reg := &testutil.MockRegistry{ActiveFn: func() backend.Backend { return mockBe }}
+	reg := testutil.NewRegistry(t, mockBe)
 	mss := &testutil.MockMonitorStateStore{
 		GetAllFn: func(context.Context) ([]store.MonitorState, error) {
 			return []store.MonitorState{
@@ -128,7 +126,7 @@ func TestRestore_SkipsDisconnectedMonitors(t *testing.T) {
 			return nil
 		},
 	}
-	reg := &testutil.MockRegistry{ActiveFn: func() backend.Backend { return mockBe }}
+	reg := testutil.NewRegistry(t, mockBe)
 	mss := &testutil.MockMonitorStateStore{
 		GetAllFn: func(context.Context) ([]store.MonitorState, error) {
 			return []store.MonitorState{
@@ -184,7 +182,7 @@ func TestRestoreIsSerialisedWithApply(t *testing.T) {
 			return nil
 		},
 	}
-	reg := &testutil.MockRegistry{ActiveFn: func() backend.Backend { return mockBe }}
+	reg := testutil.NewRegistry(t, mockBe)
 	mss := &testutil.MockMonitorStateStore{
 		GetAllFn: func(context.Context) ([]store.MonitorState, error) {
 			return []store.MonitorState{
@@ -236,7 +234,7 @@ func TestRestore_RewritesMonitorStateBackend(t *testing.T) {
 		},
 		ApplyFn: func(context.Context, backend.Snapshot) error { return nil },
 	}
-	reg := &testutil.MockRegistry{ActiveFn: func() backend.Backend { return mockBe }}
+	reg := testutil.NewRegistry(t, mockBe)
 
 	saved := map[string]store.MonitorState{}
 	mss := &testutil.MockMonitorStateStore{
@@ -275,7 +273,7 @@ func TestRestore_RewritesMonitorStateBackend(t *testing.T) {
 }
 
 func TestRestore_WithoutActiveBackendDoesNothing(t *testing.T) {
-	reg := &testutil.MockRegistry{ActiveFn: func() backend.Backend { return nil }}
+	reg := backend.NewRegistry()
 	mss := &testutil.MockMonitorStateStore{
 		GetAllFn: func(context.Context) ([]store.MonitorState, error) {
 			return []store.MonitorState{{MonitorName: "A", ImageID: 1, ImagePath: "/a.png"}}, nil
