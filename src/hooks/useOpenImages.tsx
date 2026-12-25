@@ -6,7 +6,7 @@ import { notifyWebWallpaperImportFailed } from "../utils/daemonUserFacingError";
 import { logger } from "../utils/logger";
 import { daemonClient } from "@/client";
 
-const { openFiles, handleOpenImages, scanDirectory } = window.API_RENDERER;
+const { openFiles, scanDirectory } = window.API_RENDERER;
 
 interface PendingFolderImport {
   files: string[];
@@ -88,12 +88,9 @@ const openImagesStore = create<State & Actions>((set, get) => ({
 
     const currentFolderId = useFoldersStore.getState().currentFolderId;
     try {
-      await handleOpenImages({
-        files,
-        folder_id: currentFolderId ?? undefined,
-      });
+      await daemonClient.importImages(files, currentFolderId);
     } catch (error) {
-      logger.error("useOpenImages: Error calling handleOpenImages:", error);
+      logger.error("useOpenImages: Error importing images:", error);
     }
   },
 
@@ -153,12 +150,9 @@ const openImagesStore = create<State & Actions>((set, get) => ({
 
     if (files.length > 0) {
       try {
-        await handleOpenImages({
-          files,
-          folder_id: targetFolderId,
-        });
+        await daemonClient.importImages(files, targetFolderId);
       } catch (error) {
-        logger.error("useOpenImages: Error calling handleOpenImages:", error);
+        logger.error("useOpenImages: Error importing images:", error);
       }
     }
 

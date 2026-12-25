@@ -263,8 +263,6 @@ function setupAppEvents(): void {
           logger.error({ err: error }, "Failed to stop daemon");
         });
       }
-
-      if (ipcManager) ipcManager.cleanup();
     } catch (error) {
       logger.error({ err: error }, "Error during shutdown");
     }

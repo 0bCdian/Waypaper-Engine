@@ -173,7 +173,6 @@ export function createMockAPI(): Window["API_RENDERER"] {
       packageDir: "/tmp/waypaper-shader-test",
     }),
     scanDirectory: vi.fn().mockResolvedValue({ files: [], webRoots: [], folderName: "" }),
-    handleOpenImages: vi.fn().mockResolvedValue({ message: "ok" }),
     revealInFileManager: vi.fn().mockResolvedValue(true),
     exportWallpapersToFolder: vi.fn().mockResolvedValue({
       canceled: false,
