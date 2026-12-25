@@ -104,7 +104,7 @@ func writeConfig(pathOverride string, entries []wallpaperEntry) error {
 	return os.WriteFile(p, []byte(b.String()), 0644)
 }
 
-func (h *Hyprpaper) initializeConfig(ctx context.Context) error {
+func (h *Hyprpaper) Initialize(ctx context.Context) error {
 	h.killProcess()
 
 	slog.Info("starting hyprpaper")
@@ -113,10 +113,6 @@ func (h *Hyprpaper) initializeConfig(ctx context.Context) error {
 	}
 	slog.Info("hyprpaper started")
 	return nil
-}
-
-func (h *Hyprpaper) Initialize(ctx context.Context) error {
-	return h.initializeConfig(ctx)
 }
 
 func (h *Hyprpaper) Shutdown(ctx context.Context) error {

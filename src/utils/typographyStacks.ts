@@ -3,7 +3,7 @@
  * Kolision faces are loaded via Fontsource in index.css; Google Sans ditto.
  */
 
-export const BUNDLED_FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
+const BUNDLED_FONT_MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 export const GOOGLE_SANS_FONT_UI =
   '"Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, sans-serif';
