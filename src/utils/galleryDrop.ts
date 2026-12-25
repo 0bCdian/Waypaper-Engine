@@ -1,4 +1,4 @@
-import openImagesStore from "../hooks/useOpenImages";
+import openImagesStore from "../stores/openImagesStore";
 import { useFoldersStore } from "../stores/foldersStore";
 import { notifyWebWallpaperImportFailed } from "./daemonUserFacingError";
 import { logger } from "./logger";

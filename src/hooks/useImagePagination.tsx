@@ -7,7 +7,7 @@ import {
   parseGalleryFilterTokens,
   hasClientSideGalleryFilters,
 } from "../utils/galleryFilterTokens";
-import ImageCard from "../components/ImageCard";
+import ImageCard from "../components/gallery/ImageCard";
 
 export function useImagePagination() {
   const configPerPage = useSettingsStore((s) => s.config?.app?.images_per_page ?? 50);

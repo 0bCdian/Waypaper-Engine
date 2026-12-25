@@ -46,15 +46,15 @@ vi.mock("@/client", () => ({
 }));
 
 vi.mock("../settings/SettingsModal", () => ({ SettingsModal: () => null }));
-vi.mock("../LoadPlaylistModal", () => ({ default: () => null }));
-vi.mock("../SavePlaylistModal", () => ({ default: () => null }));
-vi.mock("../AddToPlaylistModal", () => ({ default: () => null }));
-vi.mock("../PlaylistConfigurationModal", () => ({ default: () => null }));
-vi.mock("../AdvancedFiltersModal", () => ({ default: () => null }));
-vi.mock("../GalleryFilterCheatsheetModal", () => ({ default: () => null }));
-vi.mock("../FolderImportModal", () => ({ default: () => null }));
-vi.mock("../FolderPickerModal", () => ({ default: () => null }));
-vi.mock("../MonitorsModal", () => ({ default: () => null }));
+vi.mock("../playlist/LoadPlaylistModal", () => ({ default: () => null }));
+vi.mock("../playlist/SavePlaylistModal", () => ({ default: () => null }));
+vi.mock("../playlist/AddToPlaylistModal", () => ({ default: () => null }));
+vi.mock("../playlist/PlaylistConfigurationModal", () => ({ default: () => null }));
+vi.mock("../gallery/AdvancedFiltersModal", () => ({ default: () => null }));
+vi.mock("../gallery/GalleryFilterCheatsheetModal", () => ({ default: () => null }));
+vi.mock("../gallery/FolderImportModal", () => ({ default: () => null }));
+vi.mock("../gallery/FolderPickerModal", () => ({ default: () => null }));
+vi.mock("../monitors/MonitorsModal", () => ({ default: () => null }));
 
 import Modals from "../Modals";
 

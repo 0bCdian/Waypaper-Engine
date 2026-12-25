@@ -17,7 +17,7 @@ import { useFoldersStore } from "@/stores/foldersStore";
 import { useImagesStore } from "@/stores/images";
 import { useToastStore } from "@/stores/toastStore";
 import { daemonClient } from "@/client";
-import { Kbd } from "@/components/ui";
+import { Kbd } from "@/components/ui/Kbd";
 
 const LS_SHADER = "waypaper.shaderStudio.shader";
 const LS_TITLE = "waypaper.shaderStudio.title";

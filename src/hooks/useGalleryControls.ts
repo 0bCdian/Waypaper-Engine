@@ -9,7 +9,7 @@ import {
   isGalleryBlocked,
   useGalleryZoom,
 } from "./useGalleryZoom";
-import { deleteSelection } from "../utils/contextMenuItems";
+import { deleteSelection } from "../menus/contextMenuItems";
 import { copyImages } from "../utils/wallpaperFiles";
 import { usePlaylistStore } from "../stores/playlist";
 import { clearGallerySelection, selectedStripIds } from "../utils/folderNavigation";

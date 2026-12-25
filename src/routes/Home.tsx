@@ -1,4 +1,4 @@
-import Gallery from "../components/Gallery";
+import Gallery from "../components/gallery/Gallery";
 import { useSettingsStore } from "../stores/settingsStore";
 
 const Home = () => {

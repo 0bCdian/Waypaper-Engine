@@ -10,7 +10,7 @@ import { InlineThemeSelector } from "../InlineThemeSelector";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
 import { useSearchTarget } from "../useSearchTarget";
 import { BEHAVIOR_FIELDS } from "@/utils/settingsFields";
-import { confirmDialog } from "../../ConfirmDialog";
+import { confirmDialog } from "../../ui/ConfirmDialog";
 import type { ConfigSection, UnifiedConfig } from "@/types/unifiedConfig";
 import { normalizeFontPreset, type FontPreset } from "@/utils/appTypography";
 

@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import ErrorBoundary from "./components/ErrorBoundary";
+import ErrorBoundary from "./components/layout/ErrorBoundary";
 import { useUserThemesStore } from "./stores/userThemesStore";
 import { daemonClient } from "@/client";
 import { findTheme, initialThemeName } from "./themes/themes";

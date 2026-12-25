@@ -4,7 +4,7 @@ import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useShallow } from "zustand/react/shallow";
 import { SettingRow } from "../SettingRow";
-import { WallhavenDisclaimerModal } from "@/components/WallhavenDisclaimerModal";
+import { WallhavenDisclaimerModal } from "@/components/settings/WallhavenDisclaimerModal";
 
 const WallhavenSettingsSection: React.FC = () => {
   const { config, saveConfigSection } = useSettingsStore(

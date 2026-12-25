@@ -8,10 +8,10 @@ import { useLoadMonitors } from "./hooks/useLoadMonitors";
 import { useResyncOnReconnect } from "./hooks/useResyncOnReconnect";
 import { useRealTimeImageProcessing } from "./hooks/useRealTimeImageProcessing";
 import useNotifications from "./hooks/useNotifications";
-import ToastContainer from "./components/ToastContainer";
-import ImageDetailSidebar from "./components/ImageDetailSidebar";
-import ContextMenu from "./components/ContextMenu";
-import ConfirmDialog from "./components/ConfirmDialog";
+import ToastContainer from "./components/ui/ToastContainer";
+import ImageDetailSidebar from "./components/imageDetail/ImageDetailSidebar";
+import ContextMenu from "./components/ui/ContextMenu";
+import ConfirmDialog from "./components/ui/ConfirmDialog";
 import { ModernAppLayout } from "./components/layout/ModernAppLayout";
 import { useSettingsModalStore } from "./stores/settingsModalStore";
 

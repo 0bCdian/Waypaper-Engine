@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ModalHandle } from "../components/Modal";
+import type { ModalHandle } from "../components/ui/Modal";
 
 export type ModalId =
   | "LoadPlaylistModal"

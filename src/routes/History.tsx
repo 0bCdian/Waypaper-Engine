@@ -3,7 +3,7 @@ import { useHistoryStore } from "../stores/historyStore";
 import { useContextMenuStore } from "../stores/contextMenuStore";
 import { useShallow } from "zustand/react/shallow";
 import { useMonitorStore } from "../stores/monitors";
-import { buildHistoryEntryMenuItems, confirmClearHistory } from "../utils/historyContextMenuItems";
+import { buildHistoryEntryMenuItems, confirmClearHistory } from "../menus/historyContextMenuItems";
 import type { ImageHistoryEntry, Image, MonitorMode } from "../../electron/daemon-go-types";
 import { notifyWallpaperApplyFailed } from "../utils/daemonUserFacingError";
 import { getThumbnailSrc } from "../utils/utilities";
