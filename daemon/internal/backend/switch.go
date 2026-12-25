@@ -18,17 +18,14 @@ func SwitchActiveBackend(ctx context.Context, reg *Registry, name string) (Backe
 		return current, nil
 	}
 
+	if err := reg.SetActive(name); err != nil {
+		return nil, err
+	}
+
 	if current != nil {
 		if err := current.Shutdown(ctx); err != nil {
 			slog.Warn("switch backend: shutdown failed", "backend", current.Name(), "error", err)
 		}
-	}
-
-	if err := reg.SetActive(name); err != nil {
-		if current != nil {
-			_ = rollback(ctx, reg, current.Name())
-		}
-		return nil, fmt.Errorf("set active %q: %w", name, err)
 	}
 
 	newBackend := reg.Active()

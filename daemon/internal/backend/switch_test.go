@@ -16,6 +16,7 @@ type trackingBackend struct {
 	name    string
 	live    atomic.Int32
 	maxLive atomic.Int32
+	stops   atomic.Int32
 }
 
 func (b *trackingBackend) Name() string      { return b.name }
@@ -34,7 +35,11 @@ func (b *trackingBackend) Initialize(_ context.Context) error {
 	}
 	return nil
 }
-func (b *trackingBackend) Shutdown(_ context.Context) error          { b.live.Add(-1); return nil }
+func (b *trackingBackend) Shutdown(_ context.Context) error {
+	b.live.Add(-1)
+	b.stops.Add(1)
+	return nil
+}
 func (b *trackingBackend) RegisterDefaults(_ *viper.Viper)           {}
 func (b *trackingBackend) ValidateConfig(_ json.RawMessage) error    { return nil }
 func (b *trackingBackend) Apply(_ context.Context, _ Snapshot) error { return nil }
@@ -69,4 +74,18 @@ func TestSwitchActiveBackend_ConcurrentSwitchesStayConsistent(t *testing.T) {
 	assert.LessOrEqual(t, a.maxLive.Load(), int32(1), "alpha was initialized while already live")
 	assert.LessOrEqual(t, b.maxLive.Load(), int32(1), "beta was initialized while already live")
 	assert.NotNil(t, reg.Active())
+}
+
+func TestSwitchActiveBackend_UnknownNameLeavesTheCurrentOneRunning(t *testing.T) {
+	reg := NewRegistry()
+	current := &trackingBackend{name: "alpha"}
+	current.live.Store(1)
+	require.NoError(t, reg.Register(current))
+	require.NoError(t, reg.SetActive("alpha"))
+
+	_, err := SwitchActiveBackend(context.Background(), reg, "nope")
+
+	require.Error(t, err)
+	assert.Equal(t, "alpha", reg.Active().Name())
+	assert.Zero(t, current.stops.Load())
 }
