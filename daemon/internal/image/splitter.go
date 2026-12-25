@@ -14,6 +14,10 @@ import (
 	"waypaper-engine/daemon/internal/monitor"
 )
 
+// FileCropsDir holds the crops of files outside the gallery. The daemon empties it on
+// start, because no gallery image owns them.
+const FileCropsDir = "files"
+
 // Splitter handles splitting a single image across multiple monitors for extend mode.
 type Splitter struct {
 	outputDir string
