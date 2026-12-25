@@ -64,7 +64,7 @@ export type WallhavenSorting =
   | "toplist"
   | "hot";
 
-export type WallhavenOrder = "desc" | "asc";
+type WallhavenOrder = "desc" | "asc";
 export type WallhavenTopRange = "1d" | "3d" | "1w" | "1M" | "3M" | "6M" | "1y";
 
 export type WallhavenScrollMode = "paginated" | "infinite";

@@ -3,7 +3,7 @@ import type { Filters, rendererImage, resolutionConstraints } from "../types/ren
 
 const VALID_MEDIA = new Set(["image", "video", "gif", "web"]);
 
-export interface ColorNearSpec {
+interface ColorNearSpec {
   hex: string;
   maxDeltaE: number;
 }
@@ -43,7 +43,7 @@ export function normalizeColorHex(raw: string): string | null {
 }
 
 /** Parses `near:#hex~maxDeltaE` (CIE76). */
-export function parseNearColorSpec(rest: string): ColorNearSpec | null {
+function parseNearColorSpec(rest: string): ColorNearSpec | null {
   const v = rest.trim();
   const idx = v.lastIndexOf("~");
   if (idx <= 0 || idx >= v.length - 1) return null;
@@ -151,7 +151,7 @@ function parsedTokensToSearchString(parsed: ParsedGalleryTokens): string | undef
 }
 
 /** Single media_type for daemon when exactly one narrow type is selected. */
-export function apiMediaTypeFromFilters(
+function apiMediaTypeFromFilters(
   mediaType: "all" | "image" | "video" | "web" | "gif",
   parsed: ParsedGalleryTokens,
 ): "image" | "video" | "gif" | "web" | undefined {

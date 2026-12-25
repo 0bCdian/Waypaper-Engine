@@ -17,7 +17,7 @@ import { fileURLToPath } from "url";
 import { themeTokens } from "../src/themes/themeCss.ts";
 
 // culori provides accurate OKLCH → sRGB conversions
-import { parse as culoriParse, wcagContrast, toGamut, formatHex, converter } from "culori";
+import { parse as culoriParse, wcagContrast, converter } from "culori";
 
 const toOklch = converter("oklch");
 
@@ -59,8 +59,7 @@ function resolveColor(value) {
  */
 function resolveRelativeOklch(expression, vars) {
   // Match: oklch(from var(--something) l c h / alpha)
-  const relRe =
-    /^oklch\(\s*from\s+var\(\s*(--[\w-]+)\s*\)\s+l\s+c\s+h\s*\/\s*([\d.]+)\s*\)$/i;
+  const relRe = /^oklch\(\s*from\s+var\(\s*(--[\w-]+)\s*\)\s+l\s+c\s+h\s*\/\s*([\d.]+)\s*\)$/i;
   const m = expression.trim().match(relRe);
   if (!m) return null;
   const [, varName, alphaStr] = m;
@@ -152,7 +151,8 @@ function addWpTokens(vars) {
     const c = (base100.c ?? 0) * 0.84 + (baseContent.c ?? 0) * 0.16;
     const h = base100.h ?? baseContent.h ?? 0;
     enriched["--wp-surface-3"] = `oklch(${l} ${c} ${h})`;
-    enriched["--wp-surface-2"] = `oklch(${(base100.l ?? 0) * 0.92 + (baseContent.l ?? 0) * 0.08} ${(base100.c ?? 0) * 0.92 + (baseContent.c ?? 0) * 0.08} ${h})`;
+    enriched["--wp-surface-2"] =
+      `oklch(${(base100.l ?? 0) * 0.92 + (baseContent.l ?? 0) * 0.08} ${(base100.c ?? 0) * 0.92 + (baseContent.c ?? 0) * 0.08} ${h})`;
   }
 
   // --wp-text-muted: oklch(from --color-base-content l c h / 0.72)
@@ -201,11 +201,6 @@ const ALERT_PAIRS = [
 
 const PASS_AA_BODY = 4.5;
 const PASS_AA_LARGE = 3.0;
-
-function passLabel(ratio, threshold) {
-  if (ratio === null) return "N/A    ";
-  return ratio >= threshold ? `PASS(${ratio})` : `FAIL(${ratio})`;
-}
 
 // ── Main ────────────────────────────────────────────────────────────────────
 
@@ -264,7 +259,9 @@ for (const row of rows) {
         ? `PASS  (≥${row.threshold})`
         : `FAIL  (<${row.threshold})`;
   const ratio = row.ratio !== null ? row.ratio.toFixed(2) : "N/A";
-  console.log(`${pad(row.theme, COL.theme)} ${pad(row.pair, COL.pair)} ${pad(ratio, COL.ratio)} ${result}`);
+  console.log(
+    `${pad(row.theme, COL.theme)} ${pad(row.pair, COL.pair)} ${pad(ratio, COL.ratio)} ${result}`,
+  );
 }
 
 // ── Summary ─────────────────────────────────────────────────────────────────
@@ -276,7 +273,9 @@ console.log(
 if (fails.length > 0) {
   console.log("Failing pairs:");
   for (const f of fails) {
-    console.log(`  ${f.theme.padEnd(28)} ${f.pair.padEnd(22)} ratio=${f.ratio?.toFixed(2) ?? "N/A"}`);
+    console.log(
+      `  ${f.theme.padEnd(28)} ${f.pair.padEnd(22)} ratio=${f.ratio?.toFixed(2) ?? "N/A"}`,
+    );
   }
   console.log();
 }

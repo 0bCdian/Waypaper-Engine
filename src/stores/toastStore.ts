@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 export type ToastType = "success" | "error" | "warning" | "info";
 
-export interface Toast {
+interface Toast {
   id: string;
   message: string;
   type: ToastType;

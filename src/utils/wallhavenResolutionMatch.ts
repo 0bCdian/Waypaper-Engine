@@ -1,7 +1,7 @@
 import type { Monitor } from "../../electron/daemon-go-types";
 
 /** Four quality states for a wallpaper against a target monitor. */
-export type ResolutionMatchState = "exact" | "good" | "upscale" | "crop";
+type ResolutionMatchState = "exact" | "good" | "upscale" | "crop";
 
 export interface ResolutionMatch {
   state: ResolutionMatchState;

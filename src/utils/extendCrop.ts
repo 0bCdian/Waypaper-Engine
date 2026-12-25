@@ -1,7 +1,7 @@
 import type { Monitor } from "../../electron/daemon-go-types";
 
 /** A rectangle in logical (layout) pixels. */
-export interface LogicalRect {
+interface LogicalRect {
   x: number;
   y: number;
   w: number;
