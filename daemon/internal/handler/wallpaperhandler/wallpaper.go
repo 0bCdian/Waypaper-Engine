@@ -71,9 +71,11 @@ func activeBackendName(reg *backend.Registry) string {
 	return ""
 }
 
-// SetWallpaperRequest is the JSON body for POST /wallpaper/set.
+// SetWallpaperRequest is the JSON body for POST /wallpaper/set. Path sets a file
+// that is not in the gallery, instead of ImageID.
 type SetWallpaperRequest struct {
-	ImageID  int                 `json:"image_id"`
+	ImageID  int                 `json:"image_id,omitempty"`
+	Path     string              `json:"path,omitempty"`
 	Monitor  string              `json:"monitor"`
 	Monitors []string            `json:"monitors,omitempty"`
 	Mode     monitor.MonitorMode `json:"mode"`
@@ -87,19 +89,26 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.ImageID == 0 {
-		httpjson.WriteError(w, http.StatusBadRequest, "image_id is required")
+	if (req.ImageID == 0) == (req.Path == "") {
+		httpjson.WriteError(w, http.StatusBadRequest, "either image_id or path is required")
 		return
 	}
 
-	img, err := h.imageStore.GetByID(r.Context(), req.ImageID)
-	if err != nil {
+	var img *store.Image
+	var err error
+	if req.Path != "" {
+		if img, err = wallpaper.ImageFromFile(req.Path); err != nil {
+			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else if img, err = h.imageStore.GetByID(r.Context(), req.ImageID); err != nil {
 		httpjson.WriteError(w, http.StatusNotFound, err.Error())
 		return
 	}
 
-	if req.Mode == "" {
-		req.Mode = monitor.ModeIndividual
+	if err := defaultMode(&req.Mode); err != nil {
+		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	monitors, err := h.resolveMonitors(r.Context(), req.Monitors, req.Monitor)
@@ -114,6 +123,7 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		mode:         req.Mode,
 		monitorLabel: req.Monitor,
 		source:       store.HistorySource{Type: "manual"},
+		skipHistory:  req.Path != "",
 	})
 }
 
@@ -132,8 +142,9 @@ func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 	if req.Monitor == "" {
 		req.Monitor = "*"
 	}
-	if req.Mode == "" {
-		req.Mode = monitor.ModeIndividual
+	if err := defaultMode(&req.Mode); err != nil {
+		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	count, err := h.imageStore.Count(r.Context())
@@ -175,7 +186,7 @@ func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 // taken from the monitor row with the newest SetAt (tie-break: lexicographic monitor
 // name), and monitors lists persisted rows for that backend whose monitor_name
 // matches a currently connected monitor (when detection succeeds). Rows whose
-// image_id no longer exists are removed from the store and omitted. Stale rows from
+// image_id no longer exists are omitted. Stale rows from
 // previously used backends are not included in the response.
 func (h *WallpaperHandler) GetCurrent(w http.ResponseWriter, r *http.Request) {
 	activeBackend := h.registry.Active()
@@ -195,6 +206,10 @@ func (h *WallpaperHandler) GetCurrent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	out := make([]store.MonitorState, 0, len(states))
 	for _, st := range states {
+		if st.ImageID == 0 {
+			out = append(out, st)
+			continue
+		}
 		_, err := h.imageStore.GetByID(ctx, st.ImageID)
 		if err != nil {
 			if errors.Is(err, store.ErrNotFound) {
@@ -257,6 +272,17 @@ func (h *WallpaperHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpjson.WriteJSON(w, http.StatusOK, entries)
+}
+
+func defaultMode(mode *monitor.MonitorMode) error {
+	switch *mode {
+	case "":
+		*mode = monitor.ModeIndividual
+	case monitor.ModeIndividual, monitor.ModeClone, monitor.ModeExtend:
+	default:
+		return fmt.Errorf("unknown mode %q (use individual, clone or extend)", *mode)
+	}
+	return nil
 }
 
 // resolveMonitors turns the request's monitor fields into concrete Monitor structs.

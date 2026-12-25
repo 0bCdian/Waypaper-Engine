@@ -240,7 +240,8 @@ export interface Monitor {
 export type MonitorMode = "individual" | "clone" | "extend";
 
 export interface SetWallpaperRequest {
-  image_id: number;
+  image_id?: number;
+  path?: string;
   monitor: string;
   monitors?: Array<string>;
   mode: MonitorMode;

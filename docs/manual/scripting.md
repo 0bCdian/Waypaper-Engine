@@ -81,6 +81,7 @@ exec-once = waypaper-daemon start
 
 bind = SUPER, W, exec, waypaper-daemon random
 bind = SUPER SHIFT, W, exec, waypaper-daemon random --monitor DP-1
+bind = SUPER, B, exec, waypaper-daemon set ~/Pictures/beach.jpg
 bind = SUPER, bracketright, exec, waypaper-daemon next
 bind = SUPER, bracketleft, exec, waypaper-daemon previous
 bind = SUPER, P, exec, waypaper-daemon playlist next
@@ -94,6 +95,7 @@ bindsym $mod+bracketright exec waypaper-daemon next
 ```
 
 - `next` and `previous` walk your wallpaper history; they don't advance a playlist (use `playlist next`, see [Playlists](/manual/playlists)).
+- `set` shows an image, GIF or video from anywhere on disk without adding it to the gallery or the history. It comes back after a restart, as long as the file is still there. HTML wallpapers have to be imported first.
 - `random` and `set` take `--monitor/-m` (default: every monitor) and `--mode` (`individual`, `clone` or `extend`).
 - Commands that change something print nothing, and exit with an error if they fail. `status` and the lists print text; add `--json` for scripts.
 

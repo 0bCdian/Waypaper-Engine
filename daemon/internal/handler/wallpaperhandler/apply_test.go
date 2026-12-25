@@ -3,8 +3,11 @@ package wallpaperhandler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,6 +55,9 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 		},
 	}
 	monitors := &testutil.MockMonitorManager{
+		GetMonitorsFn: func(context.Context) ([]monitor.Monitor, error) {
+			return []monitor.Monitor{{Name: "A"}, {Name: "B"}}, nil
+		},
 		GetMonitorByNameFn: func(_ context.Context, name string) (monitor.Monitor, error) {
 			return monitor.Monitor{Name: name}, nil
 		},
@@ -59,6 +65,9 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 	h := NewWallpaperHandler(images, history, &testutil.MockMonitorStateStore{},
 		testutil.NewRegistry(t, screen),
 		monitors, nil, &testutil.MockBus{}, &testutil.MockConfigManager{})
+
+	file := filepath.Join(t.TempDir(), "outside.png")
+	require.NoError(t, os.WriteFile(file, nil, 0o644))
 
 	tests := []struct {
 		name     string
@@ -70,6 +79,8 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 	}{
 		{"set", h.Set, `{"image_id":1,"monitor":"A"}`, []string{"A"}, []string{"manual"},
 			SetWallpaperResponse{Status: "set", ImageID: 1, Monitor: "A", Mode: monitor.ModeIndividual}},
+		{"set a file", h.Set, fmt.Sprintf(`{"path":%q}`, file), []string{"A", "B"}, nil,
+			SetWallpaperResponse{Status: "set", Mode: monitor.ModeIndividual}},
 		{"random", h.Random, `{"monitors":["A","B"]}`, []string{"A", "B"}, []string{"random"},
 			SetWallpaperResponse{Status: "set", ImageID: 1, Monitor: "*", Mode: monitor.ModeIndividual}},
 		{"previous", h.HistoryPrevious, ``, []string{"B"}, nil,
@@ -90,5 +101,25 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 			assert.ElementsMatch(t, tt.monitors, applied)
 			assert.Equal(t, tt.logged, logged)
 		})
+	}
+}
+
+func TestSet_RejectsBadRequests(t *testing.T) {
+	page := filepath.Join(t.TempDir(), "index.html")
+	require.NoError(t, os.WriteFile(page, nil, 0o644))
+	h := NewWallpaperHandler(&testutil.MockImageStore{}, nil, nil, backend.NewRegistry(), nil, nil, nil, nil)
+
+	for _, body := range []string{
+		`{}`,
+		`{"image_id":1,"path":"/a.png"}`,
+		`{"path":"a.png"}`,
+		`{"path":"/missing.png"}`,
+		`{"path":"/tmp"}`,
+		fmt.Sprintf(`{"path":%q}`, page),
+		`{"path":"/dev/null","mode":"nonsense"}`,
+	} {
+		w := httptest.NewRecorder()
+		h.Set(w, httptest.NewRequest(http.MethodPost, "/wallpaper/set", strings.NewReader(body)))
+		assert.Equal(t, http.StatusBadRequest, w.Code, body)
 	}
 }

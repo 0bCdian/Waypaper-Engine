@@ -260,3 +260,22 @@ func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing
 	require.Len(t, snap.Outputs, 1)
 	assert.JSONEq(t, `{}`, string(snap.Outputs[0].Content.(backend.WebWallpaper).Config))
 }
+
+func TestBuildSnapshot_RestoresFilesOutsideTheGallery(t *testing.T) {
+	dir := t.TempDir()
+	first, second := writeTempPNG(t, dir, "first.png"), writeTempPNG(t, dir, "second.png")
+
+	snap, skips, err := BuildSnapshot(context.Background(), []store.MonitorState{
+		{MonitorName: "DP-1", ImagePath: first, Mode: "individual"},
+		{MonitorName: "DP-2", ImagePath: second, Mode: "individual"},
+		{MonitorName: "DP-3", ImagePath: filepath.Join(dir, "deleted.png"), Mode: "individual"},
+	}, makeConnected(monitor.Monitor{Name: "DP-1"}, monitor.Monitor{Name: "DP-2"}, monitor.Monitor{Name: "DP-3"}),
+		newMockImageStore(), nil, snapshotBackend(staticOnlyCaps()), false)
+
+	require.NoError(t, err)
+	require.Len(t, snap.Outputs, 2)
+	assert.Equal(t, first, snap.Outputs[0].Content.Path())
+	assert.Equal(t, second, snap.Outputs[1].Content.Path())
+	require.Len(t, skips, 1)
+	assert.Equal(t, SkipImageMissing, skips[0].Kind)
+}
