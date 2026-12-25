@@ -86,13 +86,8 @@ export class ImagesClient {
     return this.t.request<TagsResponse>("GET", "/images/tags");
   }
 
-  async getImageHistory(limit?: number, monitor?: string): Promise<ImageHistoryEntry[]> {
-    const query = new URLSearchParams();
-    if (limit) query.set("limit", String(limit));
-    if (monitor) query.set("monitor", monitor);
-    const qs = query.toString();
-    const path = qs ? `/images/history?${qs}` : "/images/history";
-    return this.t.request<ImageHistoryEntry[]>("GET", path);
+  async getImageHistory(limit: number): Promise<ImageHistoryEntry[]> {
+    return this.t.request<ImageHistoryEntry[]>("GET", `/images/history?limit=${limit}`);
   }
 
   async clearImageHistory(): Promise<ClearHistoryResponse> {

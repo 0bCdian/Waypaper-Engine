@@ -16,6 +16,7 @@ User-facing changes, newest first. Downloads are on [GitHub Releases](https://gi
 - Breaking for scripts: the CLI only controls the app now. The `images`, `folders` and `wallpaper` commands are gone (use `set`, `random`, `next` and `previous`), and so is creating, editing and deleting playlists. Playlist commands take a name or an ID instead of `--name`, and act on every running playlist without one, which replaces `stop-all` and the like. Output is plain text unless you add `--json`, and `config set` takes a key and a value: `config set app.theme nord`. See the [CLI](/reference/cli) reference.
 - Mistyped CLI commands now fail instead of printing help, and errors are one line.
 - Switching to a backend that is not installed no longer restarts the current one.
+- Breaking for API users: `/wallpaper/set` and `/wallpaper/random` take a `monitors` list (empty means all) instead of `monitor`, and `/images/history` only takes `limit`.
 - Removed `GET /folders/{id}`, `GET /monitors/{name}` and `GET /config/{section}`.
 - Breaking for scripts: `waypaper-daemon playlist start` takes `--extend` instead of `--mode`, and `POST /playlists/{id}/start` takes `{monitors, extend}`. See the [CLI](/reference/cli) and [API](/reference/api) references.
 - Playlists remember the monitors you asked for, so booting once with a monitor asleep no longer pins the playlist to the rest.

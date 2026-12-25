@@ -56,6 +56,6 @@ describe("applyToSelectedMonitors", () => {
 
     applyToSelectedMonitors(3);
 
-    expect(daemon().setWallpaper).toHaveBeenLastCalledWith(3, undefined, "clone", ["A", "B"]);
+    expect(daemon().setWallpaper).toHaveBeenLastCalledWith(3, "clone", ["A", "B"]);
   });
 });

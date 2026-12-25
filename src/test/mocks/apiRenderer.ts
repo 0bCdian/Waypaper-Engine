@@ -79,13 +79,11 @@ export function createMockAPI(): Window["API_RENDERER"] {
       setWallpaper: vi.fn().mockResolvedValue({
         status: "set",
         image_id: 0,
-        monitor: "",
         mode: "individual",
       }),
       setRandomWallpaper: vi.fn().mockResolvedValue({
         status: "set",
         image_id: 0,
-        monitor: "",
         mode: "individual",
       }),
 

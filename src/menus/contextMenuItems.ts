@@ -252,8 +252,10 @@ export function buildImageMenuItems(
       label: "Set on",
       children: buildWallpaperSubmenu(
         monitors,
-        (monitor, mode) => {
-          void daemonClient.setWallpaper(image.id, monitor, mode).catch(notifyWallpaperApplyFailed);
+        (mode, onMonitors) => {
+          void daemonClient
+            .setWallpaper(image.id, mode, onMonitors)
+            .catch(notifyWallpaperApplyFailed);
         },
         undefined,
         { allowExtend: mediaType === "image" || mediaType === "gif" },
@@ -324,8 +326,8 @@ export function buildPlaylistCardMenuItems(monitors: Monitor[]): MenuItem[] {
     {
       type: "submenu",
       label: "Set on",
-      children: buildWallpaperSubmenu(monitors, (monitor, mode) => {
-        void daemonClient.setWallpaper(ids[0]!, monitor, mode).catch(notifyWallpaperApplyFailed);
+      children: buildWallpaperSubmenu(monitors, (mode, onMonitors) => {
+        void daemonClient.setWallpaper(ids[0]!, mode, onMonitors).catch(notifyWallpaperApplyFailed);
       }),
     },
     { type: "separator" },

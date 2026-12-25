@@ -242,7 +242,6 @@ export type MonitorMode = "individual" | "clone" | "extend";
 export interface SetWallpaperRequest {
   image_id?: number;
   path?: string;
-  monitor: string;
   monitors?: Array<string>;
   mode: MonitorMode;
 }
@@ -250,7 +249,6 @@ export interface SetWallpaperRequest {
 export interface SetWallpaperResponse {
   status: string;
   image_id: number;
-  monitor: string;
   mode: MonitorMode;
 }
 

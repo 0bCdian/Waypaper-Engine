@@ -36,7 +36,7 @@ func TestPurgeImageReferences_RemovesOnlyTheDeletedImage(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, states, 1)
 	assert.Equal(t, kept, states[0].ImageID)
-	history, err := db.HistoryStore().GetRecent(ctx, store.HistoryQueryOpts{Limit: 100})
+	history, err := db.HistoryStore().GetRecent(ctx, 100)
 	require.NoError(t, err)
 	require.Len(t, history, 1)
 	assert.Equal(t, kept, history[0].ImageID)

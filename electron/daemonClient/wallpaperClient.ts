@@ -15,28 +15,17 @@ export class WallpaperClient {
 
   async setWallpaper(
     imageId: number,
-    monitor: string = "*",
-    mode: MonitorMode = "individual",
-    monitors?: string[],
+    mode: MonitorMode,
+    monitors: string[] = [],
   ): Promise<SetWallpaperResponse> {
-    const body: SetWallpaperRequest = {
-      image_id: imageId,
-      monitor,
-      mode,
-      monitors,
-    };
+    const body: SetWallpaperRequest = { image_id: imageId, mode, monitors };
     return this.t.request<SetWallpaperResponse>("POST", "/wallpaper/set", body);
   }
 
   async setRandomWallpaper(
-    monitor: string = "*",
     mode: MonitorMode = "individual",
-    monitors?: string[],
+    monitors: string[] = [],
   ): Promise<SetWallpaperResponse> {
-    return this.t.request<SetWallpaperResponse>("POST", "/wallpaper/random", {
-      monitor,
-      mode,
-      monitors,
-    });
+    return this.t.request<SetWallpaperResponse>("POST", "/wallpaper/random", { mode, monitors });
   }
 }

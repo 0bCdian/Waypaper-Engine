@@ -98,13 +98,9 @@ export const trayMenu = async (app: App) => {
             label: "Recent wallpapers",
             submenu: imageHistory.map((entry, index) => ({
               label: `${index + 1}. ${entry.image_name}`,
-              click: run("set image from tray", () => {
-                const monitor =
-                  entry.mode === "extend" || entry.mode === "clone"
-                    ? "*"
-                    : (entry.monitors[0] ?? "*");
-                return goDaemonClient.wallpaper.setWallpaper(entry.image_id, monitor, entry.mode);
-              }),
+              click: run("set image from tray", () =>
+                goDaemonClient.wallpaper.setWallpaper(entry.image_id, entry.mode, entry.monitors),
+              ),
             })),
           },
         ]

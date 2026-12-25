@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -76,8 +78,7 @@ func activeBackendName(reg *backend.Registry) string {
 type SetWallpaperRequest struct {
 	ImageID  int                 `json:"image_id,omitempty"`
 	Path     string              `json:"path,omitempty"`
-	Monitor  string              `json:"monitor"`
-	Monitors []string            `json:"monitors,omitempty"`
+	Monitors []string            `json:"monitors,omitempty"` // empty means all connected
 	Mode     monitor.MonitorMode `json:"mode"`
 }
 
@@ -111,36 +112,30 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	monitors, err := h.resolveMonitors(r.Context(), req.Monitors, req.Monitor)
+	monitors, err := h.resolveMonitors(r.Context(), req.Monitors)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	h.applyAndRespond(w, r, applyRequest{
-		image:        img,
-		monitors:     monitors,
-		mode:         req.Mode,
-		monitorLabel: req.Monitor,
-		source:       store.HistorySource{Type: "manual"},
-		skipHistory:  req.Path != "",
+		image:       img,
+		monitors:    monitors,
+		mode:        req.Mode,
+		source:      store.HistorySource{Type: "manual"},
+		skipHistory: req.Path != "",
 	})
 }
 
 // Random handles POST /wallpaper/random.
 func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Monitor  string              `json:"monitor"`
-		Monitors []string            `json:"monitors,omitempty"`
+		Monitors []string            `json:"monitors"`
 		Mode     monitor.MonitorMode `json:"mode"`
 	}
-	if err := httpjson.ParseBody(r, &req); err != nil {
-		// Allow empty body — use defaults.
-		req.Monitor = "*"
-		req.Mode = monitor.ModeIndividual
-	}
-	if req.Monitor == "" {
-		req.Monitor = "*"
+	if err := httpjson.ParseBody(r, &req); err != nil && !errors.Is(err, io.EOF) {
+		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	if err := defaultMode(&req.Mode); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
@@ -165,18 +160,17 @@ func (h *WallpaperHandler) Random(w http.ResponseWriter, r *http.Request) {
 
 	img := &result.Data[0]
 
-	monitors, err := h.resolveMonitors(r.Context(), req.Monitors, req.Monitor)
+	monitors, err := h.resolveMonitors(r.Context(), req.Monitors)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	h.applyAndRespond(w, r, applyRequest{
-		image:        img,
-		monitors:     monitors,
-		mode:         req.Mode,
-		monitorLabel: req.Monitor,
-		source:       store.HistorySource{Type: "random"},
+		image:    img,
+		monitors: monitors,
+		mode:     req.Mode,
+		source:   store.HistorySource{Type: "random"},
 	})
 }
 
@@ -251,21 +245,16 @@ func (h *WallpaperHandler) ClearHistory(w http.ResponseWriter, r *http.Request) 
 	httpjson.WriteJSON(w, http.StatusOK, ClearHistoryResponse{Status: "cleared"})
 }
 
+const defaultHistoryLimit = 50
+
 // GetHistory handles GET /images/history.
 func (h *WallpaperHandler) GetHistory(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	opts := store.HistoryQueryOpts{
-		Monitor: q.Get("monitor"),
+	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+	if err != nil || limit < 1 {
+		limit = defaultHistoryLimit
 	}
 
-	if limit, err := httpjson.ParseIntParam(q.Get("limit")); err == nil {
-		opts.Limit = limit
-	}
-	if sinceID, err := httpjson.ParseIntParam(q.Get("since_id")); err == nil {
-		opts.SinceID = sinceID
-	}
-
-	entries, err := h.historyStore.GetRecent(r.Context(), opts)
+	entries, err := h.historyStore.GetRecent(r.Context(), limit)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -285,52 +274,39 @@ func defaultMode(mode *monitor.MonitorMode) error {
 	return nil
 }
 
-// resolveMonitors turns the request's monitor fields into concrete Monitor structs.
-// If names is non-empty, each name is resolved individually (unavailable monitors
-// are skipped with a warning). Otherwise falls back to the legacy single-monitor
-// field: "*" means all connected monitors, anything else is a single name lookup.
-func (h *WallpaperHandler) resolveMonitors(ctx context.Context, names []string, fallback string) ([]monitor.Monitor, error) {
-	if len(names) > 0 {
-		var resolved []monitor.Monitor
-		for _, name := range names {
-			mon, err := h.monitorManager.GetMonitorByName(ctx, name)
-			if err != nil {
-				slog.Warn("skipping unavailable monitor", "name", name, "error", err)
-				continue
-			}
-			resolved = append(resolved, mon)
-		}
-		if len(resolved) == 0 {
-			return nil, fmt.Errorf("none of the specified monitors are available: %v", names)
-		}
-		return resolved, nil
-	}
-
-	if fallback == "" || fallback == "*" {
+// resolveMonitors looks up the named monitors, skipping unavailable ones. No names
+// means all connected monitors.
+func (h *WallpaperHandler) resolveMonitors(ctx context.Context, names []string) ([]monitor.Monitor, error) {
+	if len(names) == 0 {
 		return h.monitorManager.GetMonitors(ctx)
 	}
-
-	mon, err := h.monitorManager.GetMonitorByName(ctx, fallback)
-	if err != nil {
-		return nil, err
+	var resolved []monitor.Monitor
+	for _, name := range names {
+		mon, err := h.monitorManager.GetMonitorByName(ctx, name)
+		if err != nil {
+			slog.Warn("skipping unavailable monitor", "name", name, "error", err)
+			continue
+		}
+		resolved = append(resolved, mon)
 	}
-	return []monitor.Monitor{mon}, nil
+	if len(resolved) == 0 {
+		return nil, fmt.Errorf("none of these monitors are connected: %s", strings.Join(names, ", "))
+	}
+	return resolved, nil
 }
 
 type applyRequest struct {
-	image        *store.Image
-	monitors     []monitor.Monitor
-	mode         monitor.MonitorMode
-	monitorLabel string
-	source       store.HistorySource
-	skipHistory  bool
+	image       *store.Image
+	monitors    []monitor.Monitor
+	mode        monitor.MonitorMode
+	source      store.HistorySource
+	skipHistory bool
 }
 
 // SetWallpaperResponse is the JSON body for POST /wallpaper/set.
 type SetWallpaperResponse struct {
 	Status  string              `json:"status"`
 	ImageID int                 `json:"image_id"`
-	Monitor string              `json:"monitor"`
 	Mode    monitor.MonitorMode `json:"mode"`
 }
 
@@ -381,7 +357,6 @@ func (h *WallpaperHandler) applyAndRespond(w http.ResponseWriter, r *http.Reques
 	httpjson.WriteJSON(w, http.StatusOK, SetWallpaperResponse{
 		Status:  status,
 		ImageID: img.ID,
-		Monitor: req.monitorLabel,
 		Mode:    req.mode,
 	})
 	return status == "set"
@@ -420,7 +395,7 @@ func (h *WallpaperHandler) navigateHistory(w http.ResponseWriter, r *http.Reques
 	defer h.navMu.Unlock()
 
 	// ponytail: scans up to 1000 entries (the default history cap) per step.
-	entries, err := h.historyStore.GetRecent(ctx, store.HistoryQueryOpts{Limit: 1000})
+	entries, err := h.historyStore.GetRecent(ctx, 1000)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -448,18 +423,17 @@ func (h *WallpaperHandler) navigateHistory(w http.ResponseWriter, r *http.Reques
 		httpjson.WriteError(w, http.StatusNotFound, err.Error())
 		return
 	}
-	monitors, err := h.resolveMonitors(ctx, target.Monitors, "")
+	monitors, err := h.resolveMonitors(ctx, target.Monitors)
 	if err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	applied := h.applyAndRespond(w, r, applyRequest{
-		image:        img,
-		monitors:     monitors,
-		mode:         monitor.MonitorMode(target.Mode),
-		monitorLabel: strings.Join(target.Monitors, ","),
-		source:       store.HistorySource{Type: "history", HistoryID: &target.ID},
-		skipHistory:  true,
+		image:       img,
+		monitors:    monitors,
+		mode:        monitor.MonitorMode(target.Mode),
+		source:      store.HistorySource{Type: "history", HistoryID: &target.ID},
+		skipHistory: true,
 	})
 	if applied {
 		h.navCur = target.ID

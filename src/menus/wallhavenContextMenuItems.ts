@@ -23,8 +23,8 @@ export function buildWallhavenCardMenuItems(
     {
       type: "submenu",
       label: setLabel,
-      children: buildWallpaperSubmenu(monitors, (monitor, mode) => {
-        void useWallhavenStore.getState().downloadImportAndSet(wp, monitor, mode);
+      children: buildWallpaperSubmenu(monitors, (mode, onMonitors) => {
+        void useWallhavenStore.getState().downloadImportAndSet(wp, mode, onMonitors);
       }),
     },
     {

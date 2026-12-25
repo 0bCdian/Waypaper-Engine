@@ -75,16 +75,6 @@ type ImageQueryOpts struct {
 	FolderID *int
 }
 
-// HistoryQueryOpts controls filtering and pagination for history queries.
-type HistoryQueryOpts struct {
-	// Maximum number of entries to return. Default: 50.
-	Limit int
-	// Filter by monitor name. Empty = all monitors.
-	Monitor string
-	// Only return entries with ID greater than this value (for polling). 0 = no filter.
-	SinceID int
-}
-
 // ---------------------------------------------------------------------------
 // ImageStore
 // ---------------------------------------------------------------------------
@@ -198,7 +188,7 @@ type HistoryStore interface {
 
 	// GetRecent returns history entries in reverse chronological order (newest first),
 	// with optional filtering by monitor and since_id.
-	GetRecent(ctx context.Context, opts HistoryQueryOpts) ([]ImageHistoryEntry, error)
+	GetRecent(ctx context.Context, limit int) ([]ImageHistoryEntry, error)
 
 	// Clear removes all history entries and resets the ID sequence.
 	Clear(ctx context.Context) error

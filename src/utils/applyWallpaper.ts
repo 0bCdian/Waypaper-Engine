@@ -24,7 +24,6 @@ export function applyToSelectedMonitors(imageId: number) {
   void daemonClient
     .setWallpaper(
       imageId,
-      undefined,
       isExtendUnsupported ? "clone" : monitorSelection.mode,
       monitorSelection.selectedMonitors,
     )
