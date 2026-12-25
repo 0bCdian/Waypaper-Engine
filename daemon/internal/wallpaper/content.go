@@ -22,7 +22,7 @@ func splitForMode(img *store.Image, mode monitor.MonitorMode, monitors []monitor
 	}
 	cacheKey := strconv.Itoa(img.ID)
 	if img.ID == 0 {
-		cacheKey = fmt.Sprintf("%x", sha256.Sum256([]byte(img.Path)))
+		cacheKey = filepath.Join(image.FileCropsDir, fmt.Sprintf("%x", sha256.Sum256([]byte(img.Path))))
 	}
 	return splitter.Split(img.Path, cacheKey, monitors)
 }
