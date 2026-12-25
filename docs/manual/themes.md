@@ -16,7 +16,7 @@ theme = "gruvbox-material"
 ```
 
 ```bash
-waypaper-daemon config set app '{"theme":"nord"}'
+waypaper-daemon config set app.theme nord
 ```
 
 ## Palettes
@@ -103,7 +103,7 @@ Add `tokens` to set any [DaisyUI theme variable](https://daisyui.com/docs/themes
 Changing the theme setting repaints an open window at once, and a closed one uses it at the next start:
 
 ```bash
-waypaper-daemon config set app '{"theme":"my-theme"}'
+waypaper-daemon config set app.theme my-theme
 ```
 
 To follow another program's colours, have it overwrite one theme file and select that theme. Write to a temporary file and rename it, so a half-written file is never read:
@@ -111,5 +111,5 @@ To follow another program's colours, have it overwrite one theme file and select
 ```bash
 themes=~/.config/waypaper-engine/themes
 cp generated.json "$themes/desktop.json.tmp" && mv "$themes/desktop.json.tmp" "$themes/desktop.json"
-waypaper-daemon config set app '{"theme":"desktop"}'
+waypaper-daemon config set app.theme desktop
 ```

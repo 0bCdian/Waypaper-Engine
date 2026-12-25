@@ -53,7 +53,7 @@ Once a playlist is running, a controller appears with the playlist name, the cur
 | Pause / Resume | `playlist pause` / `playlist resume` | Pause freezes the timer. Resume restarts the interval from zero. |
 | Next / Previous | `playlist next` / `playlist previous` | On a timer playlist this also restarts the countdown. Refused on time-of-day and day-of-week. Follows the shuffled order when **Order** is *Random*. |
 | Stop | `playlist stop` | |
-| (none) | `playlist list` | All saved playlists. |
+| (none) | `playlist list` | All saved playlists, and where they are running. |
 
 Every command takes a playlist name (case-insensitive) or ID. Without one, all but `start` act on every running playlist. `pl` is an alias for `playlist`. Full flags in the [CLI reference](/reference/cli).
 

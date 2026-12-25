@@ -7,14 +7,12 @@ Default path: `$XDG_CONFIG_HOME/waypaper-engine/config.toml` (usually `~/.config
 Edit it by hand, from Settings, or at runtime:
 
 ```bash
-waypaper-daemon config set daemon '{"log_level":"debug"}'
+waypaper-daemon config set daemon.log_level debug
 ```
 
-Config routes are listed in the [HTTP API](/reference/api). `backend` is not a plain section:
+A backend's own keys go under its name, like `backend.awww.resize`. Setting `backend.type` switches the backend. For anything but text, write the value as JSON: `config set app.notifications false`.
 
-::: warning
-`config get backend` and `config set backend` return 404. Patch `{"backend": {...}}` via `PATCH /config`, a backend's own keys via `PATCH /config/backends/{name}`, and switch backends with `POST /backends/{name}/activate`.
-:::
+Config routes are listed in the [HTTP API](/reference/api).
 
 | Where | When changes apply |
 | ----- | ------------------ |

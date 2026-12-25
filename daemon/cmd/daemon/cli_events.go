@@ -23,15 +23,11 @@ JSON line to stdout. Useful for scripting and piping.
 
 Example:
   waypaper-daemon events --types wallpaper_changed,playlist_started`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			query := url.Values{}
-			if types != "" {
-				query.Set("types", types)
-			}
-
-			resp, err := doRequest("GET", "/events?"+query.Encode(), nil)
+			resp, err := doRequest("GET", "/events?types="+url.QueryEscape(types), nil)
 			if err != nil {
-				return fmt.Errorf("failed to connect to event stream: %w", err)
+				return err
 			}
 			defer resp.Body.Close()
 

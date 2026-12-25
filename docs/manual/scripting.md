@@ -2,7 +2,7 @@
 
 `waypaper-daemon` is a full CLI, so keybinds and scripts can drive wallpapers without the GUI. The daemon also streams an event whenever the wallpaper changes, which is how you re-theme the rest of your desktop.
 
-The CLI talks to a running daemon over its Unix socket. If it isn't up, commands fail with "daemon not reachable". The GUI starts it for you; otherwise start it from your compositor config (see [Keybinds](#keybinds)).
+The CLI talks to a running daemon over its Unix socket. If it isn't up, commands fail with "the daemon is not running". The GUI starts it for you; otherwise start it from your compositor config (see [Keybinds](#keybinds)).
 
 ## Run a script on every wallpaper change
 
@@ -95,6 +95,7 @@ bindsym $mod+bracketright exec waypaper-daemon next
 
 - `next` and `previous` walk your wallpaper history; they don't advance a playlist (use `playlist next`, see [Playlists](/manual/playlists)).
 - `random` and `set` take `--monitor/-m` (default: every monitor) and `--mode` (`individual`, `clone` or `extend`).
+- Commands that change something print nothing, and exit with an error if they fail. `status` and the lists print text; add `--json` for scripts.
 
 ::: tip Bind does nothing?
 Compositors run `exec` with their own environment. Use the full path (`~/.local/bin/waypaper-daemon`) and check `waypaper-daemon status`.
