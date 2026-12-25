@@ -2,6 +2,8 @@ package image
 
 import (
 	"context"
+	"image"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,4 +63,32 @@ func TestProcessBatch_TranscodesAPreviewForTheVideoThatNeedsOne(t *testing.T) {
 	assert.Empty(t, created[1].PreviewPath)
 	assert.NotEmpty(t, created[0].Thumbnails)
 	assert.NotEmpty(t, created[1].Thumbnails)
+}
+
+func TestProcessBatch_KeepsBothFilesWithTheSameName(t *testing.T) {
+	dir := t.TempDir()
+	writeImage := func(folder string, width int) string {
+		path := filepath.Join(dir, folder, "wall.png")
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+		file, err := os.Create(path)
+		require.NoError(t, err)
+		require.NoError(t, png.Encode(file, image.NewGray(image.Rect(0, 0, width, 10))))
+		require.NoError(t, file.Close())
+		return path
+	}
+	paths := []string{writeImage("one", 10), writeImage("two", 20)}
+	p := NewProcessor(testutil.OpenTestDB(t).ImageStore(), events.NewBus(), filepath.Join(dir, "images"), t.TempDir())
+
+	created, err := p.processBatchSync(context.Background(), paths, "batch", nil)
+
+	require.NoError(t, err)
+	require.Len(t, created, 2)
+	assert.NotEqual(t, created[0].Path, created[1].Path)
+	for i, img := range created {
+		original, err := os.ReadFile(paths[i])
+		require.NoError(t, err)
+		imported, err := os.ReadFile(img.Path)
+		require.NoError(t, err)
+		assert.Equal(t, original, imported)
+	}
 }

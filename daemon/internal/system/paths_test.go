@@ -81,36 +81,26 @@ func TestEnsureDir_ExistingIsNoop(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// UniquePath
+// ClaimUniquePath
 // ---------------------------------------------------------------------------
 
-func TestUniquePath_NoConflict(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "nonexistent.png")
+func TestClaimUniquePath(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "file.png")
+	mkdir := func(name string) error { return os.Mkdir(name, 0o755) }
 
-	assert.Equal(t, p, UniquePath(p))
+	for _, want := range []string{"file.png", "file_1.png", "file_2.png"} {
+		got, err := ClaimUniquePath(path, mkdir)
+		require.NoError(t, err)
+		assert.Equal(t, want, filepath.Base(got))
+	}
 }
 
-func TestUniquePath_Conflict(t *testing.T) {
-	dir := t.TempDir()
-	p := filepath.Join(dir, "file.png")
-	require.NoError(t, os.WriteFile(p, []byte("x"), 0644))
+func TestClaimUniquePath_ReturnsOtherErrors(t *testing.T) {
+	_, err := ClaimUniquePath(filepath.Join(t.TempDir(), "missing", "file.png"), func(name string) error {
+		return os.Mkdir(name, 0o755)
+	})
 
-	got := UniquePath(p)
-
-	expected := filepath.Join(dir, "file_1.png")
-	assert.Equal(t, expected, got)
-}
-
-func TestUniquePath_MultipleConflicts(t *testing.T) {
-	dir := t.TempDir()
-	p := filepath.Join(dir, "file.png")
-	require.NoError(t, os.WriteFile(p, []byte("x"), 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "file_1.png"), []byte("x"), 0644))
-
-	got := UniquePath(p)
-
-	expected := filepath.Join(dir, "file_2.png")
-	assert.Equal(t, expected, got)
+	assert.ErrorIs(t, err, os.ErrNotExist)
 }
 
 // ---------------------------------------------------------------------------
