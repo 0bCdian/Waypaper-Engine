@@ -24,3 +24,16 @@ export function mergeThemes(userThemes: readonly Theme[]): readonly Theme[] {
 export function findTheme(name: string): Theme | undefined {
   return mergeThemes(useUserThemesStore.getState().themes).find((t) => t.name === name);
 }
+
+function readStoredTheme(): string | null {
+  try {
+    return localStorage.getItem("waypaper-theme");
+  } catch {
+    return null;
+  }
+}
+
+export function initialThemeName(): string {
+  const stored = readStoredTheme();
+  return stored && findTheme(stored) ? stored : "kolision-raw";
+}

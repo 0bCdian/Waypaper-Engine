@@ -1,14 +1,14 @@
-import { useMonitorStore, type StoreMonitor } from "../stores/monitors";
-import type { monitorSelectType } from "../types/rendererTypes";
+import type { Monitor } from "../../electron/daemon-go-types";
 import { cn } from "@/utils/cn";
 import { WallpaperPreview } from "./WallpaperPreview";
 import type { LiveWallpapers } from "../hooks/useLiveWallpapers";
 
 interface props {
-  monitor: StoreMonitor;
+  monitor: Monitor;
   scale: number;
-  selectType: monitorSelectType;
-  monitorsList: StoreMonitor[];
+  isSelected: boolean;
+  onToggle: () => void;
+  monitorsList: Monitor[];
   /** Live per-monitor wallpaper state — fetched once by the modal. */
   live: LiveWallpapers;
 }
@@ -16,12 +16,16 @@ interface props {
 /**
  * One monitor in the Choose Display modal: the selection chrome (click target,
  * border, name chip) wrapping a {@link WallpaperPreview} that faithfully
- * mirrors what is actually on that display. The `selectType` dropdown drives
- * selection only — never what the preview renders.
+ * mirrors what is actually on that display, whatever is being selected.
  */
-export function MonitorComponent({ monitor, scale, selectType, monitorsList, live }: props) {
-  const setMonitorsList = useMonitorStore((s) => s.setMonitorsList);
-
+export function MonitorComponent({
+  monitor,
+  scale,
+  isSelected,
+  onToggle,
+  monitorsList,
+  live,
+}: props) {
   const scaledWidth = monitor.width * scale;
   const scaledHeight = monitor.height * scale;
   const rectangleStyle: React.CSSProperties = {
@@ -33,32 +37,7 @@ export function MonitorComponent({ monitor, scale, selectType, monitorsList, liv
 
   return (
     <div
-      onClick={() => {
-        if (monitorsList.length < 1) return;
-
-        const updatedMonitors = monitorsList.map((m) => {
-          if (selectType === "individual") {
-            return {
-              ...m,
-              isSelected: !monitor.isSelected
-                ? m.name === monitor.name
-                : m.name === monitor.name
-                  ? false
-                  : m.isSelected,
-            };
-          }
-          if (m.name !== monitor.name) return m;
-          const currentlySelected = monitorsList.filter((x) => x.isSelected).length;
-          if (!monitor.isSelected) {
-            return { ...m, isSelected: true };
-          }
-          if (currentlySelected > 2) {
-            return { ...m, isSelected: false };
-          }
-          return m;
-        });
-        setMonitorsList(updatedMonitors);
-      }}
+      onClick={onToggle}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -73,7 +52,7 @@ export function MonitorComponent({ monitor, scale, selectType, monitorsList, liv
     >
       <div
         draggable={false}
-        data-selected={monitor.isSelected}
+        data-selected={isSelected}
         style={rectangleStyle}
         className="border-[0.2rem] border-transparent transition-colors duration-200 data-[selected=true]:border-info"
       >

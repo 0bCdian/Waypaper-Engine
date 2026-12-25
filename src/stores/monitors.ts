@@ -1,14 +1,9 @@
 import { create } from "zustand";
 import type { Monitor, MonitorMode } from "../../electron/daemon-go-types";
 import { logger } from "../utils/logger";
-import { normalizeSelectedMonitors, selectedMonitorsOrderChanged } from "../utils/monitorNames";
 import { daemonClient } from "@/client";
 import { useSettingsStore } from "./settingsStore";
 import type { UnifiedConfig } from "@/types/unifiedConfig";
-
-export interface StoreMonitor extends Monitor {
-  isSelected: boolean;
-}
 
 export interface MonitorSelection {
   selectedMonitors: string[];
@@ -17,9 +12,8 @@ export interface MonitorSelection {
 
 interface MonitorStore {
   monitorSelection: MonitorSelection;
-  monitorsList: StoreMonitor[];
+  monitorsList: Monitor[];
   setMonitorSelection: (value: MonitorSelection) => void;
-  setMonitorsList: (monitorsList: StoreMonitor[]) => void;
   reQueryMonitors: () => Promise<void>;
 }
 
@@ -30,14 +24,10 @@ function loadPersistedSelection(): MonitorSelection {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { selectedMonitors: [], mode: "individual" };
     const parsed = JSON.parse(raw) as MonitorSelection;
-    const mode = parsed.mode ?? "individual";
-    const rawNames = Array.isArray(parsed.selectedMonitors) ? parsed.selectedMonitors : [];
-    const normalized = normalizeSelectedMonitors(rawNames);
-    const out: MonitorSelection = { selectedMonitors: normalized, mode };
-    if (selectedMonitorsOrderChanged(rawNames, normalized)) {
-      persistSelection(out);
-    }
-    return out;
+    return {
+      selectedMonitors: Array.isArray(parsed.selectedMonitors) ? parsed.selectedMonitors : [],
+      mode: parsed.mode ?? "individual",
+    };
   } catch {
     return { selectedMonitors: [], mode: "individual" };
   }
@@ -51,24 +41,11 @@ function persistSelection(sel: MonitorSelection) {
   }
 }
 
-async function pushMonitorSelectionToDaemon(sel: MonitorSelection): Promise<void> {
-  try {
-    await daemonClient.updateConfig({
-      monitors: {
-        selected_monitors: sel.selectedMonitors,
-        image_set_type: sel.mode,
-      },
-    });
-  } catch (error) {
-    logger.error("MonitorStore: Failed to sync normalized monitor names to daemon:", error);
-  }
-}
-
 const initialSelection: MonitorSelection = loadPersistedSelection();
 
-export const useMonitorStore = create<MonitorStore>()((set, get) => ({
+export const useMonitorStore = create<MonitorStore>()((set) => ({
   monitorSelection: initialSelection,
-  monitorsList: [] as StoreMonitor[],
+  monitorsList: [],
 
   async setMonitorSelection(value) {
     set({ monitorSelection: value });
@@ -86,10 +63,6 @@ export const useMonitorStore = create<MonitorStore>()((set, get) => ({
     }
   },
 
-  setMonitorsList(monitorsList) {
-    set({ monitorsList });
-  },
-
   async reQueryMonitors() {
     try {
       const monitors = await daemonClient.getMonitors();
@@ -99,26 +72,7 @@ export const useMonitorStore = create<MonitorStore>()((set, get) => ({
         return;
       }
 
-      const sel = get().monitorSelection;
-      const rawNames = sel.selectedMonitors;
-      const normalizedNames = normalizeSelectedMonitors(rawNames);
-      const selectionChanged = selectedMonitorsOrderChanged(rawNames, normalizedNames);
-      const effectiveSelection: MonitorSelection = selectionChanged
-        ? { ...sel, selectedMonitors: normalizedNames }
-        : sel;
-
-      if (selectionChanged) {
-        set({ monitorSelection: effectiveSelection });
-        persistSelection(effectiveSelection);
-        await pushMonitorSelectionToDaemon(effectiveSelection);
-      }
-
-      const storeMonitors: StoreMonitor[] = monitors.map((monitor) => ({
-        ...monitor,
-        isSelected: effectiveSelection.selectedMonitors.includes(monitor.name),
-      }));
-
-      set({ monitorsList: storeMonitors });
+      set({ monitorsList: monitors });
     } catch (error) {
       logger.error("MonitorStore: Error loading monitors:", error);
     }
@@ -127,23 +81,12 @@ export const useMonitorStore = create<MonitorStore>()((set, get) => ({
 
 /** The saved selection lives in the settings store's `monitors` section; mirror it here whenever it changes. */
 function applyMonitorsConfig(monitors: UnifiedConfig["monitors"]): void {
-  const rawSelected = monitors.selected_monitors || [];
-  const selectedMonitors = normalizeSelectedMonitors(rawSelected);
   const selection: MonitorSelection = {
-    selectedMonitors,
+    selectedMonitors: monitors.selected_monitors || [],
     mode: monitors.image_set_type || "individual",
   };
-  useMonitorStore.setState((state) => ({
-    monitorSelection: selection,
-    monitorsList: state.monitorsList.map((monitor) => ({
-      ...monitor,
-      isSelected: selectedMonitors.includes(monitor.name),
-    })),
-  }));
+  useMonitorStore.setState({ monitorSelection: selection });
   persistSelection(selection);
-  if (selectedMonitorsOrderChanged(rawSelected, selectedMonitors)) {
-    void pushMonitorSelectionToDaemon(selection);
-  }
 }
 
 const initialMonitorsConfig = useSettingsStore.getState().config?.monitors;

@@ -1,8 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { daemonClient } from "@/client";
-import type { WallpaperCurrent, WallpaperCurrentSlot } from "../../../electron/daemon-go-types";
+import type {
+  Monitor,
+  WallpaperCurrent,
+  WallpaperCurrentSlot,
+} from "../../../electron/daemon-go-types";
 import { useLiveWallpaperStore } from "../liveWallpaperStore";
-import { useMonitorStore, type StoreMonitor } from "../monitors";
+import { useMonitorStore } from "../monitors";
 
 const showing = (slots: [string, number][]) => ({
   backend: "",
@@ -18,7 +22,7 @@ const showing = (slots: [string, number][]) => ({
 
 it("groups connected displays by image and ignores stale responses", async () => {
   useMonitorStore.setState({
-    monitorsList: ["DP-1", "DP-2", "DP-3"].map((name) => ({ name }) as StoreMonitor),
+    monitorsList: ["DP-1", "DP-2", "DP-3"].map((name) => ({ name }) as Monitor),
   });
   let resolveStale: (value: WallpaperCurrent) => void = () => {};
   vi.mocked(daemonClient.getCurrentWallpapers)

@@ -52,7 +52,7 @@ const App = () => {
   useRealTimeImageProcessing();
   useNotifications();
   return (
-    <ThemeProvider defaultTheme="kolision-raw" persist={true}>
+    <ThemeProvider>
       <HashRouter>
         <SettingsShortcut />
         <ToastContainer />

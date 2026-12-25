@@ -408,7 +408,7 @@ const swaybgDisplayFields: SettingField[] = [
 
 const walQtTransitionFields: SettingField[] = [
   {
-    key: "walqt.transition",
+    key: "wal-qt.transition",
     label: "Transition Type",
     description: "Transition style used by wal-qt.",
     type: "select",
@@ -430,7 +430,7 @@ const walQtTransitionFields: SettingField[] = [
     ],
   },
   {
-    key: "walqt.duration_ms",
+    key: "wal-qt.duration_ms",
     label: "Transition duration (seconds)",
     description:
       "How long image transitions run in wal-qt. Saved as milliseconds in the daemon config.",
@@ -440,7 +440,7 @@ const walQtTransitionFields: SettingField[] = [
     step: 0.1,
   },
   {
-    key: "walqt.transition_bezier",
+    key: "wal-qt.transition_bezier",
     label: "Transition easing (Bézier)",
     description:
       "CSS cubic-bezier(x1,y1,x2,y2) control points for how transition progress runs over time (comma-separated). Applies on the next wallpaper change.",
@@ -448,7 +448,7 @@ const walQtTransitionFields: SettingField[] = [
     placeholder: "0.54,0,0.34,0.99",
   },
   {
-    key: "walqt.transition_angle_deg",
+    key: "wal-qt.transition_angle_deg",
     label: "Wipe / wave angle (degrees)",
     description:
       "Angle for generic wipe and wave transitions (0–360). Left/right/top/bottom presets ignore this and use fixed angles.",
@@ -458,7 +458,7 @@ const walQtTransitionFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.transition_origin_x_percent",
+    key: "wal-qt.transition_origin_x_percent",
     label: "Grow / outer origin X (%)",
     description:
       "Horizontal origin (0 = left, 100 = right). Negative or >100 moves the anchor off-screen.",
@@ -468,7 +468,7 @@ const walQtTransitionFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.transition_origin_y_percent",
+    key: "wal-qt.transition_origin_y_percent",
     label: "Grow / outer origin Y (%)",
     description:
       "Vertical origin (0 = top, 100 = bottom). Negative or >100 moves the anchor off-screen.",
@@ -478,7 +478,7 @@ const walQtTransitionFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.transition_wave_amplitude_percent",
+    key: "wal-qt.transition_wave_amplitude_percent",
     label: "Wave amplitude (%)",
     description: "Wave edge displacement strength for the wave transition.",
     type: "number",
@@ -487,7 +487,7 @@ const walQtTransitionFields: SettingField[] = [
     step: 0.5,
   },
   {
-    key: "walqt.transition_wave_frequency",
+    key: "wal-qt.transition_wave_frequency",
     label: "Wave frequency",
     description: "Number of wave cycles along the wipe axis.",
     type: "number",
@@ -499,7 +499,7 @@ const walQtTransitionFields: SettingField[] = [
 
 const walQtImageFields: SettingField[] = [
   {
-    key: "walqt.image_fit_mode",
+    key: "wal-qt.image_fit_mode",
     label: "Image fit mode",
     description: "CSS object-fit mode for image wallpapers.",
     type: "select",
@@ -512,7 +512,7 @@ const walQtImageFields: SettingField[] = [
     ],
   },
   {
-    key: "walqt.image_rendering",
+    key: "wal-qt.image_rendering",
     label: "Image rendering",
     description: "CSS image-rendering hint for image wallpapers.",
     type: "select",
@@ -528,14 +528,14 @@ const walQtImageFields: SettingField[] = [
 
 const walQtParallaxFields: SettingField[] = [
   {
-    key: "walqt.parallax_enabled",
+    key: "wal-qt.parallax_enabled",
     label: "Enable parallax",
     description:
       "Syncs parallax to wal-qt (POST /wallpaper/parallax: zoom, step, animation, easing, reset). The compositor driver sends one parallax-move per workspace change; offsets accumulate and wal-qt elastic-wraps past ±0.5.",
     type: "checkbox",
   },
   {
-    key: "walqt.parallax_compositor_driver",
+    key: "wal-qt.parallax_compositor_driver",
     label: "Compositor parallax driver",
     description:
       "Hyprland/Sway: follow workspace focus and POST /wallpaper/parallax-move (direction only; amount uses Parallax step below). “Off” disables; “Auto” picks Hyprland or Sway from the session.",
@@ -548,7 +548,7 @@ const walQtParallaxFields: SettingField[] = [
     ],
   },
   {
-    key: "walqt.parallax_workspace_chunk_size",
+    key: "wal-qt.parallax_workspace_chunk_size",
     label: "Workspace ID ring (chunk size)",
     description:
       "Hyprland/Sway only: when deciding left vs right (or up vs down), workspace IDs are treated as wrapping on a ring of this many steps—shortest path wins (e.g. set close to your number of workspaces if IDs wrap).",
@@ -558,7 +558,7 @@ const walQtParallaxFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.parallax_step_percent",
+    key: "wal-qt.parallax_step_percent",
     label: "Parallax step (%)",
     description:
       "Per parallax-move: how much normalized offset to add in wal-qt (sent in /wallpaper/parallax as step_percent; each compositor workspace switch triggers one move).",
@@ -568,7 +568,7 @@ const walQtParallaxFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.parallax_direction",
+    key: "wal-qt.parallax_direction",
     label: "Workspace parallax axis",
     description:
       "Hyprland/Sway: map workspace transitions to horizontal pan (left/right) or vertical (up/down). Per-wallpaper waypaper.json can override with parallax_direction.",
@@ -579,7 +579,7 @@ const walQtParallaxFields: SettingField[] = [
     ],
   },
   {
-    key: "walqt.parallax_zoom",
+    key: "wal-qt.parallax_zoom",
     label: "Parallax zoom (%)",
     description:
       "Scale factor in /wallpaper/parallax (100% = 1.0; higher values zoom in so small offset steps show as visible pan).",
@@ -589,7 +589,7 @@ const walQtParallaxFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.parallax_animation_ms",
+    key: "wal-qt.parallax_animation_ms",
     label: "Parallax animation (ms)",
     description:
       "animation_ms in /wallpaper/parallax: transition duration when offsets update (wallpaper:parallax in the webview).",
@@ -599,7 +599,7 @@ const walQtParallaxFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.parallax_reset_ms",
+    key: "wal-qt.parallax_reset_ms",
     label: "Parallax reset (ms)",
     description:
       "reset_ms in /wallpaper/parallax: duration when parallax is disabled or wal-qt elastic-snaps offset to center.",
@@ -609,7 +609,7 @@ const walQtParallaxFields: SettingField[] = [
     step: 1,
   },
   {
-    key: "walqt.parallax_easing",
+    key: "wal-qt.parallax_easing",
     label: "Parallax easing",
     description: "Cubic-bezier control points as x1,y1,x2,y2 for parallax transitions.",
     type: "text",
@@ -619,13 +619,13 @@ const walQtParallaxFields: SettingField[] = [
 
 const walQtVideoFields: SettingField[] = [
   {
-    key: "walqt.video_audio_default",
+    key: "wal-qt.video_audio_default",
     label: "Default Video Audio",
     description: "Enable audio by default for video wallpapers",
     type: "checkbox",
   },
   {
-    key: "walqt.allow_network_wallpapers",
+    key: "wal-qt.allow_network_wallpapers",
     label: "Allow network for HTML wallpapers",
     description:
       "Global gate for outbound fetch/XHR/WebSocket on HTML wallpapers (WebKit relaxes policy when allowed). Per-wallpaper `capabilities.network` in waypaper.json must also be enabled. Applied immediately via wal-qt (webview reload).",
@@ -635,13 +635,13 @@ const walQtVideoFields: SettingField[] = [
 
 const walQtAdvancedFields: SettingField[] = [
   {
-    key: "walqt.socket_path",
+    key: "wal-qt.socket_path",
     label: "Socket Path",
     description: "Unix socket path for wal-qt control API",
     type: "text",
   },
   {
-    key: "walqt.connect_timeout_ms",
+    key: "wal-qt.connect_timeout_ms",
     label: "Connect Timeout (ms)",
     description: "Timeout for connection checks",
     type: "number",
@@ -650,7 +650,7 @@ const walQtAdvancedFields: SettingField[] = [
     step: 50,
   },
   {
-    key: "walqt.request_timeout_ms",
+    key: "wal-qt.request_timeout_ms",
     label: "Request Timeout (ms)",
     description: "Timeout for API requests",
     type: "number",

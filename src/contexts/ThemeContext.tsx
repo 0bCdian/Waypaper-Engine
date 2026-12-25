@@ -1,16 +1,15 @@
-import React, {
+import {
   createContext,
   use,
   useCallback,
   useEffect,
   useMemo,
-  useReducer,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
-import type { ThemeContextType } from "./types";
 import type { Theme } from "../themes/types";
-import { findTheme, mergeThemes } from "../themes/themes";
+import { findTheme, initialThemeName, mergeThemes } from "../themes/themes";
 import { isPainted, paintTheme } from "../themes/themeCss";
 import { logger } from "../utils/logger";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -22,62 +21,18 @@ type ViewTransitionLike = {
   finished: Promise<void>;
 };
 
-const DEFAULT_THEME_NAME = "kolision-raw";
-
-function hasThemeFn(name: string): boolean {
-  return findTheme(name) !== undefined;
-}
-
-function readStoredTheme(): string | null {
-  try {
-    return localStorage.getItem("waypaper-theme");
-  } catch {
-    return null;
-  }
-}
-
-function resolveInitialTheme(defaultTheme: string, persist: boolean): string {
-  if (!persist) return defaultTheme;
-  const stored = readStoredTheme();
-  return stored && hasThemeFn(stored) ? stored : defaultTheme;
+interface ThemeContextType {
+  currentTheme: string;
+  themes: readonly Theme[];
+  setTheme: (themeName: string) => void;
+  isDarkMode: boolean;
+  currentThemeMeta: Theme | undefined;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-type ThemeState = {
-  currentTheme: string;
-  lastChanged: number | undefined;
-};
-
-type ThemeAction = { type: "set-theme"; theme: string; timestamp: number };
-
-function themeReducer(state: ThemeState, action: ThemeAction): ThemeState {
-  switch (action.type) {
-    case "set-theme":
-      return { ...state, currentTheme: action.theme, lastChanged: action.timestamp };
-  }
-}
-
-interface ThemeProviderProps {
-  children: ReactNode;
-  defaultTheme?: string;
-  persist?: boolean;
-}
-
-export const ThemeProvider: React.FC<ThemeProviderProps> = ({
-  children,
-  defaultTheme = DEFAULT_THEME_NAME,
-  persist = true,
-}) => {
-  const [themeState, dispatchTheme] = useReducer(
-    themeReducer,
-    { defaultTheme, persist },
-    ({ defaultTheme: dt, persist: p }) => ({
-      currentTheme: resolveInitialTheme(dt, p),
-      lastChanged: undefined,
-    }),
-  );
-  const { currentTheme, lastChanged } = themeState;
+export const ThemeProvider = ({ children }: { children: ReactNode }) => {
+  const [currentTheme, setCurrentTheme] = useState(initialThemeName);
   const transitionInFlightRef = useRef(false);
 
   const userThemes = useUserThemesStore((s) => s.themes);
@@ -85,7 +40,6 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   const currentThemeMeta = themes.find((t) => t.name === currentTheme);
 
   const isDarkMode = currentThemeMeta?.category === "dark";
-  const isLightMode = currentThemeMeta?.category === "light";
 
   const applyTheme = useCallback((theme: Theme) => {
     const root = document.documentElement;
@@ -129,53 +83,16 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     });
   }, []);
 
-  const setTheme = useCallback(
-    (themeName: string) => {
-      const theme = findTheme(themeName);
-      if (!theme) {
-        return;
-      }
+  const setTheme = useCallback((themeName: string) => {
+    if (!findTheme(themeName)) return;
 
-      dispatchTheme({ type: "set-theme", theme: themeName, timestamp: Date.now() });
-
-      if (persist) {
-        try {
-          localStorage.setItem("waypaper-theme", themeName);
-        } catch (error) {
-          logger.warn("Failed to persist theme selection:", error);
-        }
-      }
-    },
-    [persist],
-  );
-
-  const toggleTheme = useCallback(() => {
-    const current = findTheme(currentTheme);
-    if (!current) return;
-
-    const oppositeCategory = current.category === "dark" ? "light" : "dark";
-    const oppositeTheme = themes.find((t) => t.category === oppositeCategory);
-
-    if (oppositeTheme) {
-      setTheme(oppositeTheme.name);
+    setCurrentTheme(themeName);
+    try {
+      localStorage.setItem("waypaper-theme", themeName);
+    } catch (error) {
+      logger.warn("Failed to persist theme selection:", error);
     }
-  }, [currentTheme, setTheme, themes]);
-
-  const resetTheme = useCallback(() => {
-    setTheme(defaultTheme);
-  }, [defaultTheme, setTheme]);
-
-  const getThemeByName = useCallback((name: string): Theme | undefined => {
-    return findTheme(name);
   }, []);
-
-  const hasTheme = useCallback((name: string): boolean => {
-    return hasThemeFn(name);
-  }, []);
-
-  const getAvailableThemes = useCallback((): readonly Theme[] => {
-    return themes;
-  }, [themes]);
 
   useEffect(() => {
     if (currentThemeMeta) applyTheme(currentThemeMeta);
@@ -186,7 +103,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   );
 
   useEffect(() => {
-    if (configTheme && hasThemeFn(configTheme)) setTheme(configTheme);
+    if (configTheme) setTheme(configTheme);
   }, [configTheme, userThemes, setTheme]);
 
   useEffect(() => {
@@ -201,34 +118,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   }, [configTheme, setTheme]);
 
   const contextValue: ThemeContextType = useMemo(
-    () => ({
-      currentTheme,
-      themes,
-      lastChanged,
-      isDarkMode,
-      isLightMode,
-      currentThemeMeta,
-      setTheme,
-      toggleTheme,
-      resetTheme,
-      getTheme: getThemeByName,
-      hasTheme,
-      getAvailableThemes,
-    }),
-    [
-      currentTheme,
-      themes,
-      lastChanged,
-      isDarkMode,
-      isLightMode,
-      currentThemeMeta,
-      setTheme,
-      toggleTheme,
-      resetTheme,
-      getThemeByName,
-      hasTheme,
-      getAvailableThemes,
-    ],
+    () => ({ currentTheme, themes, isDarkMode, currentThemeMeta, setTheme }),
+    [currentTheme, themes, isDarkMode, currentThemeMeta, setTheme],
   );
 
   return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;

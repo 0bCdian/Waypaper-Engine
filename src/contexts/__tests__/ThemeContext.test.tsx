@@ -62,7 +62,7 @@ describe("ThemeProvider", () => {
   });
 
   it("follows theme changes from the settings store", () => {
-    render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
+    render(<ThemeProvider>{null}</ThemeProvider>);
 
     setConfigTheme("nord");
 
@@ -71,7 +71,7 @@ describe("ThemeProvider", () => {
 
   it("does nothing when the config reports the theme already shown", () => {
     const { start } = stubViewTransitions();
-    render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
+    render(<ThemeProvider>{null}</ThemeProvider>);
 
     setConfigTheme("nord");
     setConfigTheme("nord");
@@ -85,7 +85,7 @@ describe("ThemeProvider", () => {
   it("swaps instantly without a transition while the window is hidden", () => {
     const { start } = stubViewTransitions();
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
-    render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
+    render(<ThemeProvider>{null}</ThemeProvider>);
 
     setConfigTheme("nord");
 
@@ -95,7 +95,7 @@ describe("ThemeProvider", () => {
 
   it("runs one transition at a time and swallows skipped-transition errors", async () => {
     const { start, transitions } = stubViewTransitions();
-    render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
+    render(<ThemeProvider>{null}</ThemeProvider>);
 
     setConfigTheme("nord");
     setConfigTheme("dracula");
@@ -112,7 +112,7 @@ describe("ThemeProvider", () => {
       name: "mine",
       palette: { ...paletteTheme.palette, accent },
     });
-    render(<ThemeProvider defaultTheme="kolision-raw">{null}</ThemeProvider>);
+    render(<ThemeProvider>{null}</ThemeProvider>);
 
     setConfigTheme("mine");
     expect(document.documentElement.getAttribute("data-theme")).toBe("kolision-raw");

@@ -4,18 +4,11 @@ import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { useUserThemesStore } from "./stores/userThemesStore";
 import { daemonClient } from "@/client";
-import { findTheme } from "./themes/themes";
+import { findTheme, initialThemeName } from "./themes/themes";
 import { paintTheme } from "./themes/themeCss";
 import "./index.css";
 
-const persisted = localStorage.getItem("waypaper-theme");
-const initialTheme =
-  findTheme(persisted ?? "") ??
-  findTheme(
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "kolision-raw-dark"
-      : "kolision-raw",
-  );
+const initialTheme = findTheme(initialThemeName());
 if (initialTheme) paintTheme(initialTheme);
 
 const root = document.getElementById("root");

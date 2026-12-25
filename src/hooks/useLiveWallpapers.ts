@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Image, MonitorMode } from "../../electron/daemon-go-types";
-import type { StoreMonitor } from "../stores/monitors";
+import type { Image, Monitor, MonitorMode } from "../../electron/daemon-go-types";
 import { daemonClient } from "@/client";
 import { resolveWallpaperImageId } from "../utils/resolveWallpaperImageId";
 import { logger } from "../utils/logger";
@@ -28,7 +27,7 @@ function normalizeMode(mode: string): MonitorMode {
  * `refreshKey` changes (`0` means the modal was never opened, so nothing is fetched). Replaces the per-`MonitorComponent` fetching so the
  * modal makes one `getCurrentWallpapers` call regardless of monitor count.
  */
-export function useLiveWallpapers(monitors: StoreMonitor[], refreshKey: number): LiveWallpapers {
+export function useLiveWallpapers(monitors: Monitor[], refreshKey: number): LiveWallpapers {
   const [state, setState] = useState<LiveWallpapers>({
     mode: "individual",
     byMonitor: new Map(),

@@ -68,7 +68,7 @@ describe("useMonitorStore", () => {
     });
   });
 
-  it("reQueryMonitors fetches monitors and merges selection", async () => {
+  it("reQueryMonitors fetches monitors", async () => {
     const monitors = [
       sampleMonitor("HDMI-A-1"),
       sampleMonitor("DP-1", { width: 2560, height: 1440 }),
@@ -91,8 +91,6 @@ describe("useMonitorStore", () => {
 
     const state = useMonitorStore.getState();
     expect(state.monitorsList).toHaveLength(2);
-    expect(state.monitorsList[0]?.isSelected).toBe(true);
-    expect(state.monitorsList[1]?.isSelected).toBe(false);
   });
 
   it("applies the monitors section from the settings store without fetching config", async () => {
@@ -117,7 +115,6 @@ describe("useMonitorStore", () => {
 
     const state = useMonitorStore.getState();
     expect(state.monitorSelection.selectedMonitors).toEqual(["DP-1"]);
-    expect(state.monitorsList.map((m) => m.isSelected)).toEqual([false, true]);
     expect(mockAPI.goDaemon.getConfig).not.toHaveBeenCalled();
     expect(mockAPI.goDaemon.getMonitors).toHaveBeenCalledTimes(1);
   });

@@ -3,7 +3,7 @@ import { useMonitorStore, type MonitorSelection } from "../stores/monitors";
 import { useShallow } from "zustand/react/shallow";
 import { MonitorComponent } from "./Monitor";
 import { fitMonitorLayout } from "../utils/utilities";
-import type { monitorSelectType } from "../types/rendererTypes";
+import type { MonitorMode } from "../../electron/daemon-go-types";
 import { useModalStore } from "../stores/modalStore";
 import Modal, { type ModalHandle } from "./Modal";
 import { cn } from "../utils/cn";
@@ -24,9 +24,8 @@ function Monitors() {
       reQueryMonitors: s.reQueryMonitors,
     })),
   );
-  const [selectType, setSelectType] = useState<monitorSelectType>(
-    monitorSelection.mode || "individual",
-  );
+  const [selectType, setSelectType] = useState<MonitorMode>(monitorSelection.mode);
+  const [selected, setSelected] = useState(() => new Set(monitorSelection.selectedMonitors));
   const [error, setError] = useState<{ state: boolean; message: string }>({
     state: false,
     message: "error",
@@ -43,17 +42,14 @@ function Monitors() {
 
   const live = useLiveWallpapers(monitorsList, refreshKey);
 
-  const prevModeRef = useRef(monitorSelection.mode);
-  if (monitorSelection.mode !== prevModeRef.current) {
-    prevModeRef.current = monitorSelection.mode;
-    setSelectType(monitorSelection.mode);
-  }
-
   useEffect(() => {
     if (modalRef.current) {
       useModalStore.getState().register("monitors", {
         // The list stays current through monitor_connected/disconnected, so opening needs no fetch.
         showModal: () => {
+          const saved = useMonitorStore.getState().monitorSelection;
+          setSelectType(saved.mode);
+          setSelected(new Set(saved.selectedMonitors));
           setRefreshKey((k) => k + 1);
           modalRef.current?.showModal();
         },
@@ -88,12 +84,25 @@ function Monitors() {
     modalRef.current?.close();
   };
 
-  const onSubmit = async () => {
-    const selectedMonitors: string[] = [];
-    monitorsList.forEach((monitor) => {
-      if (!monitor.isSelected) return;
-      selectedMonitors.push(monitor.name);
+  const connectedSelection = (names: Set<string>) =>
+    monitorsList.flatMap((m) => (names.has(m.name) ? [m.name] : []));
+
+  const toggleMonitor = (name: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (selectType === "individual") {
+        if (!next.has(name)) return new Set([name]);
+        next.delete(name);
+      } else if (!next.has(name)) {
+        next.add(name);
+      } else if (connectedSelection(next).length > 2) {
+        next.delete(name);
+      }
+      return next;
     });
+
+  const onSubmit = async () => {
+    const selectedMonitors = connectedSelection(selected);
 
     if (selectedMonitors.length === 0) {
       setError({ state: true, message: "Select at least one display" });
@@ -148,7 +157,7 @@ function Monitors() {
         <select
           value={selectType}
           onChange={(e) => {
-            setSelectType(e.currentTarget.value as monitorSelectType);
+            setSelectType(e.currentTarget.value as MonitorMode);
           }}
           className="select select-bordered w-full"
         >
@@ -181,7 +190,8 @@ function Monitors() {
               <MonitorComponent
                 monitorsList={monitorsList}
                 monitor={monitor}
-                selectType={selectType}
+                isSelected={selected.has(monitor.name)}
+                onToggle={() => toggleMonitor(monitor.name)}
                 scale={layout.scale * 0.99}
                 live={live}
               />

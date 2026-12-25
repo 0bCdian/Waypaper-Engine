@@ -5,7 +5,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useShallow } from "zustand/react/shallow";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
 import type { ConfigSection, UnifiedConfig } from "@/types/unifiedConfig";
-import { FIELD_PREFIX_BY_BACKEND } from "@/utils/backendFieldPrefixes";
+import type { ContentKind } from "../../../../electron/daemon-go-types";
 import { BACKEND_FIELD_GROUPS, type SettingField } from "@/utils/settingsFields";
 import {
   readPersistedBackendSettingsPanel,
@@ -320,16 +320,14 @@ function getBackendSubconfig(
 }
 
 function patchKeyForField(field: SettingField, backendId: string): string {
-  const prefix = FIELD_PREFIX_BY_BACKEND[backendId];
-  if (prefix && field.key.startsWith(prefix)) {
-    return field.key.slice(prefix.length);
-  }
-  return field.key;
+  const prefix = `${backendId}.`;
+  return field.key.startsWith(prefix) ? field.key.slice(prefix.length) : field.key;
 }
 
 interface AvailableBackend {
   name: string;
   available: boolean;
+  contentKinds: ContentKind[];
 }
 
 const MEDIA_CATEGORIES = ["image", "video", "web"] as const;
@@ -341,21 +339,11 @@ const CATEGORY_LABELS: Record<MediaCategory, string> = {
   web: "Web",
 };
 
-const BACKEND_MEDIA_SUPPORT: Record<string, MediaCategory[]> = {
-  awww: ["image"],
-  hyprpaper: ["image"],
-  feh: ["image"],
-  swaybg: ["image"],
-  "wal-qt": ["image", "video", "web"],
-  mpvpaper: ["video"],
+const CATEGORY_KINDS: Record<MediaCategory, ContentKind> = {
+  image: "static_image",
+  video: "video",
+  web: "web_wallpaper",
 };
-
-function backendsForCategory(
-  category: MediaCategory,
-  available: AvailableBackend[],
-): AvailableBackend[] {
-  return available.filter((b) => BACKEND_MEDIA_SUPPORT[b.name]?.includes(category));
-}
 
 function PriorityList({
   category,
@@ -368,7 +356,7 @@ function PriorityList({
   available: AvailableBackend[];
   onChange: (newOrder: string[]) => void;
 }) {
-  const eligible = backendsForCategory(category, available);
+  const eligible = available.filter((b) => b.contentKinds.includes(CATEGORY_KINDS[category]));
   const eligibleNames = new Set(eligible.map((b) => b.name));
 
   const itemsSet = new Set(items);
@@ -475,6 +463,7 @@ export const BackendSettingsSection: React.FC = () => {
         const mapped = backends.map((b) => ({
           name: b.name,
           available: b.available,
+          contentKinds: b.capabilities.content_kinds,
         }));
         setAvailableBackends(mapped);
         setActiveSettingsTab((tab) => {
@@ -559,20 +548,10 @@ export const BackendSettingsSection: React.FC = () => {
     if (field.type === "number") {
       const useFloatInput =
         field.key === "awww.transition_duration" ||
-        field.key === "walqt.duration_ms" ||
-        field.key === "walqt.transition_wave_amplitude_percent" ||
-        field.key === "walqt.transition_wave_frequency";
+        field.key === "wal-qt.duration_ms" ||
+        field.key === "wal-qt.transition_wave_amplitude_percent" ||
+        field.key === "wal-qt.transition_wave_frequency";
       const Input = useFloatInput ? DebouncedFloatInput : DebouncedNumberInput;
-      const numValue =
-        field.key === "walqt.transition_wave_amplitude_percent"
-          ? typeof raw === "number"
-            ? raw
-            : 5
-          : field.key === "walqt.transition_wave_frequency"
-            ? typeof raw === "number"
-              ? raw
-              : 3
-            : ((raw as number) ?? 0);
       return (
         <SettingRow
           key={field.key}
@@ -583,7 +562,7 @@ export const BackendSettingsSection: React.FC = () => {
         >
           <Input
             className={cn("input input-bordered input-sm w-full @md:w-28", err && "input-error")}
-            value={numValue}
+            value={(raw as number) ?? 0}
             onCommit={(v) => void commit(v)}
             min={field.min}
             max={field.max}
@@ -617,7 +596,7 @@ export const BackendSettingsSection: React.FC = () => {
 
     if (backendId === "wal-qt" && pk === "duration_ms") {
       const ms = sub?.duration_ms;
-      const seconds = typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms / 1000 : 0.3;
+      const seconds = typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms / 1000 : 0;
       return renderAnyField(field, seconds, backendFieldError(backendId, field), (value) => {
         const n = Number(value);
         if (!Number.isFinite(n)) return;
@@ -636,11 +615,7 @@ export const BackendSettingsSection: React.FC = () => {
 
   const backendType = config?.backend?.type;
   const selectionMode = config?.backend?.selection_mode ?? "fixed";
-  const autoPriorities = config?.backend?.auto_priorities ?? {
-    image: ["awww", "hyprpaper", "swaybg", "feh", "wal-qt"],
-    video: ["mpvpaper", "wal-qt"],
-    web: ["wal-qt"],
-  };
+  const autoPriorities = config?.backend?.auto_priorities ?? { image: [], video: [], web: [] };
 
   const handlePriorityChange = (category: MediaCategory, newOrder: string[]) => {
     void handleTopLevelChange("auto_priorities", {
@@ -820,7 +795,7 @@ export const BackendSettingsSection: React.FC = () => {
             <>
               <SettingSectionHeader title="Environment variables" />
               <SettingRow
-                settingKey="walqt.env"
+                settingKey="wal-qt.env"
                 label="Process environment"
                 description="Extra variables exported to the wal-qt process at its next start. The daemon rejects variables it manages itself (WAYLAND_DISPLAY, PATH, …)."
                 stacked
