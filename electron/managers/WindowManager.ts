@@ -1,4 +1,4 @@
-import { BrowserWindow, app } from "electron";
+import { BrowserWindow, app, shell } from "electron";
 import { join } from "node:path";
 import { readConfig } from "../config";
 import { goDaemonClient } from "../goDaemonClient";
@@ -44,6 +44,11 @@ export class WindowManager {
         nodeIntegration: false,
         contextIsolation: true,
       },
+    });
+
+    window.webContents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith("https://")) void shell.openExternal(url);
+      return { action: "deny" };
     });
 
     window.on("close", (event) => {

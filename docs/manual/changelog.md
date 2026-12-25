@@ -2,6 +2,10 @@
 
 User-facing changes, newest first. Downloads are on [GitHub Releases](https://github.com/0bCdian/Waypaper-Engine/releases).
 
+## Unreleased
+
+- Links like "Open on Wallhaven" open in your browser instead of a window of the app.
+
 ## 4.0.0 (2026-12-25)
 
 **Before you upgrade**
