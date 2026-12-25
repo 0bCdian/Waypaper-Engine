@@ -88,7 +88,12 @@ func (p *Processor) ImportWebWallpaper(ctx context.Context, sourcePath string, f
 		return nil, fmt.Errorf("create images dir: %w", err)
 	}
 
-	targetDir := system.UniquePath(filepath.Join(p.imagesDir, filepath.Base(resolvedPath)))
+	targetDir, err := system.ClaimUniquePath(filepath.Join(p.imagesDir, filepath.Base(resolvedPath)), func(path string) error {
+		return os.Mkdir(path, 0o755)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create web package dir: %w", err)
+	}
 	if err := copyDirectory(resolvedPath, targetDir); err != nil {
 		return nil, fmt.Errorf("copy web package: %w", err)
 	}

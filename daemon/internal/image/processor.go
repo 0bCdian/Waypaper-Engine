@@ -259,7 +259,6 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 		return nil, fmt.Errorf("processor: create images dir: %w", err)
 	}
 
-	// Allocate dest paths sequentially to avoid TOCTOU races with UniquePath.
 	results := make([]preProcessResult, 0, total)
 	preErrors := make(map[int]string) // index -> error message
 
@@ -273,7 +272,6 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 		name := filepath.Base(path)
 		results = append(results, preProcessResult{
 			sourcePath: path,
-			destPath:   system.UniquePath(filepath.Join(p.imagesDir, name)),
 			name:       name,
 			ext:        ext,
 			format:     format,
@@ -460,7 +458,7 @@ func (p *Processor) emitTerminal(ctx context.Context, batchID string, total, suc
 // preProcessOne handles the CPU/IO-bound work for a single file: stat, checksum,
 // copy, dimensions, and palette extraction. Does not touch the database.
 func (p *Processor) preProcessOne(r preProcessResult) preProcessResult {
-	sourcePath, destPath, ext, format := r.sourcePath, r.destPath, r.ext, r.format
+	sourcePath, ext, format := r.sourcePath, r.ext, r.format
 
 	info, err := os.Stat(sourcePath)
 	if err != nil {
@@ -476,10 +474,17 @@ func (p *Processor) preProcessOne(r preProcessResult) preProcessResult {
 	}
 	r.checksum = checksum
 
+	destPath, err := system.ClaimUniquePath(filepath.Join(p.imagesDir, r.name), createNewFile)
+	if err != nil {
+		r.err = fmt.Errorf("create file: %w", err)
+		return r
+	}
 	if err := copyFile(sourcePath, destPath); err != nil {
+		os.Remove(destPath)
 		r.err = fmt.Errorf("copy file: %w", err)
 		return r
 	}
+	r.destPath = destPath
 
 	r.mediaType = mediaTypeForExt(ext, format)
 	if r.mediaType == "video" {
@@ -705,6 +710,14 @@ func getImageDimensions(path string) (int, int, error) {
 		return 0, 0, err
 	}
 	return cfg.Width, cfg.Height, nil
+}
+
+func createNewFile(path string) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o666)
+	if err != nil {
+		return err
+	}
+	return file.Close()
 }
 
 // copyFile copies a file from src to dst, removing dst on error.

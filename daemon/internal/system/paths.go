@@ -3,6 +3,7 @@
 package system
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -90,19 +91,18 @@ func xdgDir(env string, fallback ...string) string {
 	return filepath.Join(base, appName)
 }
 
-// UniquePath returns path unchanged if nothing exists there.
-// Otherwise it appends _1, _2, … before the extension until it finds a free name.
-func UniquePath(path string) string {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return path
-	}
+// ClaimUniquePath calls create with path, then with _1, _2, … before the extension until
+// the name is free, and returns that name. create must fail if the name already exists.
+func ClaimUniquePath(path string, create func(string) error) (string, error) {
 	ext := filepath.Ext(path)
 	base := strings.TrimSuffix(path, ext)
+	candidate := path
 	for i := 1; ; i++ {
-		candidate := fmt.Sprintf("%s_%d%s", base, i, ext)
-		if _, err := os.Stat(candidate); os.IsNotExist(err) {
-			return candidate
+		err := create(candidate)
+		if !errors.Is(err, os.ErrExist) {
+			return candidate, err
 		}
+		candidate = fmt.Sprintf("%s_%d%s", base, i, ext)
 	}
 }
 
