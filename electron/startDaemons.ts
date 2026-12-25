@@ -40,7 +40,7 @@ export async function initWaypaperDaemon() {
     }
 
     const daemon = daemonPath();
-    const daemonArgs = values.debug === true ? ["-l", "debug"] : [];
+    const daemonArgs = values.debug === true ? ["start", "-l", "debug"] : ["start"];
     logger.info(`Starting waypaper-daemon at: ${daemon} ${daemonArgs.join(" ")}`);
 
     const output = spawn(daemon, daemonArgs, {

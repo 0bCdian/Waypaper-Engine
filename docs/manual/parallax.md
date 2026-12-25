@@ -44,6 +44,6 @@ Images and videos move on their own. Web (HTML) wallpapers get a `wallpaper:para
 1. Is `wal-qt` the active backend, and is `parallax_enabled` on?
 2. Are you on Hyprland or sway? If you start the daemon from a systemd unit or launcher that doesn't inherit your session env, it can't see `$HYPRLAND_INSTANCE_SIGNATURE` or `$SWAYSOCK`.
 3. Is `parallax_zoom` above 100?
-4. Run `waypaper-daemon -l debug` and look for `parallax compositor driver inactive`, which means no compositor was detected.
+4. Run `waypaper-daemon start -l debug` and look for `parallax compositor driver inactive`, which means no compositor was detected.
 
 More in [Troubleshooting](/manual/troubleshooting).
