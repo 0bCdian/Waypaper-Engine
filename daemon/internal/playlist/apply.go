@@ -67,7 +67,7 @@ func (m *Manager) recordImageChange(ctx context.Context, pl *store.Playlist, res
 	}
 	m.mu.RUnlock()
 
-	m.stateStore.UpdateActivePlaylist(pl.ID, func(inst *store.ActivePlaylistInstance) {
+	m.active.update(pl.ID, func(inst *ActivePlaylistInstance) {
 		updateInstanceIndex(inst, pl, result.AppliedIndex)
 		inst.AppliedTo = result.Monitors
 		setSlotDeadline(inst, nextChange)
@@ -87,7 +87,7 @@ func (m *Manager) recordImageChange(ctx context.Context, pl *store.Playlist, res
 }
 
 // updateInstanceIndex updates CurrentIndex and CurrentImageID on an ActivePlaylistInstance.
-func updateInstanceIndex(inst *store.ActivePlaylistInstance, pl *store.Playlist, newIdx int) {
+func updateInstanceIndex(inst *ActivePlaylistInstance, pl *store.Playlist, newIdx int) {
 	inst.CurrentIndex = newIdx
 	inst.CurrentImageID = pl.Images[newIdx].ImageID
 }

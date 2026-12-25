@@ -29,7 +29,7 @@ func clampPlaylistIndex(idx, n int) int {
 // resolvePlaylistRowForPlayback maps the in-memory cursor onto pl.Images after the playlist document
 // changed (new order / inserts). Prefer the slot where CurrentImageID appears in the new slice so the
 // same wallpaper stays current (PATCH reload); if that id was removed, fall back to clamp(CurrentIndex).
-func resolvePlaylistRowForPlayback(inst *store.ActivePlaylistInstance, pl *store.Playlist) int {
+func resolvePlaylistRowForPlayback(inst *ActivePlaylistInstance, pl *store.Playlist) int {
 	n := len(pl.Images)
 	if n == 0 || inst == nil {
 		return 0
@@ -70,7 +70,7 @@ func startPosition(pl *store.Playlist, opts startOpts, now time.Time) (row int, 
 	return clampPlaylistIndex(pb.CurrentIndex, len(pl.Images)), shuffle
 }
 
-func (m *Manager) buildPlayback(inst *store.ActivePlaylistInstance, pl *store.Playlist, run *playlistRun, wasRunning bool) *store.PlaylistPlayback {
+func (m *Manager) buildPlayback(inst *ActivePlaylistInstance, pl *store.Playlist, run *playlistRun, wasRunning bool) *store.PlaylistPlayback {
 	pb := &store.PlaylistPlayback{
 		WasRunning:   wasRunning,
 		CurrentIndex: resolvePlaylistRowForPlayback(inst, pl),
@@ -88,7 +88,7 @@ func (m *Manager) buildPlayback(inst *store.ActivePlaylistInstance, pl *store.Pl
 }
 
 func (m *Manager) persistPlayback(ctx context.Context, playlistID int, wasRunning bool) {
-	inst := m.stateStore.GetActivePlaylistByID(playlistID)
+	inst := m.active.get(playlistID)
 	if inst == nil {
 		return
 	}
@@ -137,7 +137,7 @@ func (m *Manager) cancelWaitingRuns(ctx context.Context, matches func(monitors [
 		slog.Warn("playlist: cancel waiting runs", "error", err)
 		return
 	}
-	active := m.stateStore.GetActivePlaylists()
+	active := m.active.all()
 	for _, pl := range playlists {
 		if _, isActive := active[pl.ID]; isActive || pl.Playback == nil || !pl.Playback.WasRunning || !matches(pl.Playback.Monitors) {
 			continue
@@ -151,7 +151,7 @@ func (m *Manager) cancelWaitingRuns(ctx context.Context, matches func(monitors [
 }
 
 func (m *Manager) anyMonitorInUse(names []string) bool {
-	for _, inst := range m.stateStore.GetActivePlaylists() {
+	for _, inst := range m.active.all() {
 		if overlaps(inst.Monitors, names) {
 			return true
 		}

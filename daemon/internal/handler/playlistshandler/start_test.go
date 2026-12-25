@@ -49,7 +49,7 @@ func TestResolveDeclaredMonitors_noneConnectedIsError(t *testing.T) {
 }
 
 func TestPlaylistHandler_Start_noneConnectedIsBadRequest(t *testing.T) {
-	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, &testutil.MockStateStore{}, nil, &testutil.MockBus{},
+	h := NewPlaylistHandler(&testutil.MockPlaylistStore{}, nil, &testutil.MockBus{},
 		connectedMonitors("DP-1"))
 
 	w := httptest.NewRecorder()

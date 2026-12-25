@@ -233,34 +233,3 @@ type MonitorStateStore interface {
 	// Remove deletes the persisted state for a monitor.
 	Remove(ctx context.Context, monitorName string) error
 }
-
-// ---------------------------------------------------------------------------
-// StateStore
-// ---------------------------------------------------------------------------
-
-// StateStore manages ephemeral runtime state that is NOT persisted to CloverDB.
-// This includes active playlist instances and per-monitor current wallpaper tracking.
-//
-// All methods are goroutine-safe (implementation must use internal locking).
-// State is lost on daemon restart and must be reconstructed from playlists/config.
-type StateStore interface {
-	// GetActivePlaylists returns all currently running playlist instances,
-	// keyed by playlist ID.
-	GetActivePlaylists() map[int]ActivePlaylistInstance
-
-	// GetActivePlaylistByID returns the active playlist for a specific playlist ID.
-	// Returns nil if the playlist is not running.
-	GetActivePlaylistByID(playlistID int) *ActivePlaylistInstance
-
-	// SetActivePlaylist registers a running playlist instance, keyed by PlaylistID.
-	SetActivePlaylist(instance ActivePlaylistInstance)
-
-	// UpdateActivePlaylist applies fn to the instance with the given playlist ID
-	// under the write lock, avoiding a get-modify-set round-trip.
-	// Returns false if the playlist ID is not found.
-	UpdateActivePlaylist(playlistID int, fn func(*ActivePlaylistInstance)) bool
-
-	// RemoveActivePlaylist removes the active playlist by playlist ID.
-	// No-op if the playlist is not active.
-	RemoveActivePlaylist(playlistID int)
-}

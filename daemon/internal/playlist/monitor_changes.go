@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"waypaper-engine/daemon/internal/monitor"
-	"waypaper-engine/daemon/internal/store"
 )
 
 // MonitorsConnected starts the persisted runs that were waiting for a monitor, and
@@ -16,7 +15,7 @@ func (m *Manager) MonitorsConnected(ctx context.Context, names []string) {
 		slog.Warn("playlist: resume after monitor connected", "error", err)
 	}
 
-	for playlistID, inst := range m.stateStore.GetActivePlaylists() {
+	for playlistID, inst := range m.active.all() {
 		missedBy := func(name string) bool {
 			return slices.Contains(names, name) && !slices.Contains(inst.AppliedTo, name)
 		}
@@ -26,7 +25,7 @@ func (m *Manager) MonitorsConnected(ctx context.Context, names []string) {
 	}
 }
 
-func (m *Manager) reapplyCurrentImage(ctx context.Context, playlistID int, inst *store.ActivePlaylistInstance) {
+func (m *Manager) reapplyCurrentImage(ctx context.Context, playlistID int, inst *ActivePlaylistInstance) {
 	pl, err := m.playlistStore.GetByID(ctx, playlistID)
 	if err != nil {
 		slog.Warn("playlist: reapply current image", "playlist_id", playlistID, "error", err)
@@ -41,7 +40,7 @@ func (m *Manager) reapplyCurrentImage(ctx context.Context, playlistID int, inst 
 	if result.AppliedIndex < 0 {
 		return
 	}
-	m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
+	m.active.update(playlistID, func(upd *ActivePlaylistInstance) {
 		upd.AppliedTo = result.Monitors
 	})
 }

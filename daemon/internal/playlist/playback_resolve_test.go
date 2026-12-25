@@ -10,11 +10,9 @@ import (
 )
 
 func TestResolvePlaylistRowForPlayback_prefersCurrentImageID(t *testing.T) {
-	inst := &store.ActivePlaylistInstance{
-		ActivePlaylistState: store.ActivePlaylistState{
-			CurrentIndex:   99,
-			CurrentImageID: 42,
-		},
+	inst := &ActivePlaylistInstance{
+		CurrentIndex:   99,
+		CurrentImageID: 42,
 	}
 	pl := &store.Playlist{Images: []store.PlaylistImage{
 		{ImageID: 10}, {ImageID: 42}, {ImageID: 99},
@@ -23,11 +21,9 @@ func TestResolvePlaylistRowForPlayback_prefersCurrentImageID(t *testing.T) {
 }
 
 func TestResolvePlaylistRowForPlayback_fallbackWhenImageRemoved(t *testing.T) {
-	inst := &store.ActivePlaylistInstance{
-		ActivePlaylistState: store.ActivePlaylistState{
-			CurrentIndex:   5,
-			CurrentImageID: 404,
-		},
+	inst := &ActivePlaylistInstance{
+		CurrentIndex:   5,
+		CurrentImageID: 404,
 	}
 	pl := &store.Playlist{Images: []store.PlaylistImage{
 		{ImageID: 1}, {ImageID: 2}, {ImageID: 3},
@@ -41,11 +37,9 @@ func TestResolvePlaylistRowForPlayback_nilInst(t *testing.T) {
 }
 
 func TestAdvancePlaylistRow_prefersCurrentImageIDWhenIndexStale(t *testing.T) {
-	inst := &store.ActivePlaylistInstance{
-		ActivePlaylistState: store.ActivePlaylistState{
-			CurrentIndex:   7,
-			CurrentImageID: 100,
-		},
+	inst := &ActivePlaylistInstance{
+		CurrentIndex:   7,
+		CurrentImageID: 100,
 	}
 	pl := &store.Playlist{Images: []store.PlaylistImage{
 		{ImageID: 1}, {ImageID: 100}, {ImageID: 2}, {ImageID: 3},
@@ -55,11 +49,9 @@ func TestAdvancePlaylistRow_prefersCurrentImageIDWhenIndexStale(t *testing.T) {
 }
 
 func TestAdvancePlaylistRow_wrapAtEnds(t *testing.T) {
-	inst := &store.ActivePlaylistInstance{
-		ActivePlaylistState: store.ActivePlaylistState{
-			CurrentIndex:   0,
-			CurrentImageID: 3,
-		},
+	inst := &ActivePlaylistInstance{
+		CurrentIndex:   0,
+		CurrentImageID: 3,
 	}
 	pl := &store.Playlist{Images: []store.PlaylistImage{
 		{ImageID: 1}, {ImageID: 2}, {ImageID: 3},

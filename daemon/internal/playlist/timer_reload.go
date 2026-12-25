@@ -18,7 +18,7 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 	playlistID int,
 	pl *store.Playlist,
 	anchorRow int,
-	inst *store.ActivePlaylistInstance,
+	inst *ActivePlaylistInstance,
 ) error {
 	newSched := NewScheduler(SchedulerConfig{
 		Type:        "timer",
@@ -88,7 +88,7 @@ func (m *Manager) timerReloadAfterPlaylistDocumentChange(
 
 	nextAt := newSched.NextChangeAt()
 
-	m.stateStore.UpdateActivePlaylist(playlistID, func(upd *store.ActivePlaylistInstance) {
+	m.active.update(playlistID, func(upd *ActivePlaylistInstance) {
 		upd.PlaylistName = pl.Name
 		upd.TotalImages = len(pl.Images)
 		updateInstanceIndex(upd, pl, row)

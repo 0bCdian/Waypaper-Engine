@@ -9,19 +9,8 @@ import (
 
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
-
-type stubImageStore struct {
-	store.ImageStore
-	images map[int]*store.Image
-}
-
-func (s *stubImageStore) GetByID(_ context.Context, id int) (*store.Image, error) {
-	if img, ok := s.images[id]; ok {
-		return img, nil
-	}
-	return &store.Image{ID: id, MediaType: "image"}, nil
-}
 
 func imageOnlyCaps() backend.Capabilities {
 	return backend.Capabilities{
@@ -66,56 +55,44 @@ func allVideoPlaylist() *store.Playlist {
 	}
 }
 
-func listOrder(pl *store.Playlist) []int {
-	order := make([]int, len(pl.Images))
-	for i := range order {
-		order[i] = i
-	}
-	return order
-}
-
-func defaultStubImages() *stubImageStore {
-	return &stubImageStore{images: map[int]*store.Image{}}
-}
-
 func TestFindCompatibleIndex_FirstItemCompatible(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 0, compatForward, imageOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 0, skipped)
 }
 
 func TestFindCompatibleIndex_SkipsIncompatible(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 1, compatForward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 1, compatForward, imageOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 3, idx)
 	assert.Equal(t, 2, skipped)
 }
 
 func TestFindCompatibleIndex_WrapsAround(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 4, compatForward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 4, compatForward, imageOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 1, skipped)
 }
 
 func TestFindCompatibleIndex_NoCompatible(t *testing.T) {
 	pl := allVideoPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 0, compatForward, imageOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, -1, idx)
 	assert.Equal(t, 2, skipped)
 }
 
 func TestFindCompatibleIndex_AllCompatible(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 2, compatForward, allMediaCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 2, compatForward, allMediaCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 2, idx)
 	assert.Equal(t, 0, skipped)
 }
 
 func TestFindCompatibleIndex_VideoOnly(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, videoOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 0, compatForward, videoOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 1, idx)
 	assert.Equal(t, 1, skipped)
 }
@@ -133,7 +110,7 @@ func TestFindCompatibleIndex_BackwardSkipsToPreviousCompatible(t *testing.T) {
 		},
 	}
 	// Raw "previous" from index 2 is 1 (web); backward must reach index 0.
-	idx, skipped, items := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 1, compatBackward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, items := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 1, compatBackward, imageOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 1, skipped)
 	require.Len(t, items, 1)
@@ -150,13 +127,10 @@ func TestFindCompatibleIndex_FallbackToImageStore(t *testing.T) {
 			{ImageID: 2, MediaType: ""},
 		},
 	}
-	imgStore := &stubImageStore{
-		images: map[int]*store.Image{
-			1: {ID: 1, MediaType: "web"},
-			2: {ID: 2, MediaType: "image"},
-		},
-	}
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, listOrder(pl), 0, compatForward, imageOnlyCaps(), imgStore)
+	imgStore := &testutil.MockImageStore{GetByIDFn: func(_ context.Context, id int) (*store.Image, error) {
+		return &store.Image{ID: id, MediaType: map[int]string{1: "web", 2: "image"}[id]}, nil
+	}}
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, rowsInOrder(len(pl.Images)), 0, compatForward, imageOnlyCaps(), imgStore)
 	assert.Equal(t, 1, idx)
 	assert.Equal(t, 1, skipped)
 }
@@ -173,7 +147,7 @@ func TestBackendSupportsMedia(t *testing.T) {
 
 func TestFindCompatibleIndex_SkipsAlongPlayOrder(t *testing.T) {
 	pl := mixedPlaylist()
-	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, []int{3, 1, 0, 2, 4}, 1, compatForward, imageOnlyCaps(), defaultStubImages())
+	idx, skipped, _ := findCompatibleIndexWithWalk(context.Background(), pl, []int{3, 1, 0, 2, 4}, 1, compatForward, imageOnlyCaps(), &testutil.MockImageStore{})
 	assert.Equal(t, 0, idx)
 	assert.Equal(t, 1, skipped)
 }

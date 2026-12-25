@@ -12,12 +12,10 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
-	"waypaper-engine/daemon/internal/testutil"
 )
 
-func newShuffledManager(t *testing.T, order []int) (*Manager, *inMemPlaylistStore, *inMemStateStore) {
+func newShuffledManager(t *testing.T, order []int) (*Manager, *inMemPlaylistStore) {
 	t.Helper()
-	images := map[int]*store.Image{}
 	pl := &store.Playlist{
 		ID:            1,
 		Name:          "shuffled",
@@ -25,27 +23,19 @@ func newShuffledManager(t *testing.T, order []int) (*Manager, *inMemPlaylistStor
 		Playback:      &store.PlaylistPlayback{TimerIndices: order, CurrentIndex: order[0]},
 	}
 	for id := range order {
-		images[id] = &store.Image{ID: id, Path: "/x.jpg", MediaType: "image"}
 		pl.Images = append(pl.Images, store.PlaylistImage{ImageID: id, MediaType: "image"})
 	}
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}),
-		&staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, playlistStore, _ := newTestManager(t, []string{"DP-1"}, pl)
 	require.NoError(t, mgr.Start(context.Background(), 1, monitor.Target{Monitors: []string{"DP-1"}}))
 	t.Cleanup(func() { mgr.StopAll() })
-	return mgr, playlistStore, stateStore
+	return mgr, playlistStore
 }
 
 func TestShuffle_NextAndPreviousFollowTheTimerOrder(t *testing.T) {
 	ctx := context.Background()
 	order := []int{2, 0, 3, 1}
-	mgr, _, stateStore := newShuffledManager(t, order)
-	current := func() int { return stateStore.GetActivePlaylistByID(1).CurrentIndex }
+	mgr, _ := newShuffledManager(t, order)
+	current := func() int { return mgr.active.get(1).CurrentIndex }
 
 	require.Equal(t, order[0], current())
 	for _, want := range []int{0, 3, 1, 2} {
@@ -61,7 +51,7 @@ func TestShuffle_NextAndPreviousFollowTheTimerOrder(t *testing.T) {
 func TestShuffle_TickSavesThePositionItMovedTo(t *testing.T) {
 	ctx := context.Background()
 	order := []int{2, 0, 3, 1}
-	mgr, playlistStore, _ := newShuffledManager(t, order)
+	mgr, playlistStore := newShuffledManager(t, order)
 
 	require.Equal(t, 0, mgr.onTick(ctx, 1, 0, monitor.Target{Monitors: []string{"DP-1"}}))
 
@@ -97,13 +87,13 @@ func TestTimerScheduler_ContinuesFromTheAppliedRow(t *testing.T) {
 }
 
 func TestStart_TimerContinuesAfterSkippedItems(t *testing.T) {
-	mgr, playlistStore, stateStore := newShuffledManager(t, []int{2, 0, 3, 1})
+	mgr, playlistStore := newShuffledManager(t, []int{2, 0, 3, 1})
 	playlistStore.playlists[1].Images[2].MediaType = "video"
 	playlistStore.playlists[1].Playback = &store.PlaylistPlayback{TimerIndices: []int{2, 0, 3, 1}, CurrentIndex: 2}
 
 	require.NoError(t, mgr.Start(context.Background(), 1, monitor.Target{Monitors: []string{"DP-1"}}))
 
-	require.Equal(t, 0, stateStore.GetActivePlaylistByID(1).CurrentIndex)
+	require.Equal(t, 0, mgr.active.get(1).CurrentIndex)
 	order, cursor, _ := TimerTraversalSnapshot(mgr.runs[1].sched)
 	assert.Equal(t, 0, order[cursor])
 }

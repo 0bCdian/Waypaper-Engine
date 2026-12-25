@@ -11,7 +11,6 @@ import (
 
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
-	"waypaper-engine/daemon/internal/testutil"
 )
 
 // TestStartPlaylist_SetsSlotStartedAt verifies that starting a timer playlist
@@ -19,11 +18,6 @@ import (
 // (no monotonic reading) so it survives suspend/resume like NextChangeAt does.
 func TestStartPlaylist_SetsSlotStartedAt(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-	}
 
 	pl := &store.Playlist{
 		ID:   1,
@@ -39,21 +33,13 @@ func TestStartPlaylist_SetsSlotStartedAt(t *testing.T) {
 		},
 	}
 
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
 
 	before := time.Now()
 	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
 	after := time.Now()
 
-	inst := stateStore.GetActivePlaylistByID(1)
+	inst := mgr.active.get(1)
 	require.NotNil(t, inst)
 	require.NotNil(t, inst.SlotStartedAt, "SlotStartedAt must be set after starting a timer playlist")
 	require.NotNil(t, inst.NextChangeAt)
@@ -75,11 +61,6 @@ func TestStartPlaylist_SetsSlotStartedAt(t *testing.T) {
 func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 	ctx := context.Background()
 
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-		2: {ID: 2, Path: "/2.jpg", MediaType: "image"},
-	}
-
 	pl := &store.Playlist{
 		ID:   2,
 		Name: "tick-test",
@@ -94,20 +75,11 @@ func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 		},
 	}
 
-	rec := &recordingBackend{}
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, rec), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
 
 	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-1"}}))
 
-	instAfterStart := stateStore.GetActivePlaylistByID(2)
+	instAfterStart := mgr.active.get(2)
 	require.NotNil(t, instAfterStart)
 	require.NotNil(t, instAfterStart.SlotStartedAt)
 	firstSlotStartedAt := *instAfterStart.SlotStartedAt
@@ -119,7 +91,7 @@ func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 	applied := mgr.onTick(ctx, 2, 1, monitor.Target{Monitors: []string{"DP-1"}})
 	require.Equal(t, 1, applied, "onTick should have applied the next image")
 
-	instAfterTick := stateStore.GetActivePlaylistByID(2)
+	instAfterTick := mgr.active.get(2)
 	require.NotNil(t, instAfterTick)
 	require.NotNil(t, instAfterTick.SlotStartedAt)
 	assert.False(t, strings.Contains(instAfterTick.SlotStartedAt.String(), "m=+"),
@@ -132,10 +104,6 @@ func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
 // keep SlotStartedAt in lockstep with NextChangeAt (nil while paused, set on resume).
 func TestPauseResume_SlotStartedAtTracksNextChangeAt(t *testing.T) {
 	ctx := context.Background()
-
-	images := map[int]*store.Image{
-		1: {ID: 1, Path: "/1.jpg", MediaType: "image"},
-	}
 
 	pl := &store.Playlist{
 		ID:   4,
@@ -150,27 +118,19 @@ func TestPauseResume_SlotStartedAtTracksNextChangeAt(t *testing.T) {
 		},
 	}
 
-	playlistStore := newInMemPlaylistStore(pl)
-	stateStore := newInMemStateStore()
-	monMgr := &staticMonitorManager{monitors: []monitor.Monitor{{Name: "DP-1"}}}
-
-	mgr := NewManager(
-		playlistStore, stateStore, &noopHistoryStore{},
-		&stubImageStore{images: images}, &noopMonitorStateStore{},
-		testutil.NewRegistry(t, &recordingBackend{}), monMgr, &noopBus{}, nil, &noopConfig{},
-	)
+	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
 
 	require.NoError(t, mgr.Start(ctx, 4, monitor.Target{Monitors: []string{"DP-1"}}))
 	require.NoError(t, mgr.Pause(ctx, 4))
 
-	pausedInst := stateStore.GetActivePlaylistByID(4)
+	pausedInst := mgr.active.get(4)
 	require.NotNil(t, pausedInst)
 	assert.Nil(t, pausedInst.NextChangeAt)
 	assert.Nil(t, pausedInst.SlotStartedAt, "SlotStartedAt must be nil while paused")
 
 	require.NoError(t, mgr.Resume(ctx, 4))
 
-	resumedInst := stateStore.GetActivePlaylistByID(4)
+	resumedInst := mgr.active.get(4)
 	require.NotNil(t, resumedInst)
 	require.NotNil(t, resumedInst.NextChangeAt)
 	require.NotNil(t, resumedInst.SlotStartedAt, "SlotStartedAt must be set again after resume")

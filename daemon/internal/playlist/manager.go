@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sort"
 	"sync"
@@ -25,18 +26,16 @@ var ErrManualAdvanceNotAllowed = errors.New(
 
 // playlistRun groups the scheduler and cancel func for a single Start() invocation.
 type playlistRun struct {
-	sched      Scheduler
-	cancel     context.CancelFunc
-	playCtx    context.Context
-	playlistID int
-	target     monitor.Target
+	sched   Scheduler
+	cancel  context.CancelFunc
+	playCtx context.Context
+	target  monitor.Target
 }
 
 // Manager handles playlist lifecycle: start, stop, pause, resume, next, previous.
 type Manager struct {
 	mu                sync.RWMutex
 	playlistStore     store.PlaylistStore
-	stateStore        store.StateStore
 	historyStore      store.HistoryStore
 	monitorStateStore store.MonitorStateStore
 	registry          *backend.Registry
@@ -48,12 +47,13 @@ type Manager struct {
 
 	// runs tracks active playlist runs keyed by playlist ID.
 	runs map[int]*playlistRun
+
+	active *activePlaylists
 }
 
 // NewManager creates a new playlist manager with all required dependencies.
 func NewManager(
 	playlistStore store.PlaylistStore,
-	stateStore store.StateStore,
 	historyStore store.HistoryStore,
 	imageStore store.ImageStore,
 	monitorStateStore store.MonitorStateStore,
@@ -65,7 +65,6 @@ func NewManager(
 ) *Manager {
 	return &Manager{
 		playlistStore:     playlistStore,
-		stateStore:        stateStore,
 		historyStore:      historyStore,
 		imageStore:        imageStore,
 		monitorStateStore: monitorStateStore,
@@ -75,7 +74,13 @@ func NewManager(
 		splitter:          splitter,
 		cfg:               cfg,
 		runs:              make(map[int]*playlistRun),
+		active:            newActivePlaylists(),
 	}
+}
+
+// Active returns the running playlists.
+func (m *Manager) Active() []ActivePlaylistInstance {
+	return slices.AppendSeq([]ActivePlaylistInstance{}, maps.Values(m.active.all()))
 }
 
 // Start begins a playlist on the specified target monitor(s).
@@ -86,7 +91,7 @@ func (m *Manager) Start(ctx context.Context, playlistID int, target monitor.Targ
 // setSlotDeadline records when the current slide ends and stamps when it began,
 // so the UI renders elapsed/total from the real slot window instead of guessing
 // from whenever the renderer happened to connect. Wall clock only — see wallClock.
-func setSlotDeadline(inst *store.ActivePlaylistInstance, next *time.Time) {
+func setSlotDeadline(inst *ActivePlaylistInstance, next *time.Time) {
 	inst.NextChangeAt = next
 	if next == nil {
 		inst.SlotStartedAt = nil
@@ -111,7 +116,7 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 		return err
 	}
 
-	for _, inst := range m.stateStore.GetActivePlaylists() {
+	for _, inst := range m.active.all() {
 		if inst.PlaylistID == playlistID || overlaps(inst.Monitors, target.Monitors) {
 			m.saveAndStop(ctx, inst.PlaylistID, false)
 		}
@@ -138,11 +143,10 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	playCtx, playCancel := context.WithCancel(context.Background())
 
 	run := &playlistRun{
-		sched:      sched,
-		cancel:     playCancel,
-		playCtx:    playCtx,
-		playlistID: pl.ID,
-		target:     target,
+		sched:   sched,
+		cancel:  playCancel,
+		playCtx: playCtx,
+		target:  target,
 	}
 
 	m.mu.Lock()
@@ -168,22 +172,20 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 	sched.AfterManualNavigation(row)
 
 	appliedNames := monitorNames(monitors)
-	instance := store.ActivePlaylistInstance{
-		ActivePlaylistState: store.ActivePlaylistState{
-			PlaylistID:   pl.ID,
-			PlaylistName: pl.Name,
-			PlaylistType: pl.Configuration.Type,
-			TotalImages:  len(pl.Images),
-			Paused:       resumePaused,
-			StartedAt:    time.Now(),
-		},
-		Monitors:  append([]string(nil), target.Monitors...),
-		AppliedTo: appliedNames,
-		Extend:    target.Extend,
+	instance := ActivePlaylistInstance{
+		PlaylistID:   pl.ID,
+		PlaylistName: pl.Name,
+		PlaylistType: pl.Configuration.Type,
+		TotalImages:  len(pl.Images),
+		Paused:       resumePaused,
+		StartedAt:    time.Now(),
+		Monitors:     append([]string(nil), target.Monitors...),
+		AppliedTo:    appliedNames,
+		Extend:       target.Extend,
 	}
 	setSlotDeadline(&instance, sched.NextChangeAt())
 	updateInstanceIndex(&instance, pl, row)
-	m.stateStore.SetActivePlaylist(instance)
+	m.active.set(instance)
 
 	m.persistPlayback(ctx, pl.ID, true)
 
@@ -204,7 +206,7 @@ func (m *Manager) startPlaylist(ctx context.Context, playlistID int, target moni
 
 // Stop stops a playlist by its ID.
 func (m *Manager) Stop(ctx context.Context, playlistID int) error {
-	if m.stateStore.GetActivePlaylistByID(playlistID) == nil {
+	if m.active.get(playlistID) == nil {
 		return fmt.Errorf("playlist manager: playlist %d is not running", playlistID)
 	}
 
@@ -253,7 +255,7 @@ func (m *Manager) setPaused(ctx context.Context, playlistID int, paused bool) bo
 		run.sched.Resume()
 	}
 	nextChange := run.sched.NextChangeAt()
-	m.stateStore.UpdateActivePlaylist(playlistID, func(inst *store.ActivePlaylistInstance) {
+	m.active.update(playlistID, func(inst *ActivePlaylistInstance) {
 		inst.Paused = paused
 		setSlotDeadline(inst, nextChange)
 	})
@@ -277,7 +279,7 @@ func (m *Manager) Shutdown(ctx context.Context) int {
 
 func (m *Manager) stopAllPersistingWasRunning(ctx context.Context, resumeAfterRestart bool) int {
 	count := 0
-	for playlistID := range m.stateStore.GetActivePlaylists() {
+	for playlistID := range m.active.all() {
 		m.saveAndStop(ctx, playlistID, resumeAfterRestart)
 		count++
 	}
@@ -317,7 +319,7 @@ func (m *Manager) ResumeAll(ctx context.Context) int {
 
 func (m *Manager) setAllPaused(ctx context.Context, paused bool) int {
 	count := 0
-	for playlistID, inst := range m.stateStore.GetActivePlaylists() {
+	for playlistID, inst := range m.active.all() {
 		if inst.Paused != paused && m.setPaused(ctx, playlistID, paused) {
 			count++
 		}
@@ -340,7 +342,7 @@ func (m *Manager) stopPlaylist(playlistID int) {
 	}
 	m.mu.Unlock()
 
-	m.stateStore.RemoveActivePlaylist(playlistID)
+	m.active.remove(playlistID)
 }
 
 // ReconcileAfterPlaylistUpdate reloads the running timer playlist from the persisted document after PATCH.
@@ -351,7 +353,7 @@ func (m *Manager) ReconcileAfterPlaylistUpdate(ctx context.Context, playlistID i
 	run := m.runs[playlistID]
 	m.mu.RUnlock()
 	if run == nil {
-		if inst := m.stateStore.GetActivePlaylistByID(playlistID); inst != nil {
+		if inst := m.active.get(playlistID); inst != nil {
 			slog.Warn("playlist reconcile noop: active state but no scheduler run",
 				"playlist_id", playlistID,
 				"current_image_id", inst.CurrentImageID,
@@ -389,7 +391,7 @@ func (m *Manager) ReconcileAfterPlaylistUpdate(ctx context.Context, playlistID i
 		return nil
 	}
 
-	inst := m.stateStore.GetActivePlaylistByID(playlistID)
+	inst := m.active.get(playlistID)
 	if inst == nil {
 		slog.Warn("playlist reconcile stopping run (no active instance)",
 			"playlist_id", playlistID)

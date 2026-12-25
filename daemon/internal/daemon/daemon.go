@@ -116,7 +116,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 
 	playlistMgr := playlist.NewManager(
 		opts.DB.PlaylistStore(),
-		opts.DB.StateStore(),
 		opts.DB.HistoryStore(),
 		opts.DB.ImageStore(),
 		opts.DB.MonitorStateStore(),
@@ -165,7 +164,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	handlers := server.Handlers{
 		Health:    healthhandler.NewHealthHandler(opts.Version, shutdownFn, backendReady),
 		Images:    images,
-		Playlists: playlistshandler.NewPlaylistHandler(opts.DB.PlaylistStore(), opts.DB.StateStore(), playlistMgr, bus, monManager),
+		Playlists: playlistshandler.NewPlaylistHandler(opts.DB.PlaylistStore(), playlistMgr, bus, monManager),
 		Monitors:  monitorshandler.NewMonitorHandler(monManager),
 		Config:    confighandler.NewConfigHandler(ctrl),
 		Backends:  backendshandler.NewBackendHandler(opts.Registry, ctrl),
