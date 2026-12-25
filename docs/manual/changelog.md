@@ -6,6 +6,7 @@ User-facing changes, newest first. Downloads are on [GitHub Releases](https://gi
 
 - The Wallhaven page looks and works like the gallery: click selects, double-click sets, the info button opens the details, `Ctrl`+wheel zooms, and right-click sets the images per page.
 - Wallhaven can sort by Hot, reverse the order, and pick the period for Top List.
+- Images downloaded from Wallhaven or a URL keep their name, like `wallhaven-vpv988`, and no longer leave a copy in `/tmp`.
 - Search chips can be edited: click one, or reach it with `←` and press Enter.
 - Drag images out of the gallery or the playlist strip into other apps, or copy them with `Ctrl+C`.
 - The playlist strip works like the gallery: click and `Ctrl`+click to select, drag several at once, double-click to play from an image, hover for its name.
