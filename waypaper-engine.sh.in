@@ -9,13 +9,13 @@ print_help() {
 	cat <<'EOF'
 Usage:
   waypaper-engine [run|gui] [electron args...]
-  waypaper-engine daemon <daemon args...>
+  waypaper-engine daemon [daemon args...]
   waypaper-engine <daemon args...>
 
 Examples:
   waypaper-engine
   waypaper-engine run
-  waypaper-engine daemon start
+  waypaper-engine daemon
   waypaper-engine status
 EOF
 }
@@ -31,6 +31,9 @@ run|gui)
 	;;
 daemon)
 	shift
+	case "${1:-}" in
+	""|-*) set -- start "$@" ;;
+	esac
 	exec "$DAEMON_BIN" "$@"
 	;;
 -h|--help|help)

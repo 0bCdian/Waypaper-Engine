@@ -1,6 +1,6 @@
 # CLI reference
 
-`waypaper-daemon` with no subcommand runs the daemon. Subcommands talk to a running daemon over its Unix socket. Actions print nothing when they succeed. The global `--json` flag prints JSON for scripting.
+`waypaper-daemon start` runs the daemon. The other commands talk to a running daemon over its Unix socket. Actions print nothing when they succeed. The global `--json` flag prints JSON for scripting.
 
 ## Global flags
 
@@ -8,8 +8,6 @@
 | --- | --- | --- | --- |
 | `--config` | `-c` |  | config file path (default: $XDG_CONFIG_HOME/waypaper-engine/config.toml) |
 | `--json` |  | `false` | print the daemon's JSON reply (for scripting) |
-| `--lock-path` |  |  | override PID lock file path (for testing) |
-| `--log-level` | `-l` |  | override log level (debug, info, warn, error) |
 
 ## waypaper-daemon backends
 
@@ -210,10 +208,15 @@ Set an image, GIF or video file as the wallpaper, without adding it to the galle
 ## waypaper-daemon start
 
 ```sh
-waypaper-daemon start
+waypaper-daemon start [flags]
 ```
 
-Start the daemon (default action)
+Start the daemon
+
+| Flag | Shorthand | Default | Description |
+| --- | --- | --- | --- |
+| `--lock-path` |  |  | override PID lock file path (for testing) |
+| `--log-level` | `-l` |  | override log level (debug, info, warn, error) |
 
 ## waypaper-daemon status
 

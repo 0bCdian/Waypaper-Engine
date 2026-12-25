@@ -24,8 +24,13 @@ describe("sliceArgvAfterDaemonMarker", () => {
     ]);
   });
 
-  it("returns empty array when marker is last", () => {
-    expect(sliceArgvAfterDaemonMarker(["app", "--daemon"])).toEqual([]);
+  it("starts the daemon when no command is named", () => {
+    expect(sliceArgvAfterDaemonMarker(["app", "--daemon"])).toEqual(["start"]);
+    expect(sliceArgvAfterDaemonMarker(["app", "--daemon", "-l", "debug"])).toEqual([
+      "start",
+      "-l",
+      "debug",
+    ]);
   });
 
   it("forwards daemon flags", () => {

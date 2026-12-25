@@ -5,13 +5,14 @@ import { daemonPath } from "./config";
 
 const MARKER = "--daemon";
 
-/** Arguments after the first `--daemon`, or null if the marker is absent. */
+/** Daemon command after the first `--daemon` (`start` unless one is named), or null without it. */
 export function sliceArgvAfterDaemonMarker(argv: readonly string[]): string[] | null {
   const idx = argv.indexOf(MARKER);
   if (idx === -1) {
     return null;
   }
-  return argv.slice(idx + 1);
+  const args = argv.slice(idx + 1);
+  return args[0] === undefined || args[0].startsWith("-") ? ["start", ...args] : args;
 }
 
 /**

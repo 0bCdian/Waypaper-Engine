@@ -26,31 +26,17 @@ var lockPath string
 
 // buildCLI creates the root command and subcommands.
 func buildCLI() *cobra.Command {
-	var logLevel string
-
 	rootCmd := &cobra.Command{
-		Use:   "waypaper-daemon",
-		Short: "Waypaper Engine daemon — manages wallpapers, playlists, and image processing",
-		Long: `waypaper-daemon is the background service for Waypaper Engine.
-
-It provides an HTTP API over a Unix domain socket for managing wallpapers,
-playlists, images, monitors, and configuration.
-
-Run without a subcommand to start the daemon. Use subcommands to interact
-with a running daemon instance.`,
+		Use:           "waypaper-daemon",
+		Short:         "Run and control the Waypaper Engine daemon",
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return startDaemon(logLevel)
-		},
 	}
 
 	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "", "config file path (default: $XDG_CONFIG_HOME/waypaper-engine/config.toml)")
-	rootCmd.PersistentFlags().StringVarP(&logLevel, "log-level", "l", "", "override log level (debug, info, warn, error)")
 	rootCmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "print the daemon's JSON reply (for scripting)")
-	rootCmd.PersistentFlags().StringVar(&lockPath, "lock-path", "", "override PID lock file path (for testing)")
 	// Daemon lifecycle commands.
-	rootCmd.AddCommand(buildStartCmd(&logLevel))
+	rootCmd.AddCommand(buildStartCmd())
 	rootCmd.AddCommand(buildStopCmd())
 	rootCmd.AddCommand(buildStatusCmd())
 	rootCmd.AddCommand(buildVersionCmd())
@@ -72,15 +58,19 @@ with a running daemon instance.`,
 
 // --- Daemon lifecycle commands ---
 
-func buildStartCmd(logLevel *string) *cobra.Command {
-	return &cobra.Command{
+func buildStartCmd() *cobra.Command {
+	var logLevel string
+	cmd := &cobra.Command{
 		Use:   "start",
 		Args:  cobra.NoArgs,
-		Short: "Start the daemon (default action)",
+		Short: "Start the daemon",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return startDaemon(*logLevel)
+			return startDaemon(logLevel)
 		},
 	}
+	cmd.Flags().StringVarP(&logLevel, "log-level", "l", "", "override log level (debug, info, warn, error)")
+	cmd.Flags().StringVar(&lockPath, "lock-path", "", "override PID lock file path (for testing)")
+	return cmd
 }
 
 func buildStopCmd() *cobra.Command {
