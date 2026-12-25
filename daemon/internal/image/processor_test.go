@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"waypaper-engine/daemon/internal/events"
+	"waypaper-engine/daemon/internal/store"
 	"waypaper-engine/daemon/internal/testutil"
 )
 
@@ -63,6 +64,63 @@ func TestProcessBatch_TranscodesAPreviewForTheVideoThatNeedsOne(t *testing.T) {
 	assert.Empty(t, created[1].PreviewPath)
 	assert.NotEmpty(t, created[0].Thumbnails)
 	assert.NotEmpty(t, created[1].Thumbnails)
+}
+
+func TestImportFile_AddsEachContentOnce(t *testing.T) {
+	dir, imagesDir := t.TempDir(), filepath.Join(t.TempDir(), "images")
+	write := func(name string, width int) string {
+		path := filepath.Join(dir, name)
+		file, err := os.Create(path)
+		require.NoError(t, err)
+		require.NoError(t, png.Encode(file, image.NewGray(image.Rect(0, 0, width, 10))))
+		require.NoError(t, file.Close())
+		return path
+	}
+	bus := events.NewBus()
+	thumbnailed := bus.Subscribe(events.GalleryChanged)
+	images := testutil.OpenTestDB(t).ImageStore()
+	p := NewProcessor(images, bus, imagesDir, t.TempDir())
+	importNew := func(path string) *store.Image {
+		img, err := p.ImportFile(context.Background(), path)
+		require.NoError(t, err)
+		select {
+		case <-thumbnailed:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the thumbnails never finished")
+		}
+		return img
+	}
+
+	first := importNew(write("a.png", 10))
+	copied, err := p.ImportFile(context.Background(), write("copy.png", 10))
+	require.NoError(t, err)
+	assert.Equal(t, first.ID, copied.ID)
+
+	assert.NotEqual(t, first.ID, importNew(write("a.png", 20)).ID, "the file changed")
+
+	require.NoError(t, os.Remove(first.Path))
+	assert.NotEqual(t, first.ID, importNew(filepath.Join(dir, "copy.png")).ID, "the gallery lost its copy")
+
+	stored, err := images.GetByID(context.Background(), first.ID)
+	require.NoError(t, err)
+	assert.NotEmpty(t, stored.Thumbnails)
+}
+
+func TestImportFile_RejectsWhatItCannotShow(t *testing.T) {
+	dir, imagesDir := t.TempDir(), filepath.Join(t.TempDir(), "images")
+	for _, name := range []string{"broken.png", "page.html"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("text"), 0o600))
+	}
+	p := NewProcessor(testutil.OpenTestDB(t).ImageStore(), events.NewBus(), imagesDir, t.TempDir())
+
+	for _, path := range []string{"relative.png", dir, filepath.Join(dir, "missing.png"),
+		filepath.Join(dir, "broken.png"), filepath.Join(dir, "page.html")} {
+		_, err := p.ImportFile(context.Background(), path)
+		assert.Error(t, err, path)
+	}
+	leftovers, err := os.ReadDir(imagesDir)
+	require.NoError(t, err)
+	assert.Empty(t, leftovers)
 }
 
 func TestProcessBatch_KeepsBothFilesWithTheSameName(t *testing.T) {

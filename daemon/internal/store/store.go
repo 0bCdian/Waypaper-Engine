@@ -50,6 +50,8 @@ type ImageQueryOpts struct {
 	SortOrder string
 	// Filter by media type: "image", "video", "gif". Empty = no filter.
 	MediaType string
+	// Checksum matches the exact content. Empty = no filter.
+	Checksum string
 	// Fuzzy search on name and tags. Empty = no search.
 	Search string
 	// Filter by tags (all must match). Empty = no filter.

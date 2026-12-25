@@ -14,10 +14,6 @@ import (
 	"waypaper-engine/daemon/internal/monitor"
 )
 
-// FileCropsDir holds the crops of files outside the gallery. The daemon empties it on
-// start, because no gallery image owns them.
-const FileCropsDir = "files"
-
 // Splitter handles splitting a single image across multiple monitors for extend mode.
 type Splitter struct {
 	outputDir string
@@ -66,17 +62,17 @@ func toLogical(mon monitor.Monitor) logicalMonitor {
 // The resulting split images are at logical resolution -- awww handles upscaling
 // to physical per-monitor via its resize mode.
 //
-// Results are cached per cacheKey in a subfolder with a cache.json that records
+// Results are cached per imageID in a subfolder with a cache.json that records
 // source file metadata (path, size, modification time) and monitor geometry.
 // The cache is only reused when BOTH the source file and monitor layout match,
 // which prevents stale fragments after a DB wipe and re-import where IDs get
 // reassigned to different images.
-func (s *Splitter) Split(sourcePath, cacheKey string, monitors []monitor.Monitor) (map[string]string, error) {
-	imageDir := filepath.Join(s.outputDir, "processed", cacheKey)
+func (s *Splitter) Split(sourcePath string, imageID int, monitors []monitor.Monitor) (map[string]string, error) {
+	imageDir := filepath.Join(s.outputDir, "processed", fmt.Sprintf("%d", imageID))
 
 	// Check for a valid cache before doing any image processing.
 	if cached, ok := s.loadCache(imageDir, sourcePath, monitors); ok {
-		slog.Debug("splitter: using cached split images", "cache_key", cacheKey)
+		slog.Debug("splitter: using cached split images", "image_id", imageID)
 		return cached, nil
 	}
 
@@ -129,7 +125,7 @@ func (s *Splitter) Split(sourcePath, cacheKey string, monitors []monitor.Monitor
 
 	// Persist cache metadata so subsequent calls can skip processing.
 	if err := s.saveCache(imageDir, sourcePath, monitors, result); err != nil {
-		slog.Warn("splitter: failed to save cache", "cache_key", cacheKey, "error", err)
+		slog.Warn("splitter: failed to save cache", "image_id", imageID, "error", err)
 	}
 
 	return result, nil

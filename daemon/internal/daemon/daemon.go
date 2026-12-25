@@ -170,7 +170,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 		Backends:  backendshandler.NewBackendHandler(opts.Registry, ctrl),
 		Wallpaper: wallpaperhandler.NewWallpaperHandler(
 			opts.DB.ImageStore(), opts.DB.HistoryStore(), opts.DB.MonitorStateStore(),
-			opts.Registry, monManager, splitter, bus, opts.Cfg,
+			opts.Registry, monManager, splitter, bus, opts.Cfg, processor.ImportFile,
 		),
 		Folders:      foldershandler.NewFolderHandler(opts.DB.FolderStore(), opts.DB.ImageStore(), bus, images.DeleteImages),
 		Themes:       themeshandler.NewThemesHandler(userThemesDir),
@@ -329,11 +329,6 @@ func initBackendAndRestore(ctx context.Context, opts Options, bus events.Bus, mo
 }
 
 func cleanStaleProcessedDir(ctx context.Context, imageStore store.ImageStore, imagesDir string) {
-	processedDir := filepath.Join(imagesDir, "processed")
-	if err := os.RemoveAll(filepath.Join(processedDir, image.FileCropsDir)); err != nil {
-		slog.Warn("clean processed: failed to remove crops of files outside the gallery", "error", err)
-	}
-
 	count, err := imageStore.Count(ctx)
 	if err != nil {
 		slog.Warn("clean processed: failed to count images", "error", err)
@@ -343,6 +338,7 @@ func cleanStaleProcessedDir(ctx context.Context, imageStore store.ImageStore, im
 		return
 	}
 
+	processedDir := filepath.Join(imagesDir, "processed")
 	if _, err := os.Stat(processedDir); os.IsNotExist(err) {
 		return
 	}

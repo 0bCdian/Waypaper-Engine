@@ -56,6 +56,8 @@ type Processor struct {
 
 	mu            sync.Mutex
 	activeBatches map[string]context.CancelFunc
+
+	importFileMu sync.Mutex // importing the same file twice at once would add it twice
 }
 
 // NewProcessor creates a new image Processor.
@@ -337,34 +339,20 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 		progressCounter++
 
 		if r.err != nil {
+			os.Remove(r.destPath)
 			errCount++
 			publishError(r.sourcePath, r.err.Error(), progressCounter)
 			continue
 		}
 
-		imgs, err := p.imageStore.Create(ctx, []store.Image{{
-			Name:       strings.TrimSuffix(r.name, r.ext),
-			Path:       r.destPath,
-			MediaType:  r.mediaType,
-			Duration:   r.duration,
-			Width:      r.width,
-			Height:     r.height,
-			Format:     r.format,
-			FileSize:   r.fileSize,
-			Checksum:   "sha256:" + r.checksum,
-			Tags:       []string{},
-			Colors:     r.colors,
-			ImportedAt: time.Now(),
-			SourcePath: r.sourcePath,
-			FolderID:   folderID,
-		}})
+		img, err := p.addToGallery(ctx, r, folderID)
 		if err != nil {
 			errCount++
 			publishError(r.sourcePath, err.Error(), progressCounter)
 			continue
 		}
 
-		created = append(created, imgs[0])
+		created = append(created, *img)
 		createdFrom = append(createdFrom, r)
 	}
 
@@ -389,27 +377,7 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 			}
 			img := &created[i]
 
-			if source := createdFrom[i]; source.needsBrowserPreview {
-				ppath, transErr := p.thumbnailer.WriteBrowserVideoPreview(img.Path, img.ID)
-				if transErr != nil {
-					slog.Warn("browser video preview transcode failed",
-						"image_id", img.ID, "codec", source.codec, "error", transErr)
-				} else {
-					img.PreviewPath = ppath
-					if _, upErr := p.imageStore.Update(tgctx, img.ID, map[string]any{"preview_path": ppath}); upErr != nil {
-						slog.Warn("persist video preview path failed", "image_id", img.ID, "error", upErr)
-					}
-				}
-			}
-
-			thumbnails, err := p.thumbnailer.Generate(img.Path, img.ID, img.MediaType, img.PreviewPath)
-			if err != nil {
-				slog.Warn("thumbnail generation failed, continuing without thumbnails",
-					"image_id", img.ID, "error", err)
-			} else {
-				img.Thumbnails = thumbnails
-				_, _ = p.imageStore.Update(ctx, img.ID, map[string]any{"thumbnails": thumbnails})
-			}
+			p.generatePreviews(ctx, img, createdFrom[i])
 
 			current := int(progress.Add(1))
 			p.bus.Publish(events.Event{
@@ -429,6 +397,121 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 	_ = tg.Wait()
 
 	return created, p.emitTerminal(ctx, batchID, total, len(created), errCount, startTime)
+}
+
+// ImportFile adds one file to the gallery and returns it, or returns the image that already
+// has the same content. Thumbnails follow in the background, so the caller can use the
+// image right away.
+func (p *Processor) ImportFile(ctx context.Context, path string) (*store.Image, error) {
+	p.importFileMu.Lock()
+	defer p.importFileMu.Unlock()
+
+	if !filepath.IsAbs(path) {
+		return nil, fmt.Errorf("%s is not an absolute path", path)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a file", path)
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	format, ok := supportedExtensions[ext]
+	if !ok {
+		return nil, fmt.Errorf("%s is not a supported image, GIF or video", path)
+	}
+
+	existing, err := p.findByContent(ctx, path)
+	if err != nil || existing != nil {
+		return existing, err
+	}
+
+	if err := os.MkdirAll(p.imagesDir, 0o755); err != nil {
+		return nil, fmt.Errorf("create images dir: %w", err)
+	}
+	r := p.preProcessOne(preProcessResult{sourcePath: path, name: filepath.Base(path), ext: ext, format: format})
+	if r.err != nil {
+		os.Remove(r.destPath)
+		return nil, r.err
+	}
+	img, err := p.addToGallery(ctx, r, nil)
+	if err != nil {
+		return nil, err
+	}
+	withPreviews := *img
+	go func() {
+		p.generatePreviews(context.WithoutCancel(ctx), &withPreviews, r)
+		p.bus.Publish(events.NewGalleryChanged("images"))
+	}()
+	return img, nil
+}
+
+func (p *Processor) findByContent(ctx context.Context, path string) (*store.Image, error) {
+	checksum, err := computeChecksum(path)
+	if err != nil {
+		return nil, fmt.Errorf("checksum: %w", err)
+	}
+	same, err := p.imageStore.GetAll(ctx, store.ImageQueryOpts{Checksum: "sha256:" + checksum})
+	if err != nil {
+		return nil, err
+	}
+	for i := range same.Data {
+		if _, err := os.Stat(same.Data[i].Path); err == nil {
+			return &same.Data[i], nil
+		}
+	}
+	return nil, nil
+}
+
+func (p *Processor) addToGallery(ctx context.Context, r preProcessResult, folderID *int) (*store.Image, error) {
+	created, err := p.imageStore.Create(ctx, []store.Image{{
+		Name:       strings.TrimSuffix(r.name, r.ext),
+		Path:       r.destPath,
+		MediaType:  r.mediaType,
+		Duration:   r.duration,
+		Width:      r.width,
+		Height:     r.height,
+		Format:     r.format,
+		FileSize:   r.fileSize,
+		Checksum:   "sha256:" + r.checksum,
+		Tags:       []string{},
+		Colors:     r.colors,
+		ImportedAt: time.Now(),
+		SourcePath: r.sourcePath,
+		FolderID:   folderID,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	return &created[0], nil
+}
+
+// generatePreviews writes the thumbnails, and a copy of the video that the app can play if
+// it can't play the original. It fills them in on img.
+func (p *Processor) generatePreviews(ctx context.Context, img *store.Image, source preProcessResult) {
+	if source.needsBrowserPreview {
+		path, err := p.thumbnailer.WriteBrowserVideoPreview(img.Path, img.ID)
+		if err != nil {
+			slog.Warn("browser video preview transcode failed",
+				"image_id", img.ID, "codec", source.codec, "error", err)
+		} else {
+			img.PreviewPath = path
+			if _, err := p.imageStore.Update(ctx, img.ID, map[string]any{"preview_path": path}); err != nil {
+				slog.Warn("persist video preview path failed", "image_id", img.ID, "error", err)
+			}
+		}
+	}
+
+	thumbnails, err := p.thumbnailer.Generate(img.Path, img.ID, img.MediaType, img.PreviewPath)
+	if err != nil {
+		slog.Warn("thumbnail generation failed, continuing without thumbnails", "image_id", img.ID, "error", err)
+		return
+	}
+	img.Thumbnails = thumbnails
+	if _, err := p.imageStore.Update(ctx, img.ID, map[string]any{"thumbnails": thumbnails}); err != nil {
+		slog.Warn("persist thumbnails failed", "image_id", img.ID, "error", err)
+	}
 }
 
 // emitTerminal publishes the final batch event (complete or cancelled) and images_updated.
@@ -534,16 +617,6 @@ func (p *Processor) preProcessOne(r preProcessResult) preProcessResult {
 	r.colors = colors
 
 	return r
-}
-
-// MediaTypeOf returns the media type of a file that can be imported on its own.
-func MediaTypeOf(path string) (string, error) {
-	ext := strings.ToLower(filepath.Ext(path))
-	format, ok := supportedExtensions[ext]
-	if !ok {
-		return "", fmt.Errorf("%s is not a supported image, GIF or video", path)
-	}
-	return mediaTypeForExt(ext, format), nil
 }
 
 func mediaTypeForExt(ext, format string) string {

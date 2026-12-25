@@ -198,7 +198,7 @@ Set a random wallpaper from the gallery
 waypaper-daemon set <file> [flags]
 ```
 
-Set an image, GIF or video file as the wallpaper, without adding it to the gallery
+Set an image, GIF or video file as the wallpaper, adding it to the gallery
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
