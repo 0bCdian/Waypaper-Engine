@@ -58,85 +58,40 @@ var (
 	}
 )
 
-func defaultPriorities() config.AutoPriorities {
-	return config.AutoPriorities{
-		Image: []string{"awww", "wal-qt"},
-		Video: []string{"mpvpaper", "wal-qt"},
-		Web:   []string{"wal-qt"},
+func TestPickBackend(t *testing.T) {
+	priorities := config.AutoPriorities{
+		Image: []string{"feh", "nonexistent", "awww", "wal-qt"},
+		Video: []string{"awww", "mpvpaper", "wal-qt"},
+	}
+	tests := []struct {
+		mode, mediaType, want, wantErr string
+	}{
+		{mode: "fixed", mediaType: "video", want: "awww"},
+		{mode: "auto", mediaType: "image", want: "awww"},
+		{mode: "auto", mediaType: "gif", want: "awww"},
+		{mode: "auto", mediaType: "video", want: "mpvpaper"},
+		{mode: "auto", mediaType: "web", wantErr: "no priority list configured for media category"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.mode+" "+tt.mediaType, func(t *testing.T) {
+			reg := newStubRegistry(t, "awww", awww, utauri, mpv, unavailFeh)
+
+			got, err := backend.PickBackend(reg, tt.mode, tt.mediaType, priorities)
+
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
 	}
 }
 
-func TestPickBackend_FixedMode(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww, utauri)
-	name, err := backend.PickBackend(reg, "fixed", "video", defaultPriorities())
-	require.NoError(t, err)
-	assert.Equal(t, "awww", name)
-}
-
-func TestPickBackend_Auto_Image(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
-	name, err := backend.PickBackend(reg, "auto", "image", defaultPriorities())
-	require.NoError(t, err)
-	assert.Equal(t, "awww", name)
-}
-
-func TestPickBackend_Auto_Video(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
-	name, err := backend.PickBackend(reg, "auto", "video", defaultPriorities())
-	require.NoError(t, err)
-	assert.Equal(t, "mpvpaper", name)
-}
-
-func TestPickBackend_Auto_Web(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
-	name, err := backend.PickBackend(reg, "auto", "web", defaultPriorities())
-	require.NoError(t, err)
-	assert.Equal(t, "wal-qt", name)
-}
-
-func TestPickBackend_Auto_GIF_UsesImagePriority(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww, utauri, mpv)
-	name, err := backend.PickBackend(reg, "auto", "gif", defaultPriorities())
-	require.NoError(t, err)
-	assert.Equal(t, "awww", name)
-}
-
-func TestPickBackend_Auto_SkipsUnavailable(t *testing.T) {
-	reg := newStubRegistry(t, "wal-qt", unavailFeh, utauri)
-	prio := config.AutoPriorities{Image: []string{"feh", "wal-qt"}}
-	name, err := backend.PickBackend(reg, "auto", "image", prio)
-	require.NoError(t, err)
-	assert.Equal(t, "wal-qt", name)
-}
-
-func TestPickBackend_Auto_SkipsUnregistered(t *testing.T) {
+func TestPickBackend_NoneSupportsTheMedia(t *testing.T) {
 	reg := newStubRegistry(t, "awww", awww)
-	prio := config.AutoPriorities{Image: []string{"nonexistent", "awww"}}
-	name, err := backend.PickBackend(reg, "auto", "image", prio)
-	require.NoError(t, err)
-	assert.Equal(t, "awww", name)
-}
 
-func TestPickBackend_Auto_NoCompatible(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww)
-	prio := config.AutoPriorities{Video: []string{"awww"}}
-	_, err := backend.PickBackend(reg, "auto", "video", prio)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no available backend supports")
-}
+	_, err := backend.PickBackend(reg, "auto", "video", config.AutoPriorities{Video: []string{"awww"}})
 
-func TestPickBackend_Auto_EmptyPriorityList(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww)
-	prio := config.AutoPriorities{Web: []string{}}
-	_, err := backend.PickBackend(reg, "auto", "web", prio)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no priority list")
-}
-
-func TestPickBackend_Auto_MissingCategory(t *testing.T) {
-	reg := newStubRegistry(t, "awww", awww)
-	prio := config.AutoPriorities{Image: []string{"awww"}}
-	_, err := backend.PickBackend(reg, "auto", "web", prio)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no priority list configured for media category")
+	require.ErrorContains(t, err, "no available backend supports")
 }

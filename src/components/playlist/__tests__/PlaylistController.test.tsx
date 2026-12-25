@@ -55,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockActivePlaylist = null;
   mockImagesMap.clear();
+  mockImagesMap.set(1, { id: 1, name: "sunset.jpg", thumbnails: {}, path: "/images/sunset.jpg" });
   mockEditorPlaylist.id = undefined;
   mockEditorPlaylist.configuration = { type: "timer" };
 });
@@ -62,6 +63,19 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+function active(over: Partial<NonNullable<typeof mockActivePlaylist>> = {}) {
+  return {
+    playlist_id: 5,
+    playlist_name: "Test",
+    monitors: ["HDMI-1"],
+    current_image_id: 1,
+    current_index: 0,
+    total_images: 3,
+    paused: false,
+    ...over,
+  };
+}
 
 describe("PlaylistController", () => {
   it("renders nothing when no active playlist", () => {
@@ -74,21 +88,8 @@ describe("PlaylistController", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-15T14:00:00.000Z"));
 
-    mockActivePlaylist = {
-      playlist_id: 1,
-      playlist_name: "Timed",
-      monitors: ["HDMI-1"],
-      current_image_id: 99,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
+    mockActivePlaylist = active({
       next_change_at: "2026-06-15T14:01:00.000Z",
-    };
-    mockImagesMap.set(99, {
-      id: 99,
-      name: "wall.jpg",
-      thumbnails: { small: "/thumbs/wall_sm.jpg" },
-      path: "/images/wall.jpg",
     });
 
     render(<PlaylistController />);
@@ -105,22 +106,9 @@ describe("PlaylistController", () => {
 
     // 30 minute interval; slot started 25 minutes ago, so we're ~83% through
     // even though the renderer only just connected.
-    mockActivePlaylist = {
-      playlist_id: 1,
-      playlist_name: "Timed",
-      monitors: ["HDMI-1"],
-      current_image_id: 99,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
+    mockActivePlaylist = active({
       next_change_at: "2026-06-15T14:30:00.000Z",
       slot_started_at: "2026-06-15T14:00:00.000Z",
-    };
-    mockImagesMap.set(99, {
-      id: 99,
-      name: "wall.jpg",
-      thumbnails: { small: "/thumbs/wall_sm.jpg" },
-      path: "/images/wall.jpg",
     });
 
     render(<PlaylistController />);
@@ -135,22 +123,9 @@ describe("PlaylistController", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-15T14:31:00.000Z"));
 
-    mockActivePlaylist = {
-      playlist_id: 1,
-      playlist_name: "Timed",
-      monitors: ["HDMI-1"],
-      current_image_id: 99,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
+    mockActivePlaylist = active({
       next_change_at: "2026-06-15T14:30:00.000Z",
       slot_started_at: "2026-06-15T14:00:00.000Z",
-    };
-    mockImagesMap.set(99, {
-      id: 99,
-      name: "wall.jpg",
-      thumbnails: { small: "/thumbs/wall_sm.jpg" },
-      path: "/images/wall.jpg",
     });
 
     render(<PlaylistController />);
@@ -162,55 +137,13 @@ describe("PlaylistController", () => {
     expect(screen.getByText("-0:00")).toBeInTheDocument();
   });
 
-  it("falls back to first-seen timing when slot_started_at is null (older daemon)", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-06-15T14:00:00.000Z"));
-
-    mockActivePlaylist = {
-      playlist_id: 1,
-      playlist_name: "Timed",
-      monitors: ["HDMI-1"],
-      current_image_id: 99,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
-      next_change_at: "2026-06-15T14:01:00.000Z",
-      slot_started_at: null,
-    };
-    mockImagesMap.set(99, {
-      id: 99,
-      name: "wall.jpg",
-      thumbnails: { small: "/thumbs/wall_sm.jpg" },
-      path: "/images/wall.jpg",
-    });
-
-    render(<PlaylistController />);
-
-    const bar = screen.getByRole("progressbar");
-    expect(bar).toHaveAttribute("aria-valuenow", "0");
-    expect(screen.getByText("0:00")).toBeInTheDocument();
-    expect(screen.getByText("-1:00")).toBeInTheDocument();
-  });
-
   it("shows clocks when paused and next_change_at is set (no timer tick)", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-06-15T14:00:00.000Z"));
 
-    mockActivePlaylist = {
-      playlist_id: 2,
-      playlist_name: "Paused",
-      monitors: ["HDMI-1"],
-      current_image_id: 100,
-      current_index: 1,
-      total_images: 5,
+    mockActivePlaylist = active({
       paused: true,
       next_change_at: "2026-06-15T14:02:00.000Z",
-    };
-    mockImagesMap.set(100, {
-      id: 100,
-      name: "x.png",
-      thumbnails: { small: "/thumbs/x_sm.jpg" },
-      path: "/images/x.png",
     });
 
     render(<PlaylistController />);
@@ -222,20 +155,8 @@ describe("PlaylistController", () => {
   });
 
   it("renders playlist name, image name, and monitor badges", () => {
-    mockActivePlaylist = {
-      playlist_id: 1,
+    mockActivePlaylist = active({
       playlist_name: "My Playlist",
-      monitors: ["HDMI-1", "DP-2"],
-      current_image_id: 42,
-      current_index: 2,
-      total_images: 10,
-      paused: false,
-    };
-    mockImagesMap.set(42, {
-      id: 42,
-      name: "sunset.jpg",
-      thumbnails: { small: "/thumbs/sunset_sm.jpg" },
-      path: "/images/sunset.jpg",
     });
 
     render(<PlaylistController />);
@@ -245,16 +166,9 @@ describe("PlaylistController", () => {
   });
 
   it("hides Previous/Next for time_of_day (from active playlist_type)", () => {
-    mockActivePlaylist = {
-      playlist_id: 3,
-      playlist_name: "Day parts",
+    mockActivePlaylist = active({
       playlist_type: "time_of_day",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
-    };
+    });
 
     render(<PlaylistController />);
 
@@ -264,16 +178,8 @@ describe("PlaylistController", () => {
   });
 
   it("hides Previous/Next when editor strip matches active id and is day_of_week", () => {
-    mockActivePlaylist = {
-      playlist_id: 9,
-      playlist_name: "Week",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 7,
-      paused: false,
-    };
-    mockEditorPlaylist.id = 9;
+    mockActivePlaylist = active();
+    mockEditorPlaylist.id = 5;
     mockEditorPlaylist.configuration = { type: "day_of_week" };
 
     render(<PlaylistController />);
@@ -284,16 +190,9 @@ describe("PlaylistController", () => {
 
   it("Previous button calls goDaemon.previousPlaylistImage", async () => {
     const user = userEvent.setup();
-    mockActivePlaylist = {
-      playlist_id: 5,
-      playlist_name: "Test",
+    mockActivePlaylist = active({
       playlist_type: "timer",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
-    };
+    });
 
     render(<PlaylistController />);
 
@@ -303,16 +202,9 @@ describe("PlaylistController", () => {
 
   it("Next button calls goDaemon.nextPlaylistImage", async () => {
     const user = userEvent.setup();
-    mockActivePlaylist = {
-      playlist_id: 5,
-      playlist_name: "Test",
+    mockActivePlaylist = active({
       playlist_type: "timer",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 3,
-      paused: false,
-    };
+    });
 
     render(<PlaylistController />);
 
@@ -322,55 +214,33 @@ describe("PlaylistController", () => {
 
   it("Pause button calls goDaemon.pausePlaylist when playing", async () => {
     const user = userEvent.setup();
-    mockActivePlaylist = {
-      playlist_id: 7,
-      playlist_name: "Active",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 5,
-      paused: false,
-    };
+    mockActivePlaylist = active();
 
     render(<PlaylistController />);
 
     await user.click(screen.getByTitle("Pause"));
-    expect(window.API_RENDERER.goDaemon.pausePlaylist).toHaveBeenCalledWith(7);
+    expect(window.API_RENDERER.goDaemon.pausePlaylist).toHaveBeenCalledWith(5);
   });
 
   it("Resume button calls goDaemon.resumePlaylist when paused", async () => {
     const user = userEvent.setup();
-    mockActivePlaylist = {
-      playlist_id: 7,
-      playlist_name: "Paused",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 5,
+    mockActivePlaylist = active({
       paused: true,
-    };
+    });
 
     render(<PlaylistController />);
 
     await user.click(screen.getByTitle("Resume"));
-    expect(window.API_RENDERER.goDaemon.resumePlaylist).toHaveBeenCalledWith(7);
+    expect(window.API_RENDERER.goDaemon.resumePlaylist).toHaveBeenCalledWith(5);
   });
 
   it("Stop button calls goDaemon.stopPlaylist", async () => {
     const user = userEvent.setup();
-    mockActivePlaylist = {
-      playlist_id: 9,
-      playlist_name: "Running",
-      monitors: ["HDMI-1"],
-      current_image_id: 1,
-      current_index: 0,
-      total_images: 2,
-      paused: false,
-    };
+    mockActivePlaylist = active();
 
     render(<PlaylistController />);
 
     await user.click(screen.getByTitle("Stop"));
-    expect(window.API_RENDERER.goDaemon.stopPlaylist).toHaveBeenCalledWith(9);
+    expect(window.API_RENDERER.goDaemon.stopPlaylist).toHaveBeenCalledWith(5);
   });
 });

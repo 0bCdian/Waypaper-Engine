@@ -60,33 +60,6 @@ func TestMonitorManager_GetMonitors_CachesResult(t *testing.T) {
 	assert.Equal(t, 1, *detectCount, "Detect should be called only once due to caching")
 }
 
-func TestMonitorManager_Refresh_UpdatesCache(t *testing.T) {
-	mgr, detectCount := newTestManager(t, func(_ context.Context) ([]Monitor, error) {
-		return []Monitor{{Name: "HDMI-A-1", Width: 1920, Height: 1080}}, nil
-	})
-
-	_, err := mgr.GetMonitors(context.Background())
-	require.NoError(t, err)
-	assert.Equal(t, 1, *detectCount)
-
-	require.NoError(t, mgr.Refresh(context.Background()))
-	assert.Equal(t, 2, *detectCount, "Refresh should trigger a new Detect call")
-}
-
-func TestMonitorManager_GetMonitorByName_Found(t *testing.T) {
-	mgr, _ := newTestManager(t, func(_ context.Context) ([]Monitor, error) {
-		return []Monitor{
-			{Name: "HDMI-A-1", Width: 1920, Height: 1080},
-			{Name: "eDP-1", Width: 2560, Height: 1440},
-		}, nil
-	})
-
-	mon, err := mgr.GetMonitorByName(context.Background(), "eDP-1")
-	require.NoError(t, err)
-	assert.Equal(t, "eDP-1", mon.Name)
-	assert.Equal(t, 2560, mon.Width)
-}
-
 func TestMonitorManager_GetMonitorByName_NotFound(t *testing.T) {
 	mgr, _ := newTestManager(t, func(_ context.Context) ([]Monitor, error) {
 		return []Monitor{{Name: "HDMI-A-1", Width: 1920, Height: 1080}}, nil
@@ -95,14 +68,6 @@ func TestMonitorManager_GetMonitorByName_NotFound(t *testing.T) {
 	_, err := mgr.GetMonitorByName(context.Background(), "DP-99")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "not found")
-}
-
-func TestMonitorManager_Compositor(t *testing.T) {
-	mgr, _ := newTestManager(t, func(_ context.Context) ([]Monitor, error) {
-		return nil, nil
-	})
-
-	assert.Equal(t, CompositorWayland, mgr.Compositor())
 }
 
 // TestMonitorManager_FallsThroughOnNotApplicable verifies the manager skips

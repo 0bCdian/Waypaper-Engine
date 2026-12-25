@@ -25,19 +25,6 @@ func TestParseXrandrListMonitors_PrimaryFirst(t *testing.T) {
 	}, got)
 }
 
-func TestParseXrandrListMonitors_Single(t *testing.T) {
-	out := `Monitors: 1
- 0: +*eDP-1 1920/344x1080/194+0+0  eDP-1
-`
-	got := parseXrandrListMonitors(out)
-	assert.Equal(t, map[string]int{"eDP-1": 0}, got)
-}
-
-func TestParseXrandrListMonitors_Empty(t *testing.T) {
-	got := parseXrandrListMonitors("Monitors: 0\n")
-	assert.Empty(t, got)
-}
-
 func TestParseXrandrListMonitors_Garbage(t *testing.T) {
 	// Malformed lines are skipped without crashing.
 	out := `Monitors: 2

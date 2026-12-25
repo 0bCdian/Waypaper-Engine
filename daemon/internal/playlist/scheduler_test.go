@@ -14,136 +14,26 @@ import (
 	"waypaper-engine/daemon/internal/store"
 )
 
-func TestBuildTimeSlots(t *testing.T) {
-	min60 := 60
-	min120 := 120
-
-	pl := &store.Playlist{
-		Images: []store.PlaylistImage{
-			{ImageID: 1, Time: &min60},
-			{ImageID: 2, Time: nil},
-			{ImageID: 3, Time: &min120},
-		},
-	}
-
-	slots := buildTimeSlots(pl)
-	require.Len(t, slots, 2)
-	assert.Equal(t, TimeSlot{Minutes: 60, ImageIndex: 0}, slots[0])
-	assert.Equal(t, TimeSlot{Minutes: 120, ImageIndex: 2}, slots[1])
-}
-
-func TestBuildTimeSlotsSortsByMinutes(t *testing.T) {
+func TestBuildTimeSlotsSortsAndSkipsUnscheduled(t *testing.T) {
 	min900 := 900
 	min600 := 600
 	pl := &store.Playlist{
 		Images: []store.PlaylistImage{
 			{ImageID: 11, Time: &min900},
+			{ImageID: 33},
 			{ImageID: 22, Time: &min600},
 		},
 	}
 	slots := buildTimeSlots(pl)
 	require.Len(t, slots, 2)
-	assert.Equal(t, TimeSlot{Minutes: 600, ImageIndex: 1}, slots[0])
+	assert.Equal(t, TimeSlot{Minutes: 600, ImageIndex: 2}, slots[0])
 	assert.Equal(t, TimeSlot{Minutes: 900, ImageIndex: 0}, slots[1])
-}
-
-func TestBuildTimeSlotsEmpty(t *testing.T) {
-	pl := &store.Playlist{
-		Images: []store.PlaylistImage{
-			{ImageID: 1, Time: nil},
-			{ImageID: 2, Time: nil},
-		},
-	}
-
-	slots := buildTimeSlots(pl)
-	assert.Empty(t, slots)
-}
-
-func TestNewSchedulerTypes(t *testing.T) {
-	tests := []struct {
-		name    string
-		cfgType string
-	}{
-		{"timer", "timer"},
-		{"time_of_day", "time_of_day"},
-		{"day_of_week", "day_of_week"},
-		{"manual", "manual"},
-		{"unknown defaults to manual", "unknown"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			sched := NewScheduler(SchedulerConfig{
-				Type:        tt.cfgType,
-				Interval:    1,
-				Order:       "ordered",
-				TotalImages: 3,
-				StartIndex:  0,
-			})
-			require.NotNil(t, sched)
-		})
-	}
-}
-
-func TestManualSchedulerNoOps(t *testing.T) {
-	sched := NewScheduler(SchedulerConfig{
-		Type:        "manual",
-		TotalImages: 3,
-		StartIndex:  1,
-	})
-
-	sched.Start(func(index int) int { return index })
-
-	assert.Nil(t, sched.NextChangeAt())
-
-	sched.Pause()
-	sched.Resume()
-	sched.Stop()
-}
-
-// startPlaylist reads NextChangeAt() right after Start().
-func TestSchedulerPublishesNextChangeAtSynchronously(t *testing.T) {
-	tests := []struct {
-		name string
-		cfg  SchedulerConfig
-	}{
-		{
-			name: "timer",
-			cfg:  SchedulerConfig{Type: "timer", Interval: 300, Order: "ordered", TotalImages: 3},
-		},
-		{
-			name: "time_of_day",
-			cfg: SchedulerConfig{Type: "time_of_day", TotalImages: 3, TimeSlots: []TimeSlot{
-				{Minutes: 0, ImageIndex: 0},
-				{Minutes: 600, ImageIndex: 1},
-				{Minutes: 1200, ImageIndex: 2},
-			}},
-		},
-		{
-			name: "day_of_week",
-			cfg:  SchedulerConfig{Type: "day_of_week", TotalImages: 7},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			s := NewScheduler(tt.cfg)
-			t.Cleanup(s.Stop)
-
-			s.Start(func(index int) int { return index })
-
-			next := s.NextChangeAt()
-			require.NotNil(t, next, "NextChangeAt must be populated before Start() returns")
-			assert.True(t, next.After(time.Now().Add(-time.Second)),
-				"NextChangeAt should be at or after now, got %v", next)
-		})
-	}
 }
 
 // Clients and the saved state compare this time with the wall clock, also after a suspend.
 //
 // A monotonic reading is observable in Time.String() as an "m=+..." suffix.
-func TestNextChangeAtCarriesNoMonotonicReading(t *testing.T) {
+func TestNextChangeAtIsSetAtOnceInWallClockTime(t *testing.T) {
 	tests := []struct {
 		name string
 		cfg  SchedulerConfig

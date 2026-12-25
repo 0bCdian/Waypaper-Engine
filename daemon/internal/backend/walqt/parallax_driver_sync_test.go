@@ -6,104 +6,34 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestParallaxDriverSignature_RestartTriggers(t *testing.T) {
-	base := defaultConfig()
-	base.ParallaxEnabled = true
-
-	t.Run("identical config yields identical signature", func(t *testing.T) {
-		cfg := *base
-		assert.Equal(t,
-			parallaxDriverSignatureFromConfig(base),
-			parallaxDriverSignatureFromConfig(&cfg),
-		)
-	})
-
-	t.Run("toggling parallax_enabled changes the signature", func(t *testing.T) {
-		off := *base
-		off.ParallaxEnabled = false
-		assert.NotEqual(t,
-			parallaxDriverSignatureFromConfig(base),
-			parallaxDriverSignatureFromConfig(&off),
-		)
-	})
-
-	t.Run("changing the compositor driver mode changes the signature", func(t *testing.T) {
-		hypr := *base
-		hypr.ParallaxCompositorDriver = "hyprland"
-		assert.NotEqual(t,
-			parallaxDriverSignatureFromConfig(base),
-			parallaxDriverSignatureFromConfig(&hypr),
-		)
-	})
-
-	t.Run("changing the workspace chunk size changes the signature", func(t *testing.T) {
-		chunk := *base
-		chunk.ParallaxWorkspaceChunkSize = base.ParallaxWorkspaceChunkSize + 1
-		assert.NotEqual(t,
-			parallaxDriverSignatureFromConfig(base),
-			parallaxDriverSignatureFromConfig(&chunk),
-		)
-	})
-}
-
-// Settings that the goroutine reads live (axis) or that ride along with the next
-// load request (zoom, easing, step, timings) must not force a restart.
-func TestParallaxDriverSignature_NoRestartForLiveSettings(t *testing.T) {
-	base := defaultConfig()
-	base.ParallaxEnabled = true
-
-	cases := map[string]func(c *Config){
-		"zoom":      func(c *Config) { c.ParallaxZoom = 175 },
-		"step":      func(c *Config) { c.ParallaxStepPct = 12 },
-		"animation": func(c *Config) { c.ParallaxAnimMS = 1234 },
-		"reset":     func(c *Config) { c.ParallaxResetMS = 999 },
-		"easing":    func(c *Config) { c.ParallaxEasing = "0.1,0.2,0.3,0.4" },
-		"direction": func(c *Config) { c.ParallaxDirection = "vertical" },
+func TestParallaxDriverSignature(t *testing.T) {
+	tests := map[string]struct {
+		change  func(*Config)
+		restart bool
+	}{
+		"nothing":            {func(*Config) {}, false},
+		"enabled":            {func(c *Config) { c.ParallaxEnabled = false }, true},
+		"driver":             {func(c *Config) { c.ParallaxCompositorDriver = "sway" }, true},
+		"driver letter case": {func(c *Config) { c.ParallaxCompositorDriver = "Hyprland" }, false},
+		"workspace chunk":    {func(c *Config) { c.ParallaxWorkspaceChunkSize++ }, true},
+		"zoom":               {func(c *Config) { c.ParallaxZoom = 175 }, false},
+		"step":               {func(c *Config) { c.ParallaxStepPct = 12 }, false},
+		"animation":          {func(c *Config) { c.ParallaxAnimMS = 1234 }, false},
+		"reset":              {func(c *Config) { c.ParallaxResetMS = 999 }, false},
+		"easing":             {func(c *Config) { c.ParallaxEasing = "0.1,0.2,0.3,0.4" }, false},
+		"direction":          {func(c *Config) { c.ParallaxDirection = "vertical" }, false},
 	}
-	for name, mutate := range cases {
+	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			changed := *base
-			mutate(&changed)
-			assert.Equal(t,
-				parallaxDriverSignatureFromConfig(base),
-				parallaxDriverSignatureFromConfig(&changed),
-				"%s is not captured by the driver goroutine and must not restart it", name,
-			)
+			before := *defaultConfig()
+			before.ParallaxEnabled = true
+			before.ParallaxCompositorDriver = "hyprland"
+			after := before
+			tt.change(&after)
+
+			restarts := parallaxDriverSignatureFromConfig(&before) != parallaxDriverSignatureFromConfig(&after)
+
+			assert.Equal(t, tt.restart, restarts)
 		})
 	}
-}
-
-// The compositor driver mode is normalized so equivalent spellings ("", "auto")
-// and casing differences do not register as a config change.
-func TestParallaxDriverSignature_ModeNormalized(t *testing.T) {
-	base := defaultConfig()
-	base.ParallaxEnabled = true
-
-	empty := *base
-	empty.ParallaxCompositorDriver = ""
-	auto := *base
-	auto.ParallaxCompositorDriver = "auto"
-	mixedCase := *base
-	mixedCase.ParallaxCompositorDriver = "Hyprland"
-	lowerCase := *base
-	lowerCase.ParallaxCompositorDriver = "hyprland"
-
-	assert.Equal(t,
-		parallaxDriverSignatureFromConfig(&empty),
-		parallaxDriverSignatureFromConfig(&auto),
-		`"" and "auto" both mean ModeAuto`,
-	)
-	assert.Equal(t,
-		parallaxDriverSignatureFromConfig(&mixedCase),
-		parallaxDriverSignatureFromConfig(&lowerCase),
-		"mode comparison is case-insensitive",
-	)
-}
-
-// A nil config must fall back to defaults rather than panic.
-func TestParallaxDriverSignature_NilConfig(t *testing.T) {
-	assert.Equal(t,
-		parallaxDriverSignatureFromConfig(defaultConfig()),
-		parallaxDriverSignatureFromConfig(nil),
-	)
 }

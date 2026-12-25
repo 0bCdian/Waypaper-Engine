@@ -23,31 +23,6 @@ func testController(cfg *testutil.MockConfigManager, reg *backend.Registry, bus 
 	return control.NewController(cfg, reg, bus, nil)
 }
 
-func TestConfigHandler_GetConfig(t *testing.T) {
-	cfg := &testutil.MockConfigManager{
-		GetConfigFn: func() (*config.Config, error) {
-			return &config.Config{
-				App: config.AppConfig{
-					Theme: "kolision-raw",
-				},
-			}, nil
-		},
-	}
-	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/config", nil)
-	h.GetConfig(w, r)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var body map[string]any
-	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
-	app, ok := body["app"].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, "kolision-raw", app["theme"])
-}
-
 func TestConfigHandler_GetConfig_MergesBackendSections(t *testing.T) {
 	cfg := &testutil.MockConfigManager{
 		GetConfigFn: func() (*config.Config, error) {

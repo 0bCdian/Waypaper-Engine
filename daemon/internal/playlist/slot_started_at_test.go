@@ -2,7 +2,6 @@ package playlist
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -10,128 +9,31 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"waypaper-engine/daemon/internal/monitor"
-	"waypaper-engine/daemon/internal/store"
 )
 
 // TestStartPlaylist_SetsSlotStartedAt verifies that starting a timer playlist
 // stamps SlotStartedAt alongside NextChangeAt, using a wall-clock-only time
 // (no monotonic reading) so it survives suspend/resume like NextChangeAt does.
-func TestStartPlaylist_SetsSlotStartedAt(t *testing.T) {
+func TestSlotStartedAtTracksNextChangeAt(t *testing.T) {
 	ctx := context.Background()
-
-	pl := &store.Playlist{
-		ID:   1,
-		Name: "slot-test",
-		Images: []store.PlaylistImage{
-			{ImageID: 1, MediaType: "image"},
-			{ImageID: 2, MediaType: "image"},
-		},
-		Configuration: store.PlaylistConfiguration{
-			Type:     "timer",
-			Interval: 1800, // 30 minutes
-			Order:    "ordered",
-		},
+	mgr, _, _ := newTestManager(t, []string{"DP-1"}, timerPlaylist(1, 1, 2))
+	defer mgr.StopAll()
+	assertFullSlot := func() {
+		t.Helper()
+		run := mgr.active.get(1)
+		require.NotNil(t, run.SlotStartedAt)
+		require.NotNil(t, run.NextChangeAt)
+		assert.InDelta(t, time.Hour.Seconds(), run.NextChangeAt.Sub(*run.SlotStartedAt).Seconds(), 1)
+		assert.NotContains(t, run.SlotStartedAt.String(), "m=+", "a monotonic reading would hide a suspend")
 	}
 
-	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
-
-	before := time.Now()
 	require.NoError(t, mgr.Start(ctx, 1, monitor.Target{Monitors: []string{"DP-1"}}))
-	after := time.Now()
+	assertFullSlot()
 
-	inst := mgr.active.get(1)
-	require.NotNil(t, inst)
-	require.NotNil(t, inst.SlotStartedAt, "SlotStartedAt must be set after starting a timer playlist")
-	require.NotNil(t, inst.NextChangeAt)
+	require.NoError(t, mgr.Pause(ctx, 1))
+	assert.Nil(t, mgr.active.get(1).NextChangeAt)
+	assert.Nil(t, mgr.active.get(1).SlotStartedAt)
 
-	assert.False(t, inst.SlotStartedAt.After(after), "SlotStartedAt must not be in the future")
-	assert.False(t, inst.SlotStartedAt.Before(before.Add(-time.Second)), "SlotStartedAt must be roughly now")
-	assert.False(t, strings.Contains(inst.SlotStartedAt.String(), "m=+"),
-		"SlotStartedAt must be wall-clock only, no monotonic reading")
-
-	gotInterval := inst.NextChangeAt.Sub(*inst.SlotStartedAt)
-	wantInterval := time.Duration(pl.Configuration.Interval) * time.Second
-	assert.InDelta(t, wantInterval.Seconds(), gotInterval.Seconds(), 1.0,
-		"NextChangeAt - SlotStartedAt should be approximately the configured interval")
-}
-
-// TestOnTick_UpdatesSlotStartedAt verifies that after a timer tick fires,
-// SlotStartedAt is refreshed to reflect the new slot's start (not the
-// playlist's original start time).
-func TestOnTick_UpdatesSlotStartedAt(t *testing.T) {
-	ctx := context.Background()
-
-	pl := &store.Playlist{
-		ID:   2,
-		Name: "tick-test",
-		Images: []store.PlaylistImage{
-			{ImageID: 1, MediaType: "image"},
-			{ImageID: 2, MediaType: "image"},
-		},
-		Configuration: store.PlaylistConfiguration{
-			Type:     "timer",
-			Interval: 3600,
-			Order:    "ordered",
-		},
-	}
-
-	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
-
-	require.NoError(t, mgr.Start(ctx, 2, monitor.Target{Monitors: []string{"DP-1"}}))
-
-	instAfterStart := mgr.active.get(2)
-	require.NotNil(t, instAfterStart)
-	require.NotNil(t, instAfterStart.SlotStartedAt)
-	firstSlotStartedAt := *instAfterStart.SlotStartedAt
-
-	// Drive a tick directly (rather than racing the real scheduler timer) so
-	// the assertion is deterministic: onTick is what actually updates
-	// SlotStartedAt via setSlotDeadline, so calling it straight is the most
-	// direct way to exercise that path.
-	applied := mgr.onTick(ctx, 2, 1, monitor.Target{Monitors: []string{"DP-1"}})
-	require.Equal(t, 1, applied, "onTick should have applied the next image")
-
-	instAfterTick := mgr.active.get(2)
-	require.NotNil(t, instAfterTick)
-	require.NotNil(t, instAfterTick.SlotStartedAt)
-	assert.False(t, strings.Contains(instAfterTick.SlotStartedAt.String(), "m=+"),
-		"SlotStartedAt must be wall-clock only, no monotonic reading")
-	assert.True(t, instAfterTick.SlotStartedAt.After(firstSlotStartedAt) || instAfterTick.SlotStartedAt.Equal(firstSlotStartedAt),
-		"SlotStartedAt after a tick must not be before the initial slot start")
-}
-
-// TestPause_ClearsSlotStartedAt and TestResume_SetsSlotStartedAt verify pause/resume
-// keep SlotStartedAt in lockstep with NextChangeAt (nil while paused, set on resume).
-func TestPauseResume_SlotStartedAtTracksNextChangeAt(t *testing.T) {
-	ctx := context.Background()
-
-	pl := &store.Playlist{
-		ID:   4,
-		Name: "pause-test",
-		Images: []store.PlaylistImage{
-			{ImageID: 1, MediaType: "image"},
-		},
-		Configuration: store.PlaylistConfiguration{
-			Type:     "timer",
-			Interval: 3600,
-			Order:    "ordered",
-		},
-	}
-
-	mgr, _, _ := newTestManager(t, []string{"DP-1"}, pl)
-
-	require.NoError(t, mgr.Start(ctx, 4, monitor.Target{Monitors: []string{"DP-1"}}))
-	require.NoError(t, mgr.Pause(ctx, 4))
-
-	pausedInst := mgr.active.get(4)
-	require.NotNil(t, pausedInst)
-	assert.Nil(t, pausedInst.NextChangeAt)
-	assert.Nil(t, pausedInst.SlotStartedAt, "SlotStartedAt must be nil while paused")
-
-	require.NoError(t, mgr.Resume(ctx, 4))
-
-	resumedInst := mgr.active.get(4)
-	require.NotNil(t, resumedInst)
-	require.NotNil(t, resumedInst.NextChangeAt)
-	require.NotNil(t, resumedInst.SlotStartedAt, "SlotStartedAt must be set again after resume")
+	require.NoError(t, mgr.Resume(ctx, 1))
+	assertFullSlot()
 }

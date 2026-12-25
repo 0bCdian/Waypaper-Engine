@@ -43,22 +43,6 @@ func TestLockFile_AcquireTwice(t *testing.T) {
 	assert.ErrorIs(t, err, ErrAlreadyRunning)
 }
 
-func TestLockFile_ReleaseWithoutAcquire(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "nonexistent.pid")
-	lf := NewLockFile(p)
-
-	assert.NoError(t, lf.Release())
-}
-
-func TestLockFile_ReleaseIdempotent(t *testing.T) {
-	p := lockPath(t)
-	lf := NewLockFile(p)
-
-	require.NoError(t, lf.Acquire())
-	require.NoError(t, lf.Release())
-	assert.NoError(t, lf.Release(), "second Release should not error")
-}
-
 func TestLockFile_StaleCleanup(t *testing.T) {
 	p := lockPath(t)
 

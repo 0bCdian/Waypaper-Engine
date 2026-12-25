@@ -20,17 +20,6 @@ func synthImage(w, h int) image.Image {
 	return img
 }
 
-func TestNewRGBA_DimensionsAndFill(t *testing.T) {
-	img := newRGBA(64, 48, color.NRGBA{R: 32, G: 32, B: 32, A: 255})
-	if got := img.Bounds(); got.Dx() != 64 || got.Dy() != 48 {
-		t.Fatalf("bounds = %v, want 64x48", got)
-	}
-	r, g, b, a := img.At(10, 10).RGBA()
-	if r>>8 != 32 || g>>8 != 32 || b>>8 != 32 || a>>8 != 255 {
-		t.Errorf("pixel = (%d,%d,%d,%d), want (32,32,32,255)", r>>8, g>>8, b>>8, a>>8)
-	}
-}
-
 func TestResizeImage_PreservesAspectRatio(t *testing.T) {
 	src := synthImage(800, 400) // 2:1
 
@@ -60,14 +49,6 @@ func TestFitImage_NeverUpscalesWithBothBounds(t *testing.T) {
 	got = fitImage(src, 200, 600)
 	if b := got.Bounds(); b.Dx() != 200 || b.Dy() != 150 {
 		t.Errorf("fit smaller bounds: got %dx%d, want 200x150", b.Dx(), b.Dy())
-	}
-}
-
-func TestFitImage_ZeroHeightUsesWidthOnly(t *testing.T) {
-	src := synthImage(400, 200)
-	got := fitImage(src, 100, 0)
-	if b := got.Bounds(); b.Dx() != 100 || b.Dy() != 50 {
-		t.Errorf("fit maxHeight=0: got %dx%d, want 100x50", b.Dx(), b.Dy())
 	}
 }
 

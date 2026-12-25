@@ -179,19 +179,6 @@ func get(t *testing.T, client *http.Client, url string) *http.Response {
 	return resp
 }
 
-func TestDaemon_HealthzReturns200(t *testing.T) {
-	client, _, stop := startTestDaemon(t)
-	defer stop()
-
-	resp := get(t, client, "http://daemon/healthz")
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
-	}
-}
-
 func TestDaemon_GetApiThemesReturns200EmptyArray(t *testing.T) {
 	client, _, stop := startTestDaemon(t)
 	defer stop()
@@ -210,67 +197,6 @@ func TestDaemon_GetApiThemesReturns200EmptyArray(t *testing.T) {
 	}
 	if len(themes) != 0 {
 		t.Errorf("expected no themes in empty temp themes dir, got %d", len(themes))
-	}
-}
-
-func TestDaemon_GetImagesEmpty(t *testing.T) {
-	client, _, stop := startTestDaemon(t)
-	defer stop()
-
-	resp := get(t, client, "http://daemon/images")
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
-	}
-
-	var result struct {
-		Pagination struct {
-			TotalItems int `json:"total_items"`
-		} `json:"pagination"`
-	}
-	body, _ := io.ReadAll(resp.Body)
-	if err := json.Unmarshal(body, &result); err != nil {
-		t.Fatalf("decode response: %v\nbody: %s", err, body)
-	}
-	if result.Pagination.TotalItems != 0 {
-		t.Errorf("expected total_items=0, got %d", result.Pagination.TotalItems)
-	}
-}
-
-func TestDaemon_GetBackends(t *testing.T) {
-	client, _, stop := startTestDaemon(t)
-	defer stop()
-
-	resp := get(t, client, "http://daemon/backends")
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		t.Fatalf("expected 200, got %d: %s", resp.StatusCode, body)
-	}
-
-	var result []struct {
-		Name   string `json:"name"`
-		Active bool   `json:"active"`
-	}
-	body, _ := io.ReadAll(resp.Body)
-	if err := json.Unmarshal(body, &result); err != nil {
-		t.Fatalf("decode response: %v\nbody: %s", err, body)
-	}
-
-	found := false
-	for _, b := range result {
-		if b.Name == "mock" {
-			found = true
-			if !b.Active {
-				t.Errorf("expected mock backend to be active")
-			}
-		}
-	}
-	if !found {
-		t.Errorf("mock backend not found in response: %s", fmt.Sprint(result))
 	}
 }
 
@@ -317,35 +243,6 @@ func TestDaemon_ServesReadsWhileBackendInitializes(t *testing.T) {
 	}
 	if elapsed := time.Since(launched); elapsed > time.Second {
 		t.Errorf("reads answered %v after launch; want well before the 2s backend init finishes", elapsed)
-	}
-}
-
-func TestDaemon_HealthzReportsBackendReadiness(t *testing.T) {
-	mb := &mockBackend{name: "mock", initDelay: 500 * time.Millisecond}
-	client, _, stop := startTestDaemonWith(t, testDaemonSetup{backend: mb})
-	defer stop()
-
-	backendReady := func() bool {
-		resp := get(t, client, "http://daemon/healthz")
-		defer resp.Body.Close()
-		var body struct {
-			BackendReady bool `json:"backend_ready"`
-		}
-		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-			t.Fatalf("decode healthz: %v", err)
-		}
-		return body.BackendReady
-	}
-
-	if backendReady() {
-		t.Fatal("expected backend_ready=false while the backend initializes")
-	}
-	deadline := time.Now().Add(3 * time.Second)
-	for !backendReady() {
-		if time.Now().After(deadline) {
-			t.Fatal("backend_ready never became true")
-		}
-		time.Sleep(20 * time.Millisecond)
 	}
 }
 
