@@ -6,7 +6,7 @@ The GUI, the `waypaper-daemon` CLI and your scripts all use the same JSON API, s
 SOCK="$XDG_RUNTIME_DIR/waypaper-engine.sock"
 curl -sS --unix-socket "$SOCK" http://localhost/wallpaper/current
 curl -sS --unix-socket "$SOCK" -X POST http://localhost/wallpaper/random \
-  -H 'Content-Type: application/json' -d '{"monitor":"*"}'
+  -H 'Content-Type: application/json' -d '{"mode":"clone"}'
 ```
 
 Bodies are JSON except thumbnails, raw files and the event stream. Lists take `page` (from 1) and `per_page` (default 50, max 200). Response fields: [`daemon-go-types.generated.ts`](https://github.com/0bCdian/Waypaper-Engine/blob/main/electron/daemon-go-types.generated.ts).
@@ -43,7 +43,7 @@ Failures return a non-2xx status and:
 | POST | `/images/import-web` | Import an HTML wallpaper folder. Body: `path`, optional `folder_id`. |
 | DELETE | `/images` | Body: `ids` (list). Returns `deleted` count. |
 | GET | `/images/tags` | Distinct tag list. |
-| GET | `/images/history` | Apply history. Query: `monitor`, `limit`, `since_id`. |
+| GET | `/images/history` | Apply history. Query: `limit` (default 50). |
 | DELETE | `/images/history` | Clear history. |
 | POST | `/images/cancel-import` | Cancel a running import by `batch_id`. |
 | GET | `/images/{id}` | One image. |
@@ -56,8 +56,8 @@ Failures return a non-2xx status and:
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/wallpaper/current` | Current wallpaper per monitor, for connected monitors on the active backend. |
-| POST | `/wallpaper/set` | Body: `image_id`, or `path` for a file outside the gallery (absolute; image, GIF or video), `monitor` or `monitors`, `mode` (`individual`, `clone`, `extend`). |
-| POST | `/wallpaper/random` | Optional body: `monitor` (default `*`), `monitors` (a list, overrides `monitor`), `mode` (default `individual`). |
+| POST | `/wallpaper/set` | Body: `image_id`, or `path` for a file outside the gallery (absolute; image, GIF or video), `monitors` (list, default all connected), `mode` (`individual`, `clone`, `extend`). |
+| POST | `/wallpaper/random` | Optional body: `monitors` and `mode`, as above. |
 | POST | `/wallpaper/history/previous`, `/wallpaper/history/next` | Step back or forward through history without logging the replay. `404` at either end. |
 
 ### Playlists

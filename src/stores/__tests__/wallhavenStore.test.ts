@@ -51,7 +51,7 @@ describe("wallhavenStore downloads", () => {
 
       if (path === "downloadSelected") await w.getState().downloadSelected();
       else if (path === "downloadToGallery") await w.getState().downloadToGallery(wp("a"));
-      else await w.getState().downloadImportAndSet(wp("a"), "*", "individual");
+      else await w.getState().downloadImportAndSet(wp("a"), "individual");
 
       expect(w.getState().downloadedIds.has("a")).toBe(true);
     },

@@ -10,7 +10,7 @@ import type { Monitor, MonitorMode } from "../../electron/daemon-go-types";
  */
 export function buildWallpaperSubmenu(
   monitors: Monitor[],
-  onSet: (monitor: string, mode: MonitorMode) => void,
+  onSet: (mode: MonitorMode, monitors?: string[]) => void,
   prefixItems?: MenuItem[],
   options?: { allowExtend?: boolean },
 ): MenuItem[] {
@@ -25,13 +25,13 @@ export function buildWallpaperSubmenu(
     {
       type: "action",
       label: "Clone to all displays",
-      onClick: () => onSet("*", "clone"),
+      onClick: () => onSet("clone"),
     },
     {
       type: "action",
       label: "Stretch across displays",
       disabled: !allowExtend,
-      onClick: () => onSet("*", "extend"),
+      onClick: () => onSet("extend"),
     },
   );
 
@@ -41,7 +41,7 @@ export function buildWallpaperSubmenu(
       items.push({
         type: "action",
         label: monitor.name,
-        onClick: () => onSet(monitor.name, "individual"),
+        onClick: () => onSet("individual", [monitor.name]),
       });
     }
   }

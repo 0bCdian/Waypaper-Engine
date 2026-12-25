@@ -647,11 +647,10 @@ function WallhavenPage() {
                         useToastStore.getState().addToast("Added to gallery", "success", 3000);
                       }
                     }}
-                    onSet={(monitor, mode) => void downloadImportAndSet(wp, monitor, mode)}
+                    onSet={(mode, onMonitors) => void downloadImportAndSet(wp, mode, onMonitors)}
                     onApply={() => {
                       void downloadImportAndSet(
                         wp,
-                        "*",
                         monitorSelection.mode,
                         monitorSelection.selectedMonitors,
                       );
@@ -741,7 +740,9 @@ function WallhavenPage() {
               useToastStore.getState().addToast("Added to gallery", "success", 3000);
             }
           }}
-          onSet={(monitor, mode) => void downloadImportAndSet(selectedWallpaper, monitor, mode)}
+          onSet={(mode, onMonitors) =>
+            void downloadImportAndSet(selectedWallpaper, mode, onMonitors)
+          }
           onTagClick={(tagName) => {
             const current = useWallhavenStore.getState().filters.query;
             const token = `#${tagName}`;
@@ -843,14 +844,14 @@ function DownloadIcon() {
 function useSetButton(
   monitors: Monitor[],
   { selectedMonitors, mode }: MonitorSelection,
-  onSet: (monitor: string, mode: MonitorMode) => void,
+  onSet: (mode: MonitorMode, monitors?: string[]) => void,
 ) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
   const press = () => {
     const only = selectedMonitors.length === 1 ? selectedMonitors[0] : undefined;
-    if (only !== undefined || monitors.length <= 1) onSet(only ?? "*", mode);
+    if (only !== undefined || monitors.length <= 1) onSet(mode, only === undefined ? [] : [only]);
     else setIsOpen((open) => !open);
   };
   return { buttonRef, isOpen, press, close };
@@ -865,7 +866,7 @@ function SetPopover({
 }: {
   monitors: Monitor[];
   anchorRef: React.RefObject<HTMLButtonElement | null>;
-  onSet: (monitor: string, mode: MonitorMode) => void;
+  onSet: (mode: MonitorMode, monitors?: string[]) => void;
   onClose: () => void;
 }) {
   return (
@@ -879,7 +880,7 @@ function SetPopover({
         type="button"
         className="w-full text-left px-3 py-1.5 hover:bg-base-200 transition-colors"
         onClick={() => {
-          onSet("*", "clone");
+          onSet("clone");
           onClose();
         }}
       >
@@ -889,7 +890,7 @@ function SetPopover({
         type="button"
         className="w-full text-left px-3 py-1.5 hover:bg-base-200 transition-colors"
         onClick={() => {
-          onSet("*", "extend");
+          onSet("extend");
           onClose();
         }}
       >
@@ -904,7 +905,7 @@ function SetPopover({
           type="button"
           className="w-full text-left px-3 py-1.5 hover:bg-base-200 transition-colors"
           onClick={() => {
-            onSet(m.name, "individual");
+            onSet("individual", [m.name]);
             onClose();
           }}
         >
@@ -990,7 +991,7 @@ function WallhavenCard({
   onToggleSelection: () => void;
   onOpenDetail: () => void;
   onDownload: () => void;
-  onSet: (monitor: string, mode: MonitorMode) => void;
+  onSet: (mode: MonitorMode, monitors?: string[]) => void;
   onApply: () => void;
 }) {
   const openMenu = useContextMenuStore((s) => s.open);
@@ -1209,7 +1210,7 @@ function WallhavenDetailModal({
   largestMonitor: Monitor | null;
   onClose: () => void;
   onDownload: () => void;
-  onSet: (monitor: string, mode: MonitorMode) => void;
+  onSet: (mode: MonitorMode, monitors?: string[]) => void;
   onTagClick: (tagName: string) => void;
 }) {
   const [showAllTags, setShowAllTags] = useState(false);

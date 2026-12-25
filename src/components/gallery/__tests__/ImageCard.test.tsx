@@ -170,12 +170,9 @@ describe("ImageCard", () => {
     });
     fireEvent.doubleClick(btn);
 
-    expect(window.API_RENDERER.goDaemon.setWallpaper).toHaveBeenCalledWith(
-      1,
-      undefined,
-      "individual",
-      ["HDMI-A-1"],
-    );
+    expect(window.API_RENDERER.goDaemon.setWallpaper).toHaveBeenCalledWith(1, "individual", [
+      "HDMI-A-1",
+    ]);
   });
 
   it("click and right-click select only this image, the checkbox does not", () => {

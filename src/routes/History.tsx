@@ -83,7 +83,7 @@ function HistoryEntry({
     if (applying) return;
     setApplying(true);
     void daemonClient
-      .setWallpaper(entry.image_id, undefined, entry.mode, entry.monitors)
+      .setWallpaper(entry.image_id, entry.mode, entry.monitors)
       .then(() => useToastStore.getState().addToast("Wallpaper applied", "success", 2000))
       .catch(notifyWallpaperApplyFailed)
       .finally(() => setApplying(false));

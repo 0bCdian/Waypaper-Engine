@@ -30,9 +30,9 @@ export function buildHistoryEntryMenuItems(
       label: `Set "${entry.image_name}"`,
       children: buildWallpaperSubmenu(
         monitors,
-        (monitor, mode) => {
+        (mode, onMonitors) => {
           void daemonClient
-            .setWallpaper(entry.image_id, monitor, mode)
+            .setWallpaper(entry.image_id, mode, onMonitors)
             .catch(notifyWallpaperApplyFailed);
         },
         [
@@ -41,7 +41,7 @@ export function buildHistoryEntryMenuItems(
             label: `Restore original (${modeLabel} on ${monitorsLabel})`,
             onClick: () => {
               void daemonClient
-                .setWallpaper(entry.image_id, undefined, entry.mode, entry.monitors)
+                .setWallpaper(entry.image_id, entry.mode, entry.monitors)
                 .catch(notifyWallpaperApplyFailed);
             },
           },

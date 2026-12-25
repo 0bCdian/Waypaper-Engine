@@ -377,7 +377,6 @@ function PlaylistTrack() {
               type="button"
               onClick={() => {
                 daemonClient.setRandomWallpaper(
-                  undefined,
                   monitorSelection.mode,
                   monitorSelection.selectedMonitors,
                 );

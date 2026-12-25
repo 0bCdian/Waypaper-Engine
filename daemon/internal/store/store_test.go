@@ -339,7 +339,7 @@ func TestHistoryStore_AppendAndGetRecent(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	entries, err := hs.GetRecent(ctx, store.HistoryQueryOpts{Limit: 50})
+	entries, err := hs.GetRecent(ctx, 50)
 	require.NoError(t, err)
 	require.Len(t, entries, 3)
 
@@ -347,7 +347,7 @@ func TestHistoryStore_AppendAndGetRecent(t *testing.T) {
 	assert.Greater(t, entries[0].ID, entries[1].ID)
 	assert.Greater(t, entries[1].ID, entries[2].ID)
 
-	limited, err := hs.GetRecent(ctx, store.HistoryQueryOpts{Limit: 2})
+	limited, err := hs.GetRecent(ctx, 2)
 	require.NoError(t, err)
 	assert.Equal(t, entries[:2], limited)
 }
@@ -366,29 +366,11 @@ func TestHistoryStore_DeleteUpTo_KeepsNewest(t *testing.T) {
 
 	require.NoError(t, hs.DeleteUpTo(ctx, last.ID-2))
 
-	entries, err := hs.GetRecent(ctx, store.HistoryQueryOpts{Limit: 10})
+	entries, err := hs.GetRecent(ctx, 10)
 	require.NoError(t, err)
 	require.Len(t, entries, 2)
 	assert.Equal(t, last.ID, entries[0].ID)
 	assert.Equal(t, last.ID-1, entries[1].ID)
-}
-
-func TestHistoryStore_GetRecent_MonitorFilter(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	hs := db.HistoryStore()
-	ctx := context.Background()
-
-	_, err := hs.Append(ctx, newHistoryEntry(1, []string{"HDMI-A-1"}))
-	require.NoError(t, err)
-	_, err = hs.Append(ctx, newHistoryEntry(2, []string{"DP-1"}))
-	require.NoError(t, err)
-	_, err = hs.Append(ctx, newHistoryEntry(3, []string{"HDMI-A-1"}))
-	require.NoError(t, err)
-
-	entries, err := hs.GetRecent(ctx, store.HistoryQueryOpts{Limit: 50, Monitor: "DP-1"})
-	require.NoError(t, err)
-	require.Len(t, entries, 1)
-	assert.Equal(t, 2, entries[0].ImageID)
 }
 
 func TestHistoryStore_Clear(t *testing.T) {
@@ -404,7 +386,7 @@ func TestHistoryStore_Clear(t *testing.T) {
 	err := hs.Clear(ctx)
 	require.NoError(t, err)
 
-	entries, err := hs.GetRecent(ctx, store.HistoryQueryOpts{})
+	entries, err := hs.GetRecent(ctx, 50)
 	require.NoError(t, err)
 	assert.Empty(t, entries)
 }

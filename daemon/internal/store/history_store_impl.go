@@ -40,26 +40,8 @@ func (s *historyStore) Append(_ context.Context, entry ImageHistoryEntry) (*Imag
 	return &entry, nil
 }
 
-func (s *historyStore) GetRecent(_ context.Context, opts HistoryQueryOpts) ([]ImageHistoryEntry, error) {
-	if opts.Limit < 1 {
-		opts.Limit = 50
-	}
-
-	var criteria query.Criteria
-
-	if opts.Monitor != "" {
-		criteria = ChainAnd(criteria, query.Field("monitors").Contains(opts.Monitor))
-	}
-
-	if opts.SinceID > 0 {
-		criteria = ChainAnd(criteria, query.Field("id").Gt(opts.SinceID))
-	}
-
-	q := query.NewQuery(CollectionHistory)
-	if criteria != nil {
-		q = q.Where(criteria)
-	}
-	q = q.Sort(query.SortOption{Field: "id", Direction: -1}).Limit(opts.Limit)
+func (s *historyStore) GetRecent(_ context.Context, limit int) ([]ImageHistoryEntry, error) {
+	q := query.NewQuery(CollectionHistory).Sort(query.SortOption{Field: "id", Direction: -1}).Limit(limit)
 
 	docs, err := s.db.FindAll(q)
 	if err != nil {

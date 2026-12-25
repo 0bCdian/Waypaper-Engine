@@ -36,7 +36,7 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 			logged = append(logged, entry.Source.Type)
 			return &entry, nil
 		},
-		GetRecentFn: func(context.Context, store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error) {
+		GetRecentFn: func(context.Context, int) ([]store.ImageHistoryEntry, error) {
 			return []store.ImageHistoryEntry{
 				{ID: 2, ImageID: 1, Monitors: []string{"A"}, Mode: "individual"},
 				{ID: 1, ImageID: 1, Monitors: []string{"B"}, Mode: "clone"},
@@ -77,14 +77,14 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 		logged   []string
 		response SetWallpaperResponse
 	}{
-		{"set", h.Set, `{"image_id":1,"monitor":"A"}`, []string{"A"}, []string{"manual"},
-			SetWallpaperResponse{Status: "set", ImageID: 1, Monitor: "A", Mode: monitor.ModeIndividual}},
+		{"set", h.Set, `{"image_id":1,"monitors":["A"]}`, []string{"A"}, []string{"manual"},
+			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
 		{"set a file", h.Set, fmt.Sprintf(`{"path":%q}`, file), []string{"A", "B"}, nil,
 			SetWallpaperResponse{Status: "set", Mode: monitor.ModeIndividual}},
 		{"random", h.Random, `{"monitors":["A","B"]}`, []string{"A", "B"}, []string{"random"},
-			SetWallpaperResponse{Status: "set", ImageID: 1, Monitor: "*", Mode: monitor.ModeIndividual}},
+			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
 		{"previous", h.HistoryPrevious, ``, []string{"B"}, nil,
-			SetWallpaperResponse{Status: "set", ImageID: 1, Monitor: "B", Mode: monitor.ModeClone}},
+			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeClone}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

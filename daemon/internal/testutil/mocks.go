@@ -209,7 +209,7 @@ func (m *MockPlaylistStore) Delete(ctx context.Context, id int) error {
 
 type MockHistoryStore struct {
 	AppendFn    func(ctx context.Context, entry store.ImageHistoryEntry) (*store.ImageHistoryEntry, error)
-	GetRecentFn func(ctx context.Context, opts store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error)
+	GetRecentFn func(ctx context.Context, limit int) ([]store.ImageHistoryEntry, error)
 }
 
 func (m *MockHistoryStore) DeleteUpTo(ctx context.Context, maxID int) error {
@@ -223,9 +223,9 @@ func (m *MockHistoryStore) Append(ctx context.Context, entry store.ImageHistoryE
 	return nil, nil
 }
 
-func (m *MockHistoryStore) GetRecent(ctx context.Context, opts store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error) {
+func (m *MockHistoryStore) GetRecent(ctx context.Context, limit int) ([]store.ImageHistoryEntry, error) {
 	if m.GetRecentFn != nil {
-		return m.GetRecentFn(ctx, opts)
+		return m.GetRecentFn(ctx, limit)
 	}
 	return nil, nil
 }
