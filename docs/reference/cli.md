@@ -1,13 +1,13 @@
 # CLI reference
 
-`waypaper-daemon` with no subcommand runs the daemon. Subcommands talk to a running daemon over its Unix socket. The global `--json` flag prints raw JSON for scripting.
+`waypaper-daemon` with no subcommand runs the daemon. Subcommands talk to a running daemon over its Unix socket. Actions print nothing when they succeed. The global `--json` flag prints JSON for scripting.
 
 ## Global flags
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
 | `--config` | `-c` |  | config file path (default: $XDG_CONFIG_HOME/waypaper-engine/config.toml) |
-| `--json` |  | `false` | output raw compact JSON (for scripting) |
+| `--json` |  | `false` | print the daemon's JSON reply (for scripting) |
 | `--lock-path` |  |  | override PID lock file path (for testing) |
 | `--log-level` | `-l` |  | override log level (debug, info, warn, error) |
 
@@ -17,15 +17,15 @@
 waypaper-daemon backends
 ```
 
-List and manage wallpaper backends
+List wallpaper backends
 
 ## waypaper-daemon backends activate
 
 ```sh
-waypaper-daemon backends activate [name]
+waypaper-daemon backends activate <name>
 ```
 
-Activate a wallpaper backend (e.g. awww, feh, hyprpaper)
+Switch to another wallpaper backend
 
 ## waypaper-daemon config
 
@@ -33,26 +33,32 @@ Activate a wallpaper backend (e.g. awww, feh, hyprpaper)
 waypaper-daemon config
 ```
 
-View and manage daemon configuration
+Read and change settings
 
 ## waypaper-daemon config get
 
 ```sh
-waypaper-daemon config get [section]
+waypaper-daemon config get [key]
 ```
 
-Get a specific config section (e.g. daemon, app, monitors)
+Print a setting, a section or the whole config
+
+```sh
+waypaper-daemon config get app.theme
+```
 
 ## waypaper-daemon config set
 
 ```sh
-waypaper-daemon config set [section] [json-body]
+waypaper-daemon config set <key> <value>
 ```
 
-Patch a config section with a raw JSON object.
+Change a setting
 
-Example:
-  waypaper-daemon config set daemon '{"log_level":"debug"}'
+```sh
+waypaper-daemon config set app.theme nord
+waypaper-daemon config set backend.awww.resize fit
+```
 
 ## waypaper-daemon events
 
@@ -80,7 +86,7 @@ List connected monitors
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
-| `--direct` |  | `false` | query monitor providers in-process instead of via the daemon socket (diagnostic) |
+| `--direct` |  | `false` | detect monitors without the daemon (for bug reports) |
 
 ## waypaper-daemon next
 
@@ -215,7 +221,7 @@ Start the daemon (default action)
 waypaper-daemon status
 ```
 
-Show daemon status and info
+Show the daemon, the current wallpapers and the running playlists
 
 ## waypaper-daemon stop
 

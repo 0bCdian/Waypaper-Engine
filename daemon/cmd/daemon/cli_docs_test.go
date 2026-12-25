@@ -38,7 +38,7 @@ func flagTable(b *strings.Builder, fs *pflag.FlagSet) {
 func renderCLIDocs(root *cobra.Command) string {
 	var b strings.Builder
 	b.WriteString("# CLI reference\n\n")
-	b.WriteString("`waypaper-daemon` with no subcommand runs the daemon. Subcommands talk to a running daemon over its Unix socket. The global `--json` flag prints raw JSON for scripting.\n\n")
+	b.WriteString("`waypaper-daemon` with no subcommand runs the daemon. Subcommands talk to a running daemon over its Unix socket. Actions print nothing when they succeed. The global `--json` flag prints JSON for scripting.\n\n")
 	b.WriteString("## Global flags\n\n")
 	flagTable(&b, root.PersistentFlags())
 
@@ -51,6 +51,9 @@ func renderCLIDocs(root *cobra.Command) string {
 				desc = c.Long
 			}
 			fmt.Fprintf(&b, "## %s\n\n```sh\n%s\n```\n\n%s\n\n", c.CommandPath(), c.UseLine(), desc)
+			if c.Example != "" {
+				fmt.Fprintf(&b, "```sh\n%s\n```\n\n", strings.ReplaceAll(strings.TrimSpace(c.Example), "\n  ", "\n"))
+			}
 			if len(c.Aliases) > 0 {
 				b.WriteString("Aliases: `" + strings.Join(c.Aliases, "`, `") + "`\n\n")
 			}

@@ -3,8 +3,8 @@
 Find your symptom, apply the fix. These three commands answer most questions:
 
 ```sh
-waypaper-daemon status      # daemon alive? version, pid, uptime
-waypaper-daemon backends    # every backend and whether it's available
+waypaper-daemon status      # daemon alive? wallpapers and playlists
+waypaper-daemon backends    # every backend and whether it's installed
 waypaper-daemon monitors    # what the daemon thinks your monitors are
 ```
 
@@ -24,9 +24,9 @@ rm -f "$XDG_RUNTIME_DIR/waypaper-engine.pid"
 
 You can also restart the daemon from **Settings, Daemon**.
 
-## `waypaper-daemon status` says the daemon isn't reachable
+## `waypaper-daemon status` says the daemon is not running
 
-- The daemon isn't running. Start it with `waypaper-daemon start`, the app, or `systemctl --user start waypaper-daemon.service`.
+- Start it with `waypaper-daemon start`, the app, or `systemctl --user start waypaper-daemon.service`.
 - `$XDG_RUNTIME_DIR` isn't set in your shell. A normal login session sets it; a bare `su` or some containers don't.
 - You changed `socket_path` while the daemon was running. It keeps the old socket until it restarts: set the old path back, run `waypaper-daemon stop`, then change it again.
 
@@ -40,7 +40,7 @@ Install a backend (`awww`, `hyprpaper`, `swaybg`, `mpvpaper`, `feh` or `wal-qt`)
 
 ## A backend shows as unavailable, or the wallpaper never changes
 
-`"available": false` in `waypaper-daemon backends` means the binary isn't on the `PATH` **the daemon** sees. A daemon started from systemd or a compositor autostart can have a smaller `PATH` than your shell. Install the package system-wide, symlink the binary into `/usr/local/bin`, or start the daemon from a shell with the right `PATH`.
+"not installed" in `waypaper-daemon backends` means the binary isn't on the `PATH` **the daemon** sees. A daemon started from systemd or a compositor autostart can have a smaller `PATH` than your shell. Install the package system-wide, symlink the binary into `/usr/local/bin`, or start the daemon from a shell with the right `PATH`.
 
 If the backend is installed but fails to start, the reason is in `daemon.log`. Switch backend in **Settings, Backend** or with `waypaper-daemon backends activate NAME`.
 

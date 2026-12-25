@@ -29,7 +29,7 @@ var version = "dev"
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "fatal: %v\n", err)
+		fmt.Fprintf(os.Stderr, "waypaper-daemon: %v\n", err)
 		os.Exit(1)
 	}
 }

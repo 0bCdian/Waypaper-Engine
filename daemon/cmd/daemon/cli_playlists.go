@@ -1,13 +1,13 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"waypaper-engine/daemon/internal/playlist"
 	"waypaper-engine/daemon/internal/store"
 )
 
@@ -40,9 +40,34 @@ func buildPlaylistListCmd() *cobra.Command {
 		Aliases: []string{"ls"},
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("GET", "/playlists")
+			playlists, err := get[[]store.Playlist]("/playlists")
+			if err != nil {
+				return err
+			}
+			if jsonOutput {
+				return printJSON(playlists)
+			}
+			active, err := get[[]playlist.ActivePlaylistInstance]("/playlists/active")
+			if err != nil {
+				return err
+			}
+			return printPlaylists(playlists, active)
 		},
 	}
+}
+
+func printPlaylists(playlists []store.Playlist, active []playlist.ActivePlaylistInstance) error {
+	runs := map[int]string{}
+	for _, running := range active {
+		runs[running.PlaylistID] = describeRun(running)
+	}
+	rows := [][]string{{"ID", "NAME", "TYPE", "IMAGES", "STATUS"}}
+	for _, saved := range playlists {
+		rows = append(rows, []string{
+			strconv.Itoa(saved.ID), saved.Name, saved.Configuration.Type, strconv.Itoa(len(saved.Images)), runs[saved.ID],
+		})
+	}
+	return printTable(rows)
 }
 
 func buildPlaylistStartCmd() *cobra.Command {
@@ -60,7 +85,7 @@ func buildPlaylistStartCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return doJSONRequest("POST", fmt.Sprintf("/playlists/%d/start", id), body)
+			return send("POST", fmt.Sprintf("/playlists/%d/start", id), body)
 		},
 	}
 
@@ -78,39 +103,31 @@ func playlistActionCmd(action, short string, aliases ...string) *cobra.Command {
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return doSimpleRequest("POST", "/playlists/active/"+action)
+				return send("POST", "/playlists/active/"+action, nil)
 			}
 			id, err := findPlaylist(args[0])
 			if err != nil {
 				return err
 			}
-			return doSimpleRequest("POST", fmt.Sprintf("/playlists/%d/%s", id, action))
+			return send("POST", fmt.Sprintf("/playlists/%d/%s", id, action), nil)
 		},
 	}
 }
 
 func findPlaylist(nameOrID string) (int, error) {
-	resp, err := doRequest("GET", "/playlists", nil)
+	playlists, err := get[[]store.Playlist]("/playlists")
 	if err != nil {
 		return 0, err
 	}
-	defer resp.Body.Close()
-	if err := checkResponse(resp); err != nil {
-		return 0, err
-	}
-	var playlists []store.Playlist
-	if err := json.NewDecoder(resp.Body).Decode(&playlists); err != nil {
-		return 0, fmt.Errorf("read playlists: %w", err)
-	}
 
-	for _, playlist := range playlists {
-		if strings.EqualFold(playlist.Name, nameOrID) {
-			return playlist.ID, nil
+	for _, saved := range playlists {
+		if strings.EqualFold(saved.Name, nameOrID) {
+			return saved.ID, nil
 		}
 	}
-	for _, playlist := range playlists {
-		if strconv.Itoa(playlist.ID) == nameOrID {
-			return playlist.ID, nil
+	for _, saved := range playlists {
+		if strconv.Itoa(saved.ID) == nameOrID {
+			return saved.ID, nil
 		}
 	}
 	return 0, fmt.Errorf("no playlist named %q", nameOrID)

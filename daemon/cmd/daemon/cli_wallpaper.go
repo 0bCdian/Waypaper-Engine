@@ -19,7 +19,7 @@ func buildSetCmd() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("invalid image ID %q: %w", args[0], err)
 		}
-		return doJSONRequest("POST", "/wallpaper/set", struct {
+		return send("POST", "/wallpaper/set", struct {
 			ImageID int `json:"image_id"`
 			*wallpaperTarget
 		}{id, target})
@@ -35,7 +35,7 @@ func buildRandomCmd() *cobra.Command {
 	}
 	target := addTargetFlags(cmd)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		return doJSONRequest("POST", "/wallpaper/random", target)
+		return send("POST", "/wallpaper/random", target)
 	}
 	return cmd
 }
@@ -62,7 +62,7 @@ func buildNextCmd() *cobra.Command {
 		Short: "Go to the next wallpaper in the history",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/wallpaper/history/next")
+			return send("POST", "/wallpaper/history/next", nil)
 		},
 	}
 }
@@ -74,7 +74,7 @@ func buildPreviousCmd() *cobra.Command {
 		Aliases: []string{"prev"},
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/wallpaper/history/previous")
+			return send("POST", "/wallpaper/history/previous", nil)
 		},
 	}
 }

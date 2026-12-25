@@ -36,7 +36,7 @@ This is the app's selection only. CLI calls take their own flags (see below) and
 ## From the CLI
 
 ```sh
-waypaper-daemon monitors                   # list monitors as JSON
+waypaper-daemon monitors                   # list monitors
 waypaper-daemon set 42 -m DP-1             # one monitor
 waypaper-daemon set 42 --mode clone        # all monitors, same image
 waypaper-daemon set 42 --mode extend       # stretch across all

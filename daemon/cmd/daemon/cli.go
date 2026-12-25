@@ -1,18 +1,22 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
 	"waypaper-engine/daemon/internal/config"
+	"waypaper-engine/daemon/internal/handler/httpjson"
 	"waypaper-engine/daemon/internal/system"
 )
 
@@ -34,6 +38,8 @@ playlists, images, monitors, and configuration.
 
 Run without a subcommand to start the daemon. Use subcommands to interact
 with a running daemon instance.`,
+		SilenceErrors: true,
+		SilenceUsage:  true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return startDaemon(logLevel)
 		},
@@ -41,7 +47,7 @@ with a running daemon instance.`,
 
 	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "", "config file path (default: $XDG_CONFIG_HOME/waypaper-engine/config.toml)")
 	rootCmd.PersistentFlags().StringVarP(&logLevel, "log-level", "l", "", "override log level (debug, info, warn, error)")
-	rootCmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "output raw compact JSON (for scripting)")
+	rootCmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "print the daemon's JSON reply (for scripting)")
 	rootCmd.PersistentFlags().StringVar(&lockPath, "lock-path", "", "override PID lock file path (for testing)")
 	// Daemon lifecycle commands.
 	rootCmd.AddCommand(buildStartCmd(&logLevel))
@@ -69,6 +75,7 @@ with a running daemon instance.`,
 func buildStartCmd(logLevel *string) *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
+		Args:  cobra.NoArgs,
 		Short: "Start the daemon (default action)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return startDaemon(*logLevel)
@@ -79,28 +86,10 @@ func buildStartCmd(logLevel *string) *cobra.Command {
 func buildStopCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "stop",
+		Args:  cobra.NoArgs,
 		Short: "Stop the running daemon",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("POST", "/shutdown")
-		},
-	}
-}
-
-func buildStatusCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "status",
-		Short: "Show daemon status and info",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			resp, err := doRequest("GET", "/info", nil)
-			if err != nil {
-				return fmt.Errorf("daemon not reachable: %w", err)
-			}
-			defer resp.Body.Close()
-			if err := checkResponse(resp); err != nil {
-				return err
-			}
-			printJSON(resp.Body)
-			return nil
+			return send("POST", "/shutdown", nil)
 		},
 	}
 }
@@ -108,6 +97,7 @@ func buildStatusCmd() *cobra.Command {
 func buildVersionCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
+		Args:  cobra.NoArgs,
 		Short: "Print daemon version",
 		Run: func(cmd *cobra.Command, args []string) {
 			fmt.Printf("waypaper-daemon %s\n", version)
@@ -146,76 +136,74 @@ func doRequest(method, path string, body io.Reader) (*http.Response, error) {
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	return client.Do(req)
+	resp, err := client.Do(req)
+	var netErr *net.OpError
+	if errors.As(err, &netErr) && netErr.Op == "dial" {
+		return nil, errors.New("the daemon is not running; start it with `waypaper-daemon start`")
+	}
+	return resp, err
 }
 
-// checkResponse returns an error if the HTTP status code is not 2xx.
+// checkResponse returns the daemon's error message if the request failed.
 func checkResponse(resp *http.Response) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
 	}
-	body, _ := io.ReadAll(resp.Body)
-	return fmt.Errorf("daemon returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	var apiErr httpjson.APIError
+	if err := json.NewDecoder(resp.Body).Decode(&apiErr); err != nil || apiErr.Error == "" {
+		return fmt.Errorf("the daemon answered %s", resp.Status)
+	}
+	return errors.New(apiErr.Error)
 }
 
-// doSimpleRequest performs a request with no body and prints the JSON response.
-func doSimpleRequest(method, path string) error {
-	resp, err := doRequest(method, path, nil)
-	if err != nil {
-		return fmt.Errorf("request failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if err := checkResponse(resp); err != nil {
-		return err
-	}
-	printJSON(resp.Body)
-	return nil
-}
-
-// doJSONRequest marshals body as JSON, sends the request, and prints the response.
-func doJSONRequest(method, path string, body any) error {
-	jsonBody, err := json.Marshal(body)
-	if err != nil {
-		return fmt.Errorf("marshal request: %w", err)
-	}
-
-	resp, err := doRequest(method, path, strings.NewReader(string(jsonBody)))
-	if err != nil {
-		return fmt.Errorf("request failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if err := checkResponse(resp); err != nil {
-		return err
-	}
-	printJSON(resp.Body)
-	return nil
-}
-
-// printJSON reads a response body and prints it. When --json is set,
-// output is compact JSON; otherwise it is pretty-printed.
-func printJSON(r io.Reader) {
-	data, err := io.ReadAll(r)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "error reading response:", err)
-		return
-	}
-
-	if jsonOutput {
-		var parsed any
-		if json.Unmarshal(data, &parsed) == nil {
-			compact, _ := json.Marshal(parsed)
-			fmt.Println(string(compact))
-		} else {
-			fmt.Print(string(data))
+// request sends body as JSON, if there is one, and returns the reply.
+func request(method, path string, body any) ([]byte, error) {
+	var reader io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
 		}
-		return
+		reader = bytes.NewReader(encoded)
 	}
+	resp, err := doRequest(method, path, reader)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if err := checkResponse(resp); err != nil {
+		return nil, err
+	}
+	return io.ReadAll(resp.Body)
+}
 
-	var parsed any
-	if json.Unmarshal(data, &parsed) == nil {
-		pretty, _ := json.MarshalIndent(parsed, "", "  ")
-		fmt.Println(string(pretty))
-	} else {
-		fmt.Println(string(data))
+func get[T any](path string) (T, error) {
+	var value T
+	data, err := request("GET", path, nil)
+	if err != nil {
+		return value, err
 	}
+	err = json.Unmarshal(data, &value)
+	return value, err
+}
+
+// send runs an action. It prints nothing unless --json asks for the reply.
+func send(method, path string, body any) error {
+	data, err := request(method, path, body)
+	if err != nil || !jsonOutput {
+		return err
+	}
+	return printJSON(json.RawMessage(data))
+}
+
+func printJSON(value any) error {
+	return json.NewEncoder(os.Stdout).Encode(value)
+}
+
+func printTable(rows [][]string) error {
+	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	for _, row := range rows {
+		fmt.Fprintln(table, strings.Join(row, "\t"))
+	}
+	return table.Flush()
 }
