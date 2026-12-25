@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -20,56 +19,27 @@ import (
 	imgpkg "waypaper-engine/daemon/internal/image"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
 
 // ---------------------------------------------------------------------------
-// Local mocks (import cycle: testutil → playlist → wallpaper)
+// Mocks
 // ---------------------------------------------------------------------------
 
-type snapshotMockBackend struct {
-	caps backend.Capabilities
+func snapshotBackend(caps backend.Capabilities) *testutil.MockBackend {
+	return &testutil.MockBackend{CapabilitiesFn: func() backend.Capabilities { return caps }}
 }
 
-func (m *snapshotMockBackend) Name() string                                  { return "mock" }
-func (m *snapshotMockBackend) IsAvailable() bool                             { return true }
-func (m *snapshotMockBackend) Capabilities() backend.Capabilities            { return m.caps }
-func (m *snapshotMockBackend) Initialize(context.Context) error              { return nil }
-func (m *snapshotMockBackend) Shutdown(context.Context) error                { return nil }
-func (m *snapshotMockBackend) RegisterDefaults(*viper.Viper)                 {}
-func (m *snapshotMockBackend) ValidateConfig(json.RawMessage) error          { return nil }
-func (m *snapshotMockBackend) Apply(context.Context, backend.Snapshot) error { return nil }
-
-// snapshotMockImageStore implements store.ImageStore for snapshot tests.
-type snapshotMockImageStore struct {
-	images map[int]*store.Image
+func newMockImageStore(imgs ...*store.Image) *testutil.MockImageStore {
+	return &testutil.MockImageStore{GetByIDFn: func(_ context.Context, id int) (*store.Image, error) {
+		for _, img := range imgs {
+			if img.ID == id {
+				return img, nil
+			}
+		}
+		return nil, store.ErrNotFound
+	}}
 }
-
-func newMockImageStore(imgs ...*store.Image) *snapshotMockImageStore {
-	m := &snapshotMockImageStore{images: make(map[int]*store.Image)}
-	for _, img := range imgs {
-		m.images[img.ID] = img
-	}
-	return m
-}
-
-func (m *snapshotMockImageStore) GetByID(_ context.Context, id int) (*store.Image, error) {
-	if img, ok := m.images[id]; ok {
-		return img, nil
-	}
-	return nil, store.ErrNotFound
-}
-func (m *snapshotMockImageStore) GetAll(context.Context, store.ImageQueryOpts) (*store.PaginatedResult[store.Image], error) {
-	return nil, nil
-}
-func (m *snapshotMockImageStore) Create(context.Context, []store.Image) ([]store.Image, error) {
-	return nil, nil
-}
-func (m *snapshotMockImageStore) Update(context.Context, int, map[string]any) (*store.Image, error) {
-	return nil, nil
-}
-func (m *snapshotMockImageStore) Delete(context.Context, []int) (int, error)   { return 0, nil }
-func (m *snapshotMockImageStore) GetAllTags(context.Context) ([]string, error) { return nil, nil }
-func (m *snapshotMockImageStore) Count(context.Context) (int, error)           { return 0, nil }
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -125,7 +95,7 @@ func TestBuildSnapshot_SingleStaticClone1Monitor(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -153,7 +123,7 @@ func TestBuildSnapshot_CloneWith2Monitors(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -184,7 +154,7 @@ func TestBuildSnapshot_ExtendStaticImage2Monitors(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), splitter,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -220,7 +190,7 @@ func TestBuildSnapshot_VideoAudioEnabled(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: allKindsCaps()},
+		snapshotBackend(allKindsCaps()),
 		true, // videoAudioDefault = true
 	)
 
@@ -246,7 +216,7 @@ func TestBuildSnapshot_VideoAudioDisabledByDefault(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: allKindsCaps()},
+		snapshotBackend(allKindsCaps()),
 		false, // videoAudioDefault = false
 	)
 
@@ -292,7 +262,7 @@ func TestBuildSnapshot_WebWallpaperWithOverrides(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: allKindsCaps()},
+		snapshotBackend(allKindsCaps()),
 		false,
 	)
 
@@ -326,7 +296,7 @@ func TestBuildSnapshot_DisconnectedMonitor(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -348,7 +318,7 @@ func TestBuildSnapshot_AllDisconnected(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(), // empty connected
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -369,7 +339,7 @@ func TestBuildSnapshot_OrphanImageNotInStore(t *testing.T) {
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(), // empty — GetByID returns ErrNotFound
 		nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -390,7 +360,7 @@ func TestBuildSnapshot_FileMissing(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -415,7 +385,7 @@ func TestBuildSnapshot_KindUnsupportedByBackend(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -443,7 +413,7 @@ func TestBuildSnapshot_ExtendNonImageDegradesToClone(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: caps},
+		snapshotBackend(caps),
 		false,
 	)
 
@@ -476,7 +446,7 @@ func TestBuildSnapshot_SplitFailedEmitsSkipSplitFailed(t *testing.T) {
 	snap, skips, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1, mon2),
 		newMockImageStore(img), splitter,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -491,7 +461,9 @@ func TestBuildSnapshot_SplitFailedEmitsSkipSplitFailed(t *testing.T) {
 func TestBuildSnapshot_InfraErrorPropagated(t *testing.T) {
 	// ImageStore returns a non-ErrNotFound error — should bubble up.
 	errInfra := errors.New("db connection lost")
-	imgStore := &failingImageStore{err: errInfra}
+	imgStore := &testutil.MockImageStore{GetByIDFn: func(context.Context, int) (*store.Image, error) {
+		return nil, errInfra
+	}}
 
 	mon1 := monitor.Monitor{Name: "DP-1", Width: 1920, Height: 1080}
 	states := []store.MonitorState{
@@ -501,7 +473,7 @@ func TestBuildSnapshot_InfraErrorPropagated(t *testing.T) {
 	_, _, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		imgStore, nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 
@@ -532,7 +504,7 @@ func TestBuildSnapshot_DedupesDuplicateRowsPerMonitor(t *testing.T) {
 	snap, _, err := BuildSnapshot(
 		context.Background(), states, makeConnected(mon1),
 		newMockImageStore(img1, img2), nil,
-		&snapshotMockBackend{caps: staticOnlyCaps()},
+		snapshotBackend(staticOnlyCaps()),
 		false,
 	)
 	require.NoError(t, err)
@@ -545,24 +517,6 @@ func TestBuildSnapshot_DedupesDuplicateRowsPerMonitor(t *testing.T) {
 	assert.Equal(t, img2Path, si.Path_, "the newest row (image 2) must win")
 }
 
-// failingImageStore always returns the given error from GetByID.
-type failingImageStore struct{ err error }
-
-func (f *failingImageStore) GetByID(context.Context, int) (*store.Image, error) {
-	return nil, f.err
-}
-func (f *failingImageStore) GetAll(context.Context, store.ImageQueryOpts) (*store.PaginatedResult[store.Image], error) {
-	return nil, nil
-}
-func (f *failingImageStore) Create(context.Context, []store.Image) ([]store.Image, error) {
-	return nil, nil
-}
-func (f *failingImageStore) Update(context.Context, int, map[string]any) (*store.Image, error) {
-	return nil, nil
-}
-func (f *failingImageStore) Delete(context.Context, []int) (int, error)   { return 0, nil }
-func (f *failingImageStore) GetAllTags(context.Context) ([]string, error) { return nil, nil }
-func (f *failingImageStore) Count(context.Context) (int, error)           { return 0, nil }
 func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "waypaper.json")
 	require.NoError(t, os.WriteFile(path, []byte(`{}`), 0o644))
@@ -579,7 +533,7 @@ func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing
 		[]store.MonitorState{{MonitorName: "DP-1", ImageID: 5, Mode: "clone"}},
 		makeConnected(monitor.Monitor{Name: "DP-1"}),
 		newMockImageStore(img), nil,
-		&snapshotMockBackend{caps: allKindsCaps()},
+		snapshotBackend(allKindsCaps()),
 		false,
 	)
 

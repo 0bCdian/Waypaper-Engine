@@ -2,7 +2,6 @@ package wallpaper
 
 import (
 	"context"
-	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -10,7 +9,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,42 +17,8 @@ import (
 	imgpkg "waypaper-engine/daemon/internal/image"
 	"waypaper-engine/daemon/internal/monitor"
 	"waypaper-engine/daemon/internal/store"
+	"waypaper-engine/daemon/internal/testutil"
 )
-
-// ---------------------------------------------------------------------------
-// Local mocks — testutil cannot be imported here because
-// testutil → playlist → wallpaper would form an import cycle.
-// ---------------------------------------------------------------------------
-
-type mockBackend struct {
-	nameFn         func() string
-	capabilitiesFn func() backend.Capabilities
-	applyFn        func(context.Context, backend.Snapshot) error
-}
-
-func (m *mockBackend) Name() string {
-	if m.nameFn != nil {
-		return m.nameFn()
-	}
-	return ""
-}
-func (m *mockBackend) IsAvailable() bool { return true }
-func (m *mockBackend) Capabilities() backend.Capabilities {
-	if m.capabilitiesFn != nil {
-		return m.capabilitiesFn()
-	}
-	return backend.Capabilities{}
-}
-func (m *mockBackend) Initialize(context.Context) error { return nil }
-func (m *mockBackend) Shutdown(context.Context) error   { return nil }
-func (m *mockBackend) Apply(ctx context.Context, snap backend.Snapshot) error {
-	if m.applyFn != nil {
-		return m.applyFn(ctx, snap)
-	}
-	return nil
-}
-func (m *mockBackend) RegisterDefaults(*viper.Viper)          {}
-func (m *mockBackend) ValidateConfig(_ json.RawMessage) error { return nil }
 
 // applyAllKindsCaps returns a Capabilities that supports every content kind.
 func applyAllKindsCaps() backend.Capabilities {
@@ -67,54 +31,6 @@ func applyAllKindsCaps() backend.Capabilities {
 		},
 	}
 }
-
-type mockHistoryStore struct {
-	appendFn func(context.Context, store.ImageHistoryEntry) (*store.ImageHistoryEntry, error)
-}
-
-func (m *mockHistoryStore) Append(ctx context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
-	if m.appendFn != nil {
-		return m.appendFn(ctx, e)
-	}
-	return nil, nil
-}
-func (m *mockHistoryStore) GetRecent(context.Context, store.HistoryQueryOpts) ([]store.ImageHistoryEntry, error) {
-	return nil, nil
-}
-func (m *mockHistoryStore) Clear(context.Context) error                       { return nil }
-func (m *mockHistoryStore) DeleteByImageID(context.Context, int) (int, error) { return 0, nil }
-func (m *mockHistoryStore) DeleteUpTo(context.Context, int) error             { return nil }
-
-type mockMonitorStateStore struct {
-	setFn func(context.Context, store.MonitorState) error
-}
-
-func (m *mockMonitorStateStore) Get(context.Context, string) (*store.MonitorState, error) {
-	return nil, nil
-}
-func (m *mockMonitorStateStore) GetAll(context.Context) ([]store.MonitorState, error) {
-	return nil, nil
-}
-func (m *mockMonitorStateStore) Set(ctx context.Context, s store.MonitorState) error {
-	if m.setFn != nil {
-		return m.setFn(ctx, s)
-	}
-	return nil
-}
-func (m *mockMonitorStateStore) Remove(context.Context, string) error { return nil }
-
-type mockBus struct {
-	publishFn func(events.Event)
-}
-
-func (m *mockBus) Publish(e events.Event) {
-	if m.publishFn != nil {
-		m.publishFn(e)
-	}
-}
-func (m *mockBus) Subscribe(...events.EventType) <-chan events.Event { return nil }
-func (m *mockBus) Unsubscribe(<-chan events.Event)                   {}
-func (m *mockBus) Close()                                            {}
 
 func writeTestPNG(t *testing.T, path string, w, h int) {
 	t.Helper()
@@ -136,30 +52,30 @@ func writeTestPNG(t *testing.T, path string, w, h int) {
 // ---------------------------------------------------------------------------
 
 type applyFixture struct {
-	backend  *mockBackend
-	history  *mockHistoryStore
-	monState *mockMonitorStateStore
-	bus      *mockBus
+	backend  *testutil.MockBackend
+	history  *testutil.MockHistoryStore
+	monState *testutil.MockMonitorStateStore
+	bus      *testutil.MockBus
 	img      *store.Image
 }
 
 func newApplyFixture() *applyFixture {
 	return &applyFixture{
-		backend: &mockBackend{
-			nameFn:         func() string { return "test" },
-			capabilitiesFn: func() backend.Capabilities { return applyAllKindsCaps() },
-			applyFn:        func(_ context.Context, _ backend.Snapshot) error { return nil },
+		backend: &testutil.MockBackend{
+			NameFn:         func() string { return "test" },
+			CapabilitiesFn: func() backend.Capabilities { return applyAllKindsCaps() },
+			ApplyFn:        func(_ context.Context, _ backend.Snapshot) error { return nil },
 		},
-		history: &mockHistoryStore{
-			appendFn: func(_ context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
+		history: &testutil.MockHistoryStore{
+			AppendFn: func(_ context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
 				e.ID = 1
 				return &e, nil
 			},
 		},
-		monState: &mockMonitorStateStore{
-			setFn: func(_ context.Context, _ store.MonitorState) error { return nil },
+		monState: &testutil.MockMonitorStateStore{
+			SetFn: func(_ context.Context, _ store.MonitorState) error { return nil },
 		},
-		bus: &mockBus{},
+		bus: &testutil.MockBus{},
 		img: &store.Image{ID: 1, Name: "test.jpg", Path: "/tmp/test.jpg"},
 	}
 }
@@ -184,7 +100,7 @@ func (f *applyFixture) opts(mons []monitor.Monitor, mode monitor.MonitorMode) Ap
 func TestApply_IndividualMode(t *testing.T) {
 	f := newApplyFixture()
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -200,7 +116,7 @@ func TestApply_IndividualMode(t *testing.T) {
 func TestApply_CloneMode(t *testing.T) {
 	f := newApplyFixture()
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -220,7 +136,7 @@ func TestApply_CloneMode(t *testing.T) {
 func TestApply_ExtendMode_SingleMonitor_UsesExtend(t *testing.T) {
 	f := newApplyFixture()
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -250,7 +166,7 @@ func TestApply_ExtendMode_MultiImage_WithSplitter_UsesIndividualPerMonitor(t *te
 		{Name: "m2", X: 200, Y: 0, Width: 200, Height: 100, Scale: 1},
 	}
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -269,7 +185,7 @@ func testExtendInteractiveUsesClone(t *testing.T, mediaType string) {
 	f := newApplyFixture()
 	f.img.MediaType = mediaType
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -294,7 +210,7 @@ func TestApply_ExtendMode_WebUsesClone(t *testing.T) {
 	f.img.MediaType = "web"
 	f.img.WebMeta = &store.WebMeta{ManifestPath: "/w.json", PackageRoot: "/w"}
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -315,13 +231,13 @@ func TestApply_ExtendMode_VideoClone_StillRecordsExtendInHistoryAndState(t *test
 	f := newApplyFixture()
 	f.img.MediaType = "video"
 	var hist store.ImageHistoryEntry
-	f.history.appendFn = func(_ context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
+	f.history.AppendFn = func(_ context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
 		hist = e
 		e.ID = 1
 		return &e, nil
 	}
 	var states []store.MonitorState
-	f.monState.setFn = func(_ context.Context, s store.MonitorState) error {
+	f.monState.SetFn = func(_ context.Context, s store.MonitorState) error {
 		states = append(states, s)
 		return nil
 	}
@@ -341,7 +257,7 @@ func TestApply_ExtendMode_VideoClone_StillRecordsExtendInHistoryAndState(t *test
 func TestApply_ExtendMode_NilSplitter(t *testing.T) {
 	f := newApplyFixture()
 	var gotSnap backend.Snapshot
-	f.backend.applyFn = func(_ context.Context, snap backend.Snapshot) error {
+	f.backend.ApplyFn = func(_ context.Context, snap backend.Snapshot) error {
 		gotSnap = snap
 		return nil
 	}
@@ -361,7 +277,7 @@ func TestApply_ExtendMode_NilSplitter(t *testing.T) {
 func TestApply_RecordsHistory(t *testing.T) {
 	f := newApplyFixture()
 	var recorded bool
-	f.history.appendFn = func(_ context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
+	f.history.AppendFn = func(_ context.Context, e store.ImageHistoryEntry) (*store.ImageHistoryEntry, error) {
 		recorded = true
 		assert.Equal(t, 1, e.ImageID)
 		assert.Equal(t, "test.jpg", e.ImageName)
@@ -381,7 +297,7 @@ func TestApply_RecordsHistory(t *testing.T) {
 func TestApply_PersistsMonitorState(t *testing.T) {
 	f := newApplyFixture()
 	var setCalls []string
-	f.monState.setFn = func(_ context.Context, s store.MonitorState) error {
+	f.monState.SetFn = func(_ context.Context, s store.MonitorState) error {
 		setCalls = append(setCalls, s.MonitorName)
 		assert.Equal(t, 1, s.ImageID)
 		assert.Equal(t, "test", s.Backend)
@@ -400,7 +316,7 @@ func TestApply_PersistsMonitorState(t *testing.T) {
 func TestApply_PublishesEvent(t *testing.T) {
 	f := newApplyFixture()
 	var published bool
-	f.bus.publishFn = func(e events.Event) {
+	f.bus.PublishFn = func(e events.Event) {
 		if e.Type != events.WallpaperChanged {
 			return
 		}
@@ -429,7 +345,7 @@ func TestApply_PublishesEvent_ColorsAndWebMediaType(t *testing.T) {
 	f.img.MediaType = "web"
 	f.img.WebMeta = &store.WebMeta{ManifestPath: "/w.json", PackageRoot: "/w"}
 	var saw map[string]any
-	f.bus.publishFn = func(e events.Event) {
+	f.bus.PublishFn = func(e events.Event) {
 		if e.Type != events.WallpaperChanged {
 			return
 		}
@@ -449,7 +365,7 @@ func TestApply_PublishesEvent_ColorsAndWebMediaType(t *testing.T) {
 func TestApply_PublishesEvent_Tags(t *testing.T) {
 	f := newApplyFixture()
 	f.img.Tags = []string{"nature", "blue"}
-	f.bus.publishFn = func(e events.Event) {
+	f.bus.PublishFn = func(e events.Event) {
 		if e.Type != events.WallpaperChanged {
 			return
 		}
