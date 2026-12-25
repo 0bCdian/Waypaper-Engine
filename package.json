@@ -1,6 +1,6 @@
 {
   "name": "waypaper-engine",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "private": true,
   "description": "A wallpaper setter GUI with playlist functionality for Wayland and X11",
   "homepage": "./",
