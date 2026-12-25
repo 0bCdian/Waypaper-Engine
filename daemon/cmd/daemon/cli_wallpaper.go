@@ -7,98 +7,72 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func buildWallpaperCmd() *cobra.Command {
+func buildSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "wallpaper",
-		Short:   "Wallpaper commands",
-		Aliases: []string{"wp"},
-		Long:    "View current wallpaper and change wallpapers by ID or randomly.",
-	}
-
-	cmd.AddCommand(buildWallpaperCurrentCmd())
-	cmd.AddCommand(buildWallpaperSetCmd())
-	cmd.AddCommand(buildWallpaperRandomCmd())
-	cmd.AddCommand(buildWallpaperNextCmd())
-	cmd.AddCommand(buildWallpaperPreviousCmd())
-
-	return cmd
-}
-
-func buildWallpaperCurrentCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "current",
-		Short: "Show current wallpaper state for the active backend (JSON)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return doSimpleRequest("GET", "/wallpaper/current")
-		},
-	}
-}
-
-func buildWallpaperSetCmd() *cobra.Command {
-	var monitorName string
-	var mode string
-
-	cmd := &cobra.Command{
-		Use:   "set [image-id]",
+		Use:   "set <image-id>",
 		Short: "Set a wallpaper by image ID",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := strconv.Atoi(args[0])
-			if err != nil {
-				return fmt.Errorf("invalid image ID %q: %w", args[0], err)
-			}
-			body := map[string]any{
-				"image_id": id,
-				"monitor":  monitorName,
-				"mode":     mode,
-			}
-			return doJSONRequest("POST", "/wallpaper/set", body)
-		},
 	}
-
-	cmd.Flags().StringVarP(&monitorName, "monitor", "m", "*", "target monitor name (* for all)")
-	cmd.Flags().StringVar(&mode, "mode", "individual", "monitor mode (individual, clone, extend)")
-
+	target := addTargetFlags(cmd)
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		id, err := strconv.Atoi(args[0])
+		if err != nil {
+			return fmt.Errorf("invalid image ID %q: %w", args[0], err)
+		}
+		return doJSONRequest("POST", "/wallpaper/set", struct {
+			ImageID int `json:"image_id"`
+			*wallpaperTarget
+		}{id, target})
+	}
 	return cmd
 }
 
-func buildWallpaperRandomCmd() *cobra.Command {
-	var monitorName string
-	var mode string
-
+func buildRandomCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "random",
-		Short: "Set a random wallpaper",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			body := map[string]any{
-				"monitor": monitorName,
-				"mode":    mode,
-			}
-			return doJSONRequest("POST", "/wallpaper/random", body)
-		},
+		Short: "Set a random wallpaper from the gallery",
+		Args:  cobra.NoArgs,
 	}
-
-	cmd.Flags().StringVarP(&monitorName, "monitor", "m", "*", "target monitor name (* for all)")
-	cmd.Flags().StringVar(&mode, "mode", "individual", "monitor mode (individual, clone, extend)")
-
+	target := addTargetFlags(cmd)
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		return doJSONRequest("POST", "/wallpaper/random", target)
+	}
 	return cmd
 }
 
-func buildWallpaperNextCmd() *cobra.Command {
+type wallpaperTarget struct {
+	Monitors []string `json:"monitors,omitempty"`
+	Mode     string   `json:"mode"`
+}
+
+func addTargetFlags(cmd *cobra.Command) *wallpaperTarget {
+	target := &wallpaperTarget{}
+	addMonitorFlag(cmd, &target.Monitors)
+	cmd.Flags().StringVar(&target.Mode, "mode", "individual", "monitor mode (individual, clone, extend)")
+	return target
+}
+
+func addMonitorFlag(cmd *cobra.Command, monitors *[]string) {
+	cmd.Flags().StringSliceVarP(monitors, "monitor", "m", nil, "monitor names, comma-separated or repeated (default: all connected)")
+}
+
+func buildNextCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "next",
-		Short: "Go to next wallpaper in history",
+		Short: "Go to the next wallpaper in the history",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return doSimpleRequest("POST", "/wallpaper/history/next")
 		},
 	}
 }
 
-func buildWallpaperPreviousCmd() *cobra.Command {
+func buildPreviousCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "previous",
-		Short:   "Go to previous wallpaper in history",
+		Short:   "Go to the previous wallpaper in the history",
 		Aliases: []string{"prev"},
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return doSimpleRequest("POST", "/wallpaper/history/previous")
 		},

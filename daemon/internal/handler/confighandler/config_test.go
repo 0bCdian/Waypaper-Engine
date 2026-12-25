@@ -64,46 +64,6 @@ func TestConfigHandler_GetConfig_MergesBackendSections(t *testing.T) {
 	assert.Len(t, feh, 0)
 }
 
-func TestConfigHandler_GetSection(t *testing.T) {
-	cfg := &testutil.MockConfigManager{
-		GetSectionFn: func(section string) (map[string]any, error) {
-			if section == "app" {
-				return map[string]any{"theme": "kolision-raw", "notifications": true}, nil
-			}
-			return nil, errors.New("unknown section")
-		},
-	}
-	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/config/app", nil)
-	r = testutil.WithChiURLParams(r, map[string]string{"section": "app"})
-	h.GetSection(w, r)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-
-	var body map[string]any
-	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
-	assert.Equal(t, "kolision-raw", body["theme"])
-}
-
-func TestConfigHandler_GetSection_Backend_AliasRemovedNotFound(t *testing.T) {
-	cfg := &testutil.MockConfigManager{
-		GetSectionFn: func(section string) (map[string]any, error) {
-			t.Fatal("GetSection must not run for removed /config/backend alias")
-			return nil, nil
-		},
-	}
-	h := NewConfigHandler(testController(cfg, backend.NewRegistry(), &testutil.MockBus{}))
-
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodGet, "/config/backend", nil)
-	r = testutil.WithChiURLParams(r, map[string]string{"section": "backend"})
-	h.GetSection(w, r)
-
-	assert.Equal(t, http.StatusNotFound, w.Code)
-}
-
 func TestConfigHandler_PatchSection(t *testing.T) {
 	cfg := &testutil.MockConfigManager{
 		UpdateConfigFn: func(section string, values map[string]any) error {

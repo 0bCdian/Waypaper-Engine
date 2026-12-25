@@ -70,240 +70,17 @@ Example:
 | --- | --- | --- | --- |
 | `--types` |  |  | comma-separated event types to filter (e.g. wallpaper_changed,playlist_started) |
 
-## waypaper-daemon folders
-
-```sh
-waypaper-daemon folders
-```
-
-List, create, update, delete, and navigate image folders.
-
-## waypaper-daemon folders create
-
-```sh
-waypaper-daemon folders create [name] [flags]
-```
-
-Create a new folder
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--parent-id` |  | `0` | parent folder ID |
-
-## waypaper-daemon folders delete
-
-```sh
-waypaper-daemon folders delete [id] [flags]
-```
-
-Delete a folder
-
-Aliases: `rm`
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--mode` |  |  | deletion mode (keep_contents, delete_all) |
-
-## waypaper-daemon folders get
-
-```sh
-waypaper-daemon folders get [id]
-```
-
-Get details for a specific folder
-
-## waypaper-daemon folders list
-
-```sh
-waypaper-daemon folders list [flags]
-```
-
-List all folders
-
-Aliases: `ls`
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--parent-id` |  |  | filter by parent folder ID |
-
-## waypaper-daemon folders move-images
-
-```sh
-waypaper-daemon folders move-images [flags]
-```
-
-Move images to a folder
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--folder-id` |  | `0` | target folder ID |
-| `--image-ids` |  |  | comma-separated image IDs to move |
-
-## waypaper-daemon folders path
-
-```sh
-waypaper-daemon folders path [id]
-```
-
-Show the breadcrumb path for a folder
-
-## waypaper-daemon folders update
-
-```sh
-waypaper-daemon folders update [id] [flags]
-```
-
-Update a folder
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` |  |  | new folder name |
-| `--parent-id` |  | `0` | new parent folder ID |
-
-## waypaper-daemon images
-
-```sh
-waypaper-daemon images
-```
-
-List, add, delete, update, rename, and inspect images managed by the daemon.
-
-## waypaper-daemon images add
-
-```sh
-waypaper-daemon images add [paths...]
-```
-
-Add one or more images to the gallery. The daemon will process them
-asynchronously (copy to cache, generate thumbnails, extract metadata).
-
-## waypaper-daemon images cancel-import
-
-```sh
-waypaper-daemon images cancel-import [batch-id]
-```
-
-Cancel a running image import batch
-
-## waypaper-daemon images delete
-
-```sh
-waypaper-daemon images delete [ids...]
-```
-
-Delete images from the gallery by ID
-
-Aliases: `rm`
-
-## waypaper-daemon images get
-
-```sh
-waypaper-daemon images get [id]
-```
-
-Get details for a specific image
-
-## waypaper-daemon images history
-
-```sh
-waypaper-daemon images history
-```
-
-View or clear wallpaper change history.
-
-## waypaper-daemon images history clear
-
-```sh
-waypaper-daemon images history clear
-```
-
-Clear wallpaper change history
-
-## waypaper-daemon images history list
-
-```sh
-waypaper-daemon images history list [flags]
-```
-
-Show wallpaper change history
-
-Aliases: `ls`
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--limit` | `-n` | `20` | maximum number of entries to show |
-| `--monitor` | `-m` |  | filter by monitor name |
-
-## waypaper-daemon images import
-
-```sh
-waypaper-daemon images import [paths...]
-```
-
-Import one or more images into the gallery. Glob patterns like *.jpg
-are resolved to absolute paths before sending to the daemon.
-
-## waypaper-daemon images list
-
-```sh
-waypaper-daemon images list [flags]
-```
-
-List images in the gallery
-
-Aliases: `ls`
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--media-type` |  |  | filter by media type |
-| `--page` | `-p` | `1` | page number |
-| `--per-page` | `-n` | `50` | items per page |
-| `--search` | `-s` |  | search filter |
-| `--sort-by` |  |  | sort field (name, created_at, updated_at) |
-| `--sort-order` |  |  | sort order (asc, desc) |
-
-## waypaper-daemon images tags
-
-```sh
-waypaper-daemon images tags
-```
-
-List all unique image tags
-
-## waypaper-daemon images update
-
-```sh
-waypaper-daemon images update [id] [flags]
-```
-
-Update image metadata
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--colors` |  |  | comma-separated colors |
-| `--tags` |  |  | comma-separated tags |
-
 ## waypaper-daemon monitors
 
 ```sh
-waypaper-daemon monitors
+waypaper-daemon monitors [flags]
 ```
 
-List and inspect connected monitors
-
-Aliases: `mon`
+List connected monitors
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
 | `--direct` |  | `false` | query monitor providers in-process instead of via the daemon socket (diagnostic) |
-
-## waypaper-daemon monitors get
-
-```sh
-waypaper-daemon monitors get [name]
-```
-
-Get details for a specific monitor
 
 ## waypaper-daemon next
 
@@ -311,7 +88,7 @@ Get details for a specific monitor
 waypaper-daemon next
 ```
 
-Go to next wallpaper in history (shortcut for 'wallpaper next')
+Go to the next wallpaper in the history
 
 ## waypaper-daemon playlist
 
@@ -319,57 +96,9 @@ Go to next wallpaper in history (shortcut for 'wallpaper next')
 waypaper-daemon playlist
 ```
 
-List, inspect, create, update, delete, and control playlists on the daemon.
+Control playlists
 
 Aliases: `pl`
-
-## waypaper-daemon playlist active
-
-```sh
-waypaper-daemon playlist active
-```
-
-List all active (running) playlists
-
-## waypaper-daemon playlist create
-
-```sh
-waypaper-daemon playlist create [name] [flags]
-```
-
-Create a new playlist
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--interval` |  | `0` | interval in seconds (for timer type) |
-| `--order` |  |  | playback order (ordered, random) |
-| `--type` |  |  | playlist type (timer, manual, time_of_day, day_of_week) |
-
-## waypaper-daemon playlist delete
-
-```sh
-waypaper-daemon playlist delete [id] [flags]
-```
-
-Delete a playlist
-
-Aliases: `rm`
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-
-## waypaper-daemon playlist get
-
-```sh
-waypaper-daemon playlist get [id] [flags]
-```
-
-Get details for a specific playlist
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
 
 ## waypaper-daemon playlist list
 
@@ -377,98 +106,48 @@ Get details for a specific playlist
 waypaper-daemon playlist list
 ```
 
-List all playlists
+List playlists
 
 Aliases: `ls`
 
 ## waypaper-daemon playlist next
 
 ```sh
-waypaper-daemon playlist next [id] [flags]
+waypaper-daemon playlist next [name or ID]
 ```
 
-Advance to next image in a playlist
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-
-## waypaper-daemon playlist next-all
-
-```sh
-waypaper-daemon playlist next-all
-```
-
-Advance all running playlists to next image
+Show the next image of a playlist, or every running one if none is given
 
 ## waypaper-daemon playlist pause
 
 ```sh
-waypaper-daemon playlist pause [id] [flags]
+waypaper-daemon playlist pause [name or ID]
 ```
 
-Pause a running playlist
+Pause a playlist, or every running one if none is given
 
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-
-## waypaper-daemon playlist pause-all
+## waypaper-daemon playlist previous
 
 ```sh
-waypaper-daemon playlist pause-all
+waypaper-daemon playlist previous [name or ID]
 ```
 
-Pause all running playlists
+Show the previous image of a playlist, or every running one if none is given
 
-## waypaper-daemon playlist prev
-
-```sh
-waypaper-daemon playlist prev [id] [flags]
-```
-
-Go back to previous image in a playlist
-
-Aliases: `previous`
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-
-## waypaper-daemon playlist prev-all
-
-```sh
-waypaper-daemon playlist prev-all
-```
-
-Reverse all running playlists to previous image
-
-Aliases: `previous-all`
+Aliases: `prev`
 
 ## waypaper-daemon playlist resume
 
 ```sh
-waypaper-daemon playlist resume [id] [flags]
+waypaper-daemon playlist resume [name or ID]
 ```
 
-Resume a paused playlist
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-
-## waypaper-daemon playlist resume-all
-
-```sh
-waypaper-daemon playlist resume-all
-```
-
-Resume all paused playlists
+Resume a paused playlist, or every running one if none is given
 
 ## waypaper-daemon playlist start
 
 ```sh
-waypaper-daemon playlist start [id] [flags]
+waypaper-daemon playlist start <name or ID> [flags]
 ```
 
 Start a playlist
@@ -476,44 +155,15 @@ Start a playlist
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
 | `--extend` |  | `false` | span one image across the monitors instead of cloning it |
-| `--monitors` | `-m` |  | comma-separated monitor names (default: all connected) |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
+| `--monitor` | `-m` | `[]` | monitor names, comma-separated or repeated (default: all connected) |
 
 ## waypaper-daemon playlist stop
 
 ```sh
-waypaper-daemon playlist stop [id] [flags]
+waypaper-daemon playlist stop [name or ID]
 ```
 
-Stop a running playlist
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-
-## waypaper-daemon playlist stop-all
-
-```sh
-waypaper-daemon playlist stop-all
-```
-
-Stop all running playlists
-
-## waypaper-daemon playlist update
-
-```sh
-waypaper-daemon playlist update [id] [flags]
-```
-
-Update a playlist
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--interval` |  | `0` | interval in seconds |
-| `--name` | `-N` |  | playlist name (alternative to ID) |
-| `--order` |  |  | playback order (ordered, random) |
-| `--playlist-name` |  |  | new playlist name |
-| `--type` |  |  | playlist type (timer, manual, time_of_day, day_of_week) |
+Stop a playlist, or every running one if none is given
 
 ## waypaper-daemon previous
 
@@ -521,7 +171,7 @@ Update a playlist
 waypaper-daemon previous
 ```
 
-Go to previous wallpaper in history (shortcut for 'wallpaper previous')
+Go to the previous wallpaper in the history
 
 Aliases: `prev`
 
@@ -531,25 +181,25 @@ Aliases: `prev`
 waypaper-daemon random [flags]
 ```
 
-Set a random wallpaper (shortcut for 'wallpaper random')
+Set a random wallpaper from the gallery
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
 | `--mode` |  | `individual` | monitor mode (individual, clone, extend) |
-| `--monitor` | `-m` | `*` | target monitor name (* for all) |
+| `--monitor` | `-m` | `[]` | monitor names, comma-separated or repeated (default: all connected) |
 
 ## waypaper-daemon set
 
 ```sh
-waypaper-daemon set [image-id] [flags]
+waypaper-daemon set <image-id> [flags]
 ```
 
-Set a wallpaper by image ID (shortcut for 'wallpaper set')
+Set a wallpaper by image ID
 
 | Flag | Shorthand | Default | Description |
 | --- | --- | --- | --- |
 | `--mode` |  | `individual` | monitor mode (individual, clone, extend) |
-| `--monitor` | `-m` | `*` | target monitor name (* for all) |
+| `--monitor` | `-m` | `[]` | monitor names, comma-separated or repeated (default: all connected) |
 
 ## waypaper-daemon start
 
@@ -582,65 +232,3 @@ waypaper-daemon version
 ```
 
 Print daemon version
-
-## waypaper-daemon wallpaper
-
-```sh
-waypaper-daemon wallpaper
-```
-
-View current wallpaper and change wallpapers by ID or randomly.
-
-Aliases: `wp`
-
-## waypaper-daemon wallpaper current
-
-```sh
-waypaper-daemon wallpaper current
-```
-
-Show current wallpaper state for the active backend (JSON)
-
-## waypaper-daemon wallpaper next
-
-```sh
-waypaper-daemon wallpaper next
-```
-
-Go to next wallpaper in history
-
-## waypaper-daemon wallpaper previous
-
-```sh
-waypaper-daemon wallpaper previous
-```
-
-Go to previous wallpaper in history
-
-Aliases: `prev`
-
-## waypaper-daemon wallpaper random
-
-```sh
-waypaper-daemon wallpaper random [flags]
-```
-
-Set a random wallpaper
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--mode` |  | `individual` | monitor mode (individual, clone, extend) |
-| `--monitor` | `-m` | `*` | target monitor name (* for all) |
-
-## waypaper-daemon wallpaper set
-
-```sh
-waypaper-daemon wallpaper set [image-id] [flags]
-```
-
-Set a wallpaper by image ID
-
-| Flag | Shorthand | Default | Description |
-| --- | --- | --- | --- |
-| `--mode` |  | `individual` | monitor mode (individual, clone, extend) |
-| `--monitor` | `-m` | `*` | target monitor name (* for all) |

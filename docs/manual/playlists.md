@@ -49,20 +49,16 @@ Once a playlist is running, a controller appears with the playlist name, the cur
 
 | UI action | CLI command | Notes |
 | --- | --- | --- |
-| Start | `waypaper-daemon playlist start -N "Evening" -m DP-1,HDMI-A-1` | No `-m` means all monitors. `--extend` stretches one image across them. |
-| Pause / Resume | `playlist pause 3` / `playlist resume 3` | Pause freezes the timer. Resume restarts the interval from zero. |
-| Next / Previous | `playlist next 3` / `playlist prev 3` | On a timer playlist this also restarts the countdown. Refused on time-of-day and day-of-week. Follows the shuffled order when **Order** is *Random*. |
-| Stop | `playlist stop 3` | |
-| (none) | `playlist list`, `playlist active` | All saved playlists / what is running now. |
+| Start | `waypaper-daemon playlist start Evening -m DP-1,HDMI-A-1` | No `-m` means all monitors. `--extend` stretches one image across them. |
+| Pause / Resume | `playlist pause` / `playlist resume` | Pause freezes the timer. Resume restarts the interval from zero. |
+| Next / Previous | `playlist next` / `playlist previous` | On a timer playlist this also restarts the countdown. Refused on time-of-day and day-of-week. Follows the shuffled order when **Order** is *Random*. |
+| Stop | `playlist stop` | |
+| (none) | `playlist list` | All saved playlists. |
 
-Every command takes a playlist ID, or `-N <name>` (case-insensitive). `stop-all`, `pause-all`, `resume-all`, `next-all` and `prev-all` act on everything running. There are also `get`, `create`, `update`, `delete`, and `pl` is an alias for `playlist`. Full flags in the [CLI reference](/reference/cli).
-
-```sh
-waypaper-daemon playlist create "Night" --type timer --interval 1800 --order random
-```
+Every command takes a playlist name (case-insensitive) or ID. Without one, all but `start` act on every running playlist. `pl` is an alias for `playlist`. Full flags in the [CLI reference](/reference/cli).
 
 ::: tip Keybinds
-`waypaper-daemon playlist next-all` on a key skips around. It errors only if every running playlist is clock-driven.
+`waypaper-daemon playlist next` on a key skips around. It errors only if every running playlist is clock-driven.
 :::
 
 ## One playlist per monitor

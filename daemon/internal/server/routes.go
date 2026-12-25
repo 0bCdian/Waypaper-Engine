@@ -97,7 +97,6 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		r.Get("/", h.Folders.List)
 		r.Post("/", h.Folders.Create)
 		r.Post("/move-images", h.Folders.MoveImages)
-		r.Get("/{id}", h.Folders.Get)
 		r.Patch("/{id}", h.Folders.Update)
 		r.Delete("/{id}", h.Folders.Delete)
 		r.Get("/{id}/path", h.Folders.GetPath)
@@ -106,7 +105,6 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 	// Monitors.
 	r.Route("/monitors", func(r chi.Router) {
 		r.Get("/", h.Monitors.List)
-		r.Get("/{name}", h.Monitors.Get)
 	})
 
 	// Config.
@@ -117,7 +115,6 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		r.Get("/backends/{backend}", h.Config.GetNamedBackendConfig)
 		r.With(gated).Post("/backends/{backend}/reset", h.Config.PostResetNamedBackendConfig)
 		r.With(gated).Patch("/backends/{backend}", h.Config.PatchNamedBackendConfig)
-		r.Get("/{section}", h.Config.GetSection)
 		r.Patch("/{section}", h.Config.PatchSection)
 	})
 

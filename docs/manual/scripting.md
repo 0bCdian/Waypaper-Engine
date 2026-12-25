@@ -80,10 +80,10 @@ Autostart the daemon, then bind the commands you want:
 exec-once = waypaper-daemon start
 
 bind = SUPER, W, exec, waypaper-daemon random
-bind = SUPER SHIFT, W, exec, waypaper-daemon wallpaper random --monitor DP-1
+bind = SUPER SHIFT, W, exec, waypaper-daemon random --monitor DP-1
 bind = SUPER, bracketright, exec, waypaper-daemon next
 bind = SUPER, bracketleft, exec, waypaper-daemon previous
-bind = SUPER, P, exec, waypaper-daemon playlist next-all
+bind = SUPER, P, exec, waypaper-daemon playlist next
 ```
 
 ```ini
@@ -93,9 +93,8 @@ bindsym $mod+w exec waypaper-daemon random
 bindsym $mod+bracketright exec waypaper-daemon next
 ```
 
-- `random`, `next`, `previous` and `set <image-id>` are shortcuts for the `wallpaper` subcommands. `next` and `previous` walk your wallpaper history; they don't advance a playlist (use `playlist next-all`, see [Playlists](/manual/playlists)).
-- `random` and `set` take `--monitor/-m` (default `*`) and `--mode` (`individual`, `clone` or `extend`).
-- `waypaper-daemon images list` finds image IDs. `wallpaper current` prints the current state as JSON, and the global `--json` flag gives compact output.
+- `next` and `previous` walk your wallpaper history; they don't advance a playlist (use `playlist next`, see [Playlists](/manual/playlists)).
+- `random` and `set` take `--monitor/-m` (default: every monitor) and `--mode` (`individual`, `clone` or `extend`).
 
 ::: tip Bind does nothing?
 Compositors run `exec` with their own environment. Use the full path (`~/.local/bin/waypaper-daemon`) and check `waypaper-daemon status`.
