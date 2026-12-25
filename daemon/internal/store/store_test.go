@@ -496,32 +496,6 @@ func TestImageStore_Delete(t *testing.T) {
 	assert.Equal(t, 1, count)
 }
 
-func TestImageStore_UpdateAll(t *testing.T) {
-	db := testutil.OpenTestDB(t)
-	is := db.ImageStore()
-	ctx := context.Background()
-
-	imgs := make([]store.Image, 3)
-	for i := range imgs {
-		imgs[i] = testutil.SampleImage(0)
-		imgs[i].Name = "upall_" + string(rune('a'+i)) + ".jpg"
-		imgs[i].Checksum = "sha256:upall_" + string(rune('a'+i))
-		imgs[i].IsSelected = false
-	}
-	_, err := is.Create(ctx, imgs)
-	require.NoError(t, err)
-
-	n, err := is.UpdateAll(ctx, map[string]any{"is_selected": true})
-	require.NoError(t, err)
-	assert.Equal(t, 3, n)
-
-	result, err := is.GetAll(ctx, store.ImageQueryOpts{Page: 1, PerPage: 50})
-	require.NoError(t, err)
-	for _, img := range result.Data {
-		assert.True(t, img.IsSelected, "image %d should be selected", img.ID)
-	}
-}
-
 func TestImageStore_GetAllTags(t *testing.T) {
 	db := testutil.OpenTestDB(t)
 	is := db.ImageStore()
@@ -1034,12 +1008,6 @@ func TestStateStore_ActivePlaylist(t *testing.T) {
 	assert.Equal(t, 1, got.PlaylistID)
 	assert.Equal(t, "Evening", got.PlaylistName)
 	assert.Equal(t, []string{"HDMI-A-1"}, got.Monitors)
-
-	gotByMon := ss.GetActivePlaylistForMonitor("HDMI-A-1")
-	require.NotNil(t, gotByMon)
-	assert.Equal(t, 1, gotByMon.PlaylistID)
-
-	assert.Nil(t, ss.GetActivePlaylistForMonitor("DP-1"))
 }
 
 func TestStateStore_GetActivePlaylists(t *testing.T) {
@@ -1085,7 +1053,6 @@ func TestStateStore_RemoveActivePlaylist(t *testing.T) {
 
 	got := ss.GetActivePlaylistByID(1)
 	assert.Nil(t, got)
-	assert.Nil(t, ss.GetActivePlaylistForMonitor("HDMI-A-1"))
 }
 
 func TestStateStore_UpdateActivePlaylist(t *testing.T) {
@@ -1115,4 +1082,22 @@ func TestStateStore_UpdateActivePlaylist(t *testing.T) {
 		inst.Paused = true
 	})
 	assert.False(t, ok)
+}
+
+func TestImageStore_LoadsRecordsWithRemovedFields(t *testing.T) {
+	ctx := context.Background()
+	is := testutil.OpenTestDB(t).ImageStore()
+	created, err := is.Create(ctx, []store.Image{{Name: "old"}})
+	require.NoError(t, err)
+
+	_, err = is.Update(ctx, created[0].ID, map[string]any{
+		"is_selected": true,
+		"thumbnails":  map[string]any{"default": "/d.webp", "4k": "/4k.webp"},
+	})
+	require.NoError(t, err)
+	got, err := is.GetByID(ctx, created[0].ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "old", got.Name)
+	assert.Equal(t, map[string]string{"default": "/d.webp", "4k": "/4k.webp"}, got.Thumbnails)
 }

@@ -130,13 +130,10 @@ function sampleRendererImage(id: number): rendererImage {
     colors: ["#ff0000", "#00ff00"],
     imported_at: new Date().toISOString(),
     source_path: `/home/user/wallpapers/image_${id}.jpg`,
-    is_selected: false,
     thumbnails: {
       default: `/tmp/thumbs/${id}_default.jpg`,
       "720p": `/tmp/thumbs/${id}_720p.jpg`,
       "1080p": `/tmp/thumbs/${id}_1080p.jpg`,
-      "1440p": `/tmp/thumbs/${id}_1440p.jpg`,
-      "4k": `/tmp/thumbs/${id}_4k.jpg`,
     },
     preview_path: "",
     folder_id: null,

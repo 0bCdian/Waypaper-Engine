@@ -60,11 +60,9 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		r.Get("/history", h.Wallpaper.GetHistory)
 		r.Delete("/history", h.Wallpaper.ClearHistory)
 		r.Post("/cancel-import", h.Images.CancelImport)
-		r.Post("/select-all", h.Images.SelectAll)
 		r.Post("/{id}/ensure-browser-preview", h.Images.EnsureBrowserPreview)
 		r.Get("/{id}", h.Images.Get)
 		r.Patch("/{id}", h.Images.Update)
-		r.Get("/{id}/thumbnail", h.Images.Thumbnail)
 		r.Get("/{id}/raw", h.Images.RawImage)
 	})
 
@@ -76,7 +74,6 @@ func NewRouter(h Handlers, bus events.Bus) *chi.Mux {
 		// Bulk active-playlist actions (must be before /{id} to avoid chi conflict).
 		// Gated: before the startup restore finishes, every playlist would look stopped.
 		r.With(gated).Get("/active", h.Playlists.ListActive)
-		r.Get("/active/{monitor}", h.Playlists.GetActiveByMonitor)
 		r.With(gated).Post("/active/stop", h.Playlists.StopAll)
 		r.With(gated).Post("/active/pause", h.Playlists.PauseAll)
 		r.With(gated).Post("/active/resume", h.Playlists.ResumeAll)

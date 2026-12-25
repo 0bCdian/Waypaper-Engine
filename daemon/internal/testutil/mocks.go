@@ -37,7 +37,6 @@ type MockImageStore struct {
 	CreateFn     func(ctx context.Context, images []store.Image) ([]store.Image, error)
 	UpdateFn     func(ctx context.Context, id int, updates map[string]any) (*store.Image, error)
 	DeleteFn     func(ctx context.Context, ids []int) (int, error)
-	UpdateAllFn  func(ctx context.Context, updates map[string]any) (int, error)
 	GetAllTagsFn func(ctx context.Context) ([]string, error)
 	CountFn      func(ctx context.Context) (int, error)
 }
@@ -73,13 +72,6 @@ func (m *MockImageStore) Update(ctx context.Context, id int, updates map[string]
 func (m *MockImageStore) Delete(ctx context.Context, ids []int) (int, error) {
 	if m.DeleteFn != nil {
 		return m.DeleteFn(ctx, ids)
-	}
-	return 0, nil
-}
-
-func (m *MockImageStore) UpdateAll(ctx context.Context, updates map[string]any) (int, error) {
-	if m.UpdateAllFn != nil {
-		return m.UpdateAllFn(ctx, updates)
 	}
 	return 0, nil
 }
@@ -307,12 +299,11 @@ func (m *MockMonitorStateStore) Remove(ctx context.Context, monitorName string) 
 // ---------------------------------------------------------------------------
 
 type MockStateStore struct {
-	GetActivePlaylistsFn          func() map[int]store.ActivePlaylistInstance
-	GetActivePlaylistByIDFn       func(playlistID int) *store.ActivePlaylistInstance
-	GetActivePlaylistForMonitorFn func(monitor string) *store.ActivePlaylistInstance
-	SetActivePlaylistFn           func(instance store.ActivePlaylistInstance)
-	UpdateActivePlaylistFn        func(playlistID int, fn func(*store.ActivePlaylistInstance)) bool
-	RemoveActivePlaylistFn        func(playlistID int)
+	GetActivePlaylistsFn    func() map[int]store.ActivePlaylistInstance
+	GetActivePlaylistByIDFn func(playlistID int) *store.ActivePlaylistInstance
+	SetActivePlaylistFn     func(instance store.ActivePlaylistInstance)
+	UpdateActivePlaylistFn  func(playlistID int, fn func(*store.ActivePlaylistInstance)) bool
+	RemoveActivePlaylistFn  func(playlistID int)
 }
 
 func (m *MockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstance {
@@ -325,13 +316,6 @@ func (m *MockStateStore) GetActivePlaylists() map[int]store.ActivePlaylistInstan
 func (m *MockStateStore) GetActivePlaylistByID(playlistID int) *store.ActivePlaylistInstance {
 	if m.GetActivePlaylistByIDFn != nil {
 		return m.GetActivePlaylistByIDFn(playlistID)
-	}
-	return nil
-}
-
-func (m *MockStateStore) GetActivePlaylistForMonitor(monitor string) *store.ActivePlaylistInstance {
-	if m.GetActivePlaylistForMonitorFn != nil {
-		return m.GetActivePlaylistForMonitorFn(monitor)
 	}
 	return nil
 }

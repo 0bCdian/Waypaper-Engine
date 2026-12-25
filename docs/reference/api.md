@@ -46,10 +46,8 @@ Failures return a non-2xx status and:
 | GET | `/images/history` | Apply history. Query: `monitor`, `limit`, `since_id`. |
 | DELETE | `/images/history` | Clear history. |
 | POST | `/images/cancel-import` | Cancel a running import by `batch_id`. |
-| POST | `/images/select-all` | Body: `selected` (bool). |
 | GET | `/images/{id}` | One image. |
 | PATCH | `/images/{id}` | Update metadata. Patching `name` leaves the file on disk as it is. |
-| GET | `/images/{id}/thumbnail` | Returns `path` to the WebP file. Query: `resolution` (`default`, `720p`, `1080p`, `1440p`, `4k`). |
 | GET | `/images/{id}/raw` | The original file. |
 | POST | `/images/{id}/ensure-browser-preview` | Build an H.264 preview for a video if missing; `?force=1` rebuilds. Needs ffmpeg. |
 
@@ -79,7 +77,6 @@ Failures return a non-2xx status and:
 | POST | `/playlists/{id}/previous` | |
 | POST | `/playlists/{id}/jump` | Body: `image_id`. Shows that image; the playlist continues from it. `404` if it is not in the playlist. |
 | GET | `/playlists/active` | Running playlists. |
-| GET | `/playlists/active/{monitor}` | Running playlist on one monitor. |
 | POST | `/playlists/active/stop` | Stop all. Returns `stopped` count. |
 | POST | `/playlists/active/pause` | Pause all. Returns `paused`. |
 | POST | `/playlists/active/resume` | Resume all. Returns `resumed`. |

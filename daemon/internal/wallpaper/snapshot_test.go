@@ -67,10 +67,7 @@ func (m *snapshotMockImageStore) Create(context.Context, []store.Image) ([]store
 func (m *snapshotMockImageStore) Update(context.Context, int, map[string]any) (*store.Image, error) {
 	return nil, nil
 }
-func (m *snapshotMockImageStore) Delete(context.Context, []int) (int, error) { return 0, nil }
-func (m *snapshotMockImageStore) UpdateAll(context.Context, map[string]any) (int, error) {
-	return 0, nil
-}
+func (m *snapshotMockImageStore) Delete(context.Context, []int) (int, error)   { return 0, nil }
 func (m *snapshotMockImageStore) GetAllTags(context.Context) ([]string, error) { return nil, nil }
 func (m *snapshotMockImageStore) Count(context.Context) (int, error)           { return 0, nil }
 
@@ -563,10 +560,7 @@ func (f *failingImageStore) Create(context.Context, []store.Image) ([]store.Imag
 func (f *failingImageStore) Update(context.Context, int, map[string]any) (*store.Image, error) {
 	return nil, nil
 }
-func (f *failingImageStore) Delete(context.Context, []int) (int, error) { return 0, nil }
-func (f *failingImageStore) UpdateAll(context.Context, map[string]any) (int, error) {
-	return 0, nil
-}
+func (f *failingImageStore) Delete(context.Context, []int) (int, error)   { return 0, nil }
 func (f *failingImageStore) GetAllTags(context.Context) ([]string, error) { return nil, nil }
 func (f *failingImageStore) Count(context.Context) (int, error)           { return 0, nil }
 func TestBuildSnapshot_WebWallpaperWithUnreadableConfigLoadsWithoutIt(t *testing.T) {

@@ -87,12 +87,8 @@ type Image struct {
 	// SourcePath is the original filesystem path the image was imported from.
 	SourcePath string `json:"source_path"`
 
-	// IsSelected tracks whether the user has selected this image in the UI
-	// (for batch operations).
-	IsSelected bool `json:"is_selected"`
-
 	// Thumbnails maps resolution labels to their absolute file paths.
-	// Keys: "default", "720p", "1080p", "1440p", "4k".
+	// Keys: "default", "720p", "1080p".
 	Thumbnails map[string]string `json:"thumbnails"`
 
 	// PreviewPath is an optional preview asset: web wallpaper clips, or an H.264 MP4

@@ -358,7 +358,6 @@ func (p *Processor) processBatchSync(ctx context.Context, paths []string, batchI
 			Colors:     r.colors,
 			ImportedAt: time.Now(),
 			SourcePath: r.sourcePath,
-			IsSelected: false,
 			FolderID:   folderID,
 		}})
 		if err != nil {

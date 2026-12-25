@@ -375,16 +375,3 @@ func (h *PlaylistHandler) ListActive(w http.ResponseWriter, r *http.Request) {
 
 	httpjson.WriteJSON(w, http.StatusOK, result)
 }
-
-// GetActiveByMonitor handles GET /playlists/active/{monitor}.
-func (h *PlaylistHandler) GetActiveByMonitor(w http.ResponseWriter, r *http.Request) {
-	monName := chi.URLParam(r, "monitor")
-
-	inst := h.stateStore.GetActivePlaylistForMonitor(monName)
-	if inst == nil {
-		httpjson.WriteErrorf(w, http.StatusNotFound, "no active playlist on monitor %s", monName)
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, inst)
-}

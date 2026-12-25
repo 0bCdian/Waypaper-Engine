@@ -116,10 +116,6 @@ type ImageStore interface {
 	// Returns the number of images actually deleted.
 	Delete(ctx context.Context, ids []int) (int, error)
 
-	// UpdateAll applies a partial update to every image in the collection.
-	// Returns the number of images updated.
-	UpdateAll(ctx context.Context, updates map[string]any) (int, error)
-
 	// GetAllTags returns all unique tags across every image in the collection.
 	GetAllTags(ctx context.Context) ([]string, error)
 
@@ -255,11 +251,6 @@ type StateStore interface {
 	// GetActivePlaylistByID returns the active playlist for a specific playlist ID.
 	// Returns nil if the playlist is not running.
 	GetActivePlaylistByID(playlistID int) *ActivePlaylistInstance
-
-	// GetActivePlaylistForMonitor scans active playlists and returns the one
-	// whose Monitors list contains the given monitor name.
-	// Returns nil if no playlist is running on that monitor.
-	GetActivePlaylistForMonitor(monitor string) *ActivePlaylistInstance
 
 	// SetActivePlaylist registers a running playlist instance, keyed by PlaylistID.
 	SetActivePlaylist(instance ActivePlaylistInstance)

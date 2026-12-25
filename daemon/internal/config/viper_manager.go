@@ -459,8 +459,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("app.font_family_display", "")
 	v.SetDefault("app.font_family_mono", "")
 	v.SetDefault("app.image_history_limit", 100)
-	v.SetDefault("app.sort_by", "imported_at")
-	v.SetDefault("app.sort_order", "desc")
 
 	// Daemon defaults
 	v.SetDefault("daemon.images_dir", system.DefaultImagesDir())

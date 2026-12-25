@@ -270,7 +270,6 @@ func (h *ImageHandler) Update(w http.ResponseWriter, r *http.Request) {
 		"name":                       true,
 		"tags":                       true,
 		"colors":                     true,
-		"is_selected":                true,
 		"folder_id":                  true,
 		"wallpaper_config_overrides": true,
 		"web_capabilities":           true,
@@ -475,34 +474,6 @@ func (h *ImageHandler) DeleteImages(ctx context.Context, ids []int) (int, error)
 	return count, nil
 }
 
-// SelectAllResponse is the JSON body for POST /images/select-all.
-type SelectAllResponse struct {
-	Updated  int  `json:"updated"`
-	Selected bool `json:"selected"`
-}
-
-// SelectAll handles POST /images/select-all.
-func (h *ImageHandler) SelectAll(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Selected bool `json:"selected"`
-	}
-	if err := httpjson.ParseBody(r, &body); err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	updated, err := h.store.UpdateAll(r.Context(), map[string]any{"is_selected": body.Selected})
-	if err != nil {
-		httpjson.WriteError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	httpjson.WriteJSON(w, http.StatusOK, SelectAllResponse{
-		Updated:  updated,
-		Selected: body.Selected,
-	})
-}
-
 // TagsResponse is the JSON body for GET /images/tags.
 type TagsResponse struct {
 	Tags []string `json:"tags"`
@@ -519,49 +490,6 @@ func (h *ImageHandler) Tags(w http.ResponseWriter, r *http.Request) {
 		tags = []string{}
 	}
 	httpjson.WriteJSON(w, http.StatusOK, TagsResponse{Tags: tags})
-}
-
-// resolveThumbnail looks up an image and returns the thumbnail path for the
-// requested resolution. Writes an HTTP error and returns ("", false) on failure.
-func (h *ImageHandler) resolveThumbnail(w http.ResponseWriter, r *http.Request) (string, bool) {
-	id, err := httpjson.ParseIntParam(chi.URLParam(r, "id"))
-	if err != nil {
-		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-		return "", false
-	}
-
-	resolution := r.URL.Query().Get("resolution")
-	if resolution == "" {
-		resolution = "default"
-	}
-
-	image, err := h.store.GetByID(r.Context(), id)
-	if err != nil {
-		httpjson.WriteError(w, http.StatusNotFound, err.Error())
-		return "", false
-	}
-
-	if image.Thumbnails == nil {
-		httpjson.WriteError(w, http.StatusNotFound, "no thumbnails available")
-		return "", false
-	}
-
-	thumbPath, ok := image.Thumbnails[resolution]
-	if !ok {
-		httpjson.WriteErrorf(w, http.StatusNotFound, "thumbnail resolution %q not found", resolution)
-		return "", false
-	}
-
-	return thumbPath, true
-}
-
-// Thumbnail handles GET /images/{id}/thumbnail.
-func (h *ImageHandler) Thumbnail(w http.ResponseWriter, r *http.Request) {
-	thumbPath, ok := h.resolveThumbnail(w, r)
-	if !ok {
-		return
-	}
-	httpjson.WriteJSON(w, http.StatusOK, map[string]string{"path": thumbPath})
 }
 
 // RawImage handles GET /images/{id}/raw — serves the actual image file.

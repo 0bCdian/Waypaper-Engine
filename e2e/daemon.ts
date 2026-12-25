@@ -121,8 +121,6 @@ font_family_body = ""
 font_family_display = ""
 font_family_mono = ""
 image_history_limit = 100
-sort_by = "imported_at"
-sort_order = "desc"
 
 [daemon]
 images_dir = "${imagesDir}"

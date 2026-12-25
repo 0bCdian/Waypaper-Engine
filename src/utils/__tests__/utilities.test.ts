@@ -13,8 +13,6 @@ describe("getThumbnailSrc", () => {
     default: "/thumbs/default.jpg",
     "720p": "/thumbs/720p.jpg",
     "1080p": "/thumbs/1080p.jpg",
-    "1440p": "/thumbs/1440p.jpg",
-    "4k": "/thumbs/4k.jpg",
   };
 
   it("returns preferred size when available", () => {
@@ -24,10 +22,10 @@ describe("getThumbnailSrc", () => {
 
   it("falls back to default when preferred size is empty", () => {
     const img = {
-      thumbnails: { ...baseThumbnails, "4k": "  " },
+      thumbnails: { ...baseThumbnails, "1080p": "  " },
       path: "/img.jpg",
     };
-    expect(getThumbnailSrc(img, "4k")).toBe("/thumbs/default.jpg");
+    expect(getThumbnailSrc(img, "1080p")).toBe("/thumbs/default.jpg");
   });
 
   it("returns default thumbnail when no preferred size given", () => {
@@ -49,8 +47,6 @@ describe("getThumbnailSrc", () => {
         default: "",
         "720p": "",
         "1080p": "",
-        "1440p": "",
-        "4k": "",
       },
       path: "/img.jpg",
     };
@@ -80,8 +76,6 @@ describe("getThumbnailSrc", () => {
         default: "",
         "720p": "",
         "1080p": "",
-        "1440p": "",
-        "4k": "",
       },
       path: "atom://pkg/index.html",
       media_type: "web",

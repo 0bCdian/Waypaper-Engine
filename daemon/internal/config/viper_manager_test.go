@@ -307,3 +307,15 @@ func TestSocketPath(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "/run/custom.sock", got)
 }
+
+func TestGetConfig_LoadsFileWithRemovedKeys(t *testing.T) {
+	cfgPath := filepath.Join(t.TempDir(), "config.toml")
+	require.NoError(t, os.WriteFile(cfgPath, []byte("[app]\nimages_per_page = 20\nsort_by = \"name\"\nsort_order = \"asc\"\n"), 0o600))
+	m, err := NewViperManager(cfgPath)
+	require.NoError(t, err)
+
+	cfg, err := m.GetConfig()
+
+	require.NoError(t, err)
+	assert.Equal(t, 20, cfg.App.ImagesPerPage)
+}
