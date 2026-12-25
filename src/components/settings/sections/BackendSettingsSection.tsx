@@ -4,6 +4,7 @@ import { cn } from "@/utils/cn";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useShallow } from "zustand/react/shallow";
 import { SettingRow, SettingSectionHeader } from "../SettingRow";
+import { SettingFieldRow } from "../SettingFieldRow";
 import type { ConfigSection, UnifiedConfig } from "@/types/unifiedConfig";
 import type { ContentKind } from "../../../../electron/daemon-go-types";
 import { BACKEND_FIELD_GROUPS, type SettingField } from "@/utils/settingsFields";
@@ -13,166 +14,6 @@ import {
 } from "@/utils/settingsNavStorage";
 import { daemonClient } from "@/client";
 import { confirmDialog } from "@/components/ConfirmDialog";
-
-function DebouncedFloatInput({
-  value: externalValue,
-  onCommit,
-  className,
-  min,
-  max,
-  step,
-}: {
-  value: number;
-  onCommit: (v: number) => void;
-  className?: string;
-  min?: number;
-  max?: number;
-  step?: number;
-}) {
-  const [local, setLocal] = useState(String(externalValue));
-  const prevExternalRef = useRef(externalValue);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  if (externalValue !== prevExternalRef.current) {
-    prevExternalRef.current = externalValue;
-    setLocal(String(externalValue));
-  }
-
-  const commit = useCallback(
-    (raw: string) => {
-      clearTimeout(timerRef.current);
-      const n = Number.parseFloat(raw);
-      if (Number.isNaN(n)) return;
-      let v = n;
-      if (min !== undefined) v = Math.max(min, v);
-      if (max !== undefined) v = Math.min(max, v);
-      onCommit(v);
-    },
-    [onCommit, min, max],
-  );
-
-  const scheduleDebouncedCommit = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setLocal(val);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => commit(val), 600);
-  };
-
-  return (
-    <input
-      type="number"
-      inputMode="decimal"
-      className={className}
-      value={local}
-      onChange={scheduleDebouncedCommit}
-      onBlur={() => commit(local)}
-      min={min}
-      max={max}
-      step={step}
-    />
-  );
-}
-
-function DebouncedNumberInput({
-  value: externalValue,
-  onCommit,
-  className,
-  min,
-  max,
-  step,
-}: {
-  value: number;
-  onCommit: (v: number) => void;
-  className?: string;
-  min?: number;
-  max?: number;
-  step?: number;
-}) {
-  const [local, setLocal] = useState(String(externalValue));
-  const prevExternalRef = useRef(externalValue);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  if (externalValue !== prevExternalRef.current) {
-    prevExternalRef.current = externalValue;
-    setLocal(String(externalValue));
-  }
-
-  const commit = useCallback(
-    (raw: string) => {
-      clearTimeout(timerRef.current);
-      const n = Number.parseInt(raw, 10);
-      if (!Number.isNaN(n)) onCommit(n);
-    },
-    [onCommit],
-  );
-
-  const scheduleDebouncedCommit = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value;
-    setLocal(v);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => commit(v), 600);
-  };
-
-  return (
-    <input
-      type="number"
-      className={className}
-      value={local}
-      onChange={scheduleDebouncedCommit}
-      onBlur={() => commit(local)}
-      min={min}
-      max={max}
-      step={step}
-    />
-  );
-}
-
-function DebouncedTextInput({
-  value: externalValue,
-  onCommit,
-  className,
-  placeholder,
-}: {
-  value: string;
-  onCommit: (v: string) => void;
-  className?: string;
-  placeholder?: string;
-}) {
-  const [local, setLocal] = useState(externalValue);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const prevExternalRef = useRef(externalValue);
-  if (externalValue !== prevExternalRef.current) {
-    prevExternalRef.current = externalValue;
-    setLocal(externalValue);
-  }
-
-  const commit = useCallback(
-    (v: string) => {
-      clearTimeout(timerRef.current);
-      onCommit(v);
-    },
-    [onCommit],
-  );
-
-  const scheduleDebouncedCommit = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value;
-    setLocal(v);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => commit(v), 600);
-  };
-
-  return (
-    <input
-      type="text"
-      className={className}
-      value={local}
-      onChange={scheduleDebouncedCommit}
-      onBlur={() => commit(local)}
-      placeholder={placeholder}
-    />
-  );
-}
 
 // Environment variables the daemon owns — rejected by the wal-qt backend's
 // ValidateConfig. Mirrored here so the editor can warn before the save fails.
@@ -493,124 +334,26 @@ export const BackendSettingsSection: React.FC = () => {
     await saveConfigSection(section, { [key]: value });
   };
 
-  const renderAnyField = (
-    field: SettingField,
-    raw: unknown,
-    err: string | undefined,
-    commit: (value: unknown) => void,
-  ) => {
-    if (field.type === "checkbox") {
-      return (
-        <SettingRow
-          key={field.key}
-          settingKey={field.key}
-          label={field.label}
-          description={field.description}
-          error={err}
-        >
-          <input
-            type="checkbox"
-            className="toggle toggle-primary"
-            checked={!!raw}
-            onChange={(e) => void commit(e.target.checked)}
-          />
-        </SettingRow>
-      );
-    }
-
-    if (field.type === "select") {
-      return (
-        <SettingRow
-          key={field.key}
-          settingKey={field.key}
-          label={field.label}
-          description={field.description}
-          error={err}
-        >
-          <select
-            className={cn(
-              "select select-bordered select-sm w-full @md:w-44",
-              err && "select-error",
-            )}
-            value={(raw as string) ?? ""}
-            onChange={(e) => void commit(e.target.value)}
-          >
-            {field.options?.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </SettingRow>
-      );
-    }
-
-    if (field.type === "number") {
-      const useFloatInput =
-        field.key === "awww.transition_duration" ||
-        field.key === "wal-qt.duration_ms" ||
-        field.key === "wal-qt.transition_wave_amplitude_percent" ||
-        field.key === "wal-qt.transition_wave_frequency";
-      const Input = useFloatInput ? DebouncedFloatInput : DebouncedNumberInput;
-      return (
-        <SettingRow
-          key={field.key}
-          settingKey={field.key}
-          label={field.label}
-          description={field.description}
-          error={err}
-        >
-          <Input
-            className={cn("input input-bordered input-sm w-full @md:w-28", err && "input-error")}
-            value={(raw as number) ?? 0}
-            onCommit={(v) => void commit(v)}
-            min={field.min}
-            max={field.max}
-            step={field.step}
-          />
-        </SettingRow>
-      );
-    }
-
-    return (
-      <SettingRow
-        key={field.key}
-        settingKey={field.key}
-        label={field.label}
-        description={field.description}
-        error={err}
-      >
-        <DebouncedTextInput
-          className={cn("input input-bordered input-sm w-full @md:w-48", err && "input-error")}
-          value={(raw as string) ?? ""}
-          onCommit={(v) => void commit(v)}
-          placeholder={field.placeholder}
-        />
-      </SettingRow>
-    );
-  };
-
   const renderBackendField = (field: SettingField, backendId: string) => {
     const pk = patchKeyForField(field, backendId);
     const sub = getBackendSubconfig(config, backendId);
+    // wal-qt stores milliseconds; the field is in seconds.
+    const inSeconds = backendId === "wal-qt" && pk === "duration_ms";
 
-    if (backendId === "wal-qt" && pk === "duration_ms") {
-      const ms = sub?.duration_ms;
-      const seconds = typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms / 1000 : 0;
-      return renderAnyField(field, seconds, backendFieldError(backendId, field), (value) => {
-        const n = Number(value);
-        if (!Number.isFinite(n)) return;
-        const clamped = Math.min(120, Math.max(0, n));
-        void saveBackendPatch(backendId, {
-          duration_ms: Math.round(clamped * 1000),
-        });
-      });
-    }
-
-    const raw = sub?.[pk];
-    return renderAnyField(field, raw, backendFieldError(backendId, field), (value) => {
-      void saveBackendPatch(backendId, { [pk]: value });
-    });
+    return (
+      <SettingFieldRow
+        key={field.key}
+        field={field}
+        value={inSeconds ? Number(sub?.[pk] ?? 0) / 1000 : sub?.[pk]}
+        error={backendFieldError(backendId, field)}
+        onCommit={(value) =>
+          void saveBackendPatch(backendId, {
+            [pk]: inSeconds ? Math.round(Number(value) * 1000) : value,
+          })
+        }
+        textWidth="@md:w-48"
+      />
+    );
   };
 
   const backendType = config?.backend?.type;

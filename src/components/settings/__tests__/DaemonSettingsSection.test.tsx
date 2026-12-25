@@ -41,7 +41,7 @@ describe("Daemon settings fields", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it.each(["", "99"])("puts the old number back instead of saving %j", async (value) => {
+  it.each(["", "99", "2.5"])("puts the old number back instead of saving %j", async (value) => {
     const input = field("Log Max Backups");
     await userEvent.clear(input);
     if (value) await userEvent.type(input, value);
