@@ -3,11 +3,9 @@ package wallpaperhandler
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,10 +62,11 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 	}
 	h := NewWallpaperHandler(images, history, &testutil.MockMonitorStateStore{},
 		testutil.NewRegistry(t, screen),
-		monitors, nil, &testutil.MockBus{}, &testutil.MockConfigManager{})
-
-	file := filepath.Join(t.TempDir(), "outside.png")
-	require.NoError(t, os.WriteFile(file, nil, 0o644))
+		monitors, nil, &testutil.MockBus{}, &testutil.MockConfigManager{},
+		func(_ context.Context, path string) (*store.Image, error) {
+			assert.Equal(t, "/new.png", path)
+			return &store.Image{ID: 7, Path: path, MediaType: "image"}, nil
+		})
 
 	tests := []struct {
 		name     string
@@ -79,10 +78,8 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 	}{
 		{"set", h.Set, `{"image_id":1,"monitors":["A"]}`, []string{"A"}, []string{"manual"},
 			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
-		{"set a file", h.Set, fmt.Sprintf(`{"path":%q}`, file), []string{"A", "B"}, nil,
-			SetWallpaperResponse{Status: "set", Mode: monitor.ModeIndividual}},
-		{"previous after a file", h.HistoryPrevious, ``, []string{"A"}, nil,
-			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
+		{"set a file", h.Set, `{"path":"/new.png"}`, []string{"A", "B"}, []string{"manual"},
+			SetWallpaperResponse{Status: "set", ImageID: 7, Mode: monitor.ModeIndividual}},
 		{"random", h.Random, `{"monitors":["A","B"]}`, []string{"A", "B"}, []string{"random"},
 			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
 		{"previous", h.HistoryPrevious, ``, []string{"B"}, nil,
@@ -107,18 +104,17 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 }
 
 func TestSet_RejectsBadRequests(t *testing.T) {
-	page := filepath.Join(t.TempDir(), "index.html")
-	require.NoError(t, os.WriteFile(page, nil, 0o644))
-	h := NewWallpaperHandler(&testutil.MockImageStore{}, nil, nil, backend.NewRegistry(), nil, nil, nil, nil)
+	monitors := &testutil.MockMonitorManager{
+		GetMonitorsFn: func(context.Context) ([]monitor.Monitor, error) { return nil, nil },
+	}
+	h := NewWallpaperHandler(&testutil.MockImageStore{}, nil, nil, backend.NewRegistry(), monitors, nil, nil, nil,
+		func(context.Context, string) (*store.Image, error) { return nil, errors.New("not an image") })
 
 	for _, body := range []string{
 		`{}`,
 		`{"image_id":1,"path":"/a.png"}`,
-		`{"path":"a.png"}`,
-		`{"path":"/missing.png"}`,
-		`{"path":"/tmp"}`,
-		fmt.Sprintf(`{"path":%q}`, page),
-		`{"path":"/dev/null","mode":"nonsense"}`,
+		`{"path":"/page.html"}`,
+		`{"image_id":1,"mode":"nonsense"}`,
 	} {
 		w := httptest.NewRecorder()
 		h.Set(w, httptest.NewRequest(http.MethodPost, "/wallpaper/set", strings.NewReader(body)))

@@ -36,9 +36,10 @@ type WallpaperHandler struct {
 	// History navigation cursor (browser-style back/forward). navTop is the
 	// newest history ID when the cursor was set; if it changes, something else
 	// applied a wallpaper and the cursor restarts from the newest entry.
-	navMu  sync.Mutex
-	navCur int
-	navTop int
+	navMu      sync.Mutex
+	navCur     int
+	navTop     int
+	importFile func(ctx context.Context, path string) (*store.Image, error)
 }
 
 // NewWallpaperHandler creates a WallpaperHandler.
@@ -51,6 +52,7 @@ func NewWallpaperHandler(
 	splitter *image.Splitter,
 	bus events.Bus,
 	cfg config.ConfigManager,
+	importFile func(ctx context.Context, path string) (*store.Image, error),
 ) *WallpaperHandler {
 	return &WallpaperHandler{
 		imageStore:        imageStore,
@@ -61,6 +63,7 @@ func NewWallpaperHandler(
 		splitter:          splitter,
 		bus:               bus,
 		cfg:               cfg,
+		importFile:        importFile,
 	}
 }
 
@@ -73,8 +76,8 @@ func activeBackendName(reg *backend.Registry) string {
 	return ""
 }
 
-// SetWallpaperRequest is the JSON body for POST /wallpaper/set. Path sets a file
-// that is not in the gallery, instead of ImageID.
+// SetWallpaperRequest is the JSON body for POST /wallpaper/set. Path imports a
+// file into the gallery first, instead of ImageID.
 type SetWallpaperRequest struct {
 	ImageID  int                 `json:"image_id,omitempty"`
 	Path     string              `json:"path,omitempty"`
@@ -95,18 +98,6 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var img *store.Image
-	var err error
-	if req.Path != "" {
-		if img, err = wallpaper.ImageFromFile(req.Path); err != nil {
-			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-	} else if img, err = h.imageStore.GetByID(r.Context(), req.ImageID); err != nil {
-		httpjson.WriteError(w, http.StatusNotFound, err.Error())
-		return
-	}
-
 	if err := defaultMode(&req.Mode); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -118,27 +109,23 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	applied := h.applyAndRespond(w, r, applyRequest{
-		image:       img,
-		monitors:    monitors,
-		mode:        req.Mode,
-		source:      store.HistorySource{Type: "manual"},
-		skipHistory: req.Path != "",
-	})
-	if applied && req.Path != "" {
-		h.moveAfterNewestEntry(r.Context())
+	var img *store.Image
+	if req.Path != "" {
+		if img, err = h.importFile(r.Context(), req.Path); err != nil {
+			httpjson.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	} else if img, err = h.imageStore.GetByID(r.Context(), req.ImageID); err != nil {
+		httpjson.WriteError(w, http.StatusNotFound, err.Error())
+		return
 	}
-}
 
-// moveAfterNewestEntry makes the next "previous" return to the newest history entry,
-// because a file from outside the gallery has no entry of its own.
-func (h *WallpaperHandler) moveAfterNewestEntry(ctx context.Context) {
-	h.navMu.Lock()
-	defer h.navMu.Unlock()
-	if entries, err := h.historyStore.GetRecent(ctx, 1); err == nil && len(entries) > 0 {
-		h.navTop = entries[0].ID
-		h.navCur = h.navTop + 1
-	}
+	h.applyAndRespond(w, r, applyRequest{
+		image:    img,
+		monitors: monitors,
+		mode:     req.Mode,
+		source:   store.HistorySource{Type: "manual"},
+	})
 }
 
 // Random handles POST /wallpaper/random.
@@ -214,10 +201,6 @@ func (h *WallpaperHandler) GetCurrent(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	out := make([]store.MonitorState, 0, len(states))
 	for _, st := range states {
-		if st.ImageID == 0 {
-			out = append(out, st)
-			continue
-		}
 		_, err := h.imageStore.GetByID(ctx, st.ImageID)
 		if err != nil {
 			if errors.Is(err, store.ErrNotFound) {

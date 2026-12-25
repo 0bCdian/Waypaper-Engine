@@ -9,7 +9,7 @@ import (
 func buildSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set <file>",
-		Short: "Set an image, GIF or video file as the wallpaper, without adding it to the gallery",
+		Short: "Set an image, GIF or video file as the wallpaper, adding it to the gallery",
 		Args:  cobra.ExactArgs(1),
 	}
 	target := addTargetFlags(cmd)

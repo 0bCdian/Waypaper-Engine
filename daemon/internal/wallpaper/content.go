@@ -1,11 +1,7 @@
 package wallpaper
 
 import (
-	"crypto/sha256"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strconv"
 
 	"waypaper-engine/daemon/internal/backend"
 	"waypaper-engine/daemon/internal/image"
@@ -20,30 +16,7 @@ func splitForMode(img *store.Image, mode monitor.MonitorMode, monitors []monitor
 	if mode != monitor.ModeExtend || !isStatic || len(monitors) < 2 || splitter == nil {
 		return nil, nil
 	}
-	cacheKey := strconv.Itoa(img.ID)
-	if img.ID == 0 {
-		cacheKey = filepath.Join(image.FileCropsDir, fmt.Sprintf("%x", sha256.Sum256([]byte(img.Path))))
-	}
-	return splitter.Split(img.Path, cacheKey, monitors)
-}
-
-// ImageFromFile describes a file that is not in the gallery. Its ID is 0.
-func ImageFromFile(path string) (*store.Image, error) {
-	if !filepath.IsAbs(path) {
-		return nil, fmt.Errorf("%s is not an absolute path", path)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a file", path)
-	}
-	mediaType, err := image.MediaTypeOf(path)
-	if err != nil {
-		return nil, err
-	}
-	return &store.Image{Name: filepath.Base(path), Path: path, MediaType: mediaType}, nil
+	return splitter.Split(img.Path, img.ID, monitors)
 }
 
 func buildContent(img *store.Image, mon monitor.Monitor, splitPaths map[string]string, videoAudioDefault bool) (backend.Content, error) {

@@ -50,6 +50,10 @@ func (s *imageStore) GetAll(ctx context.Context, opts ImageQueryOpts) (*Paginate
 
 	var criteria query.Criteria
 
+	if opts.Checksum != "" {
+		criteria = ChainAnd(criteria, query.Field("checksum").Eq(opts.Checksum))
+	}
+
 	if opts.MediaType != "" {
 		criteria = ChainAnd(criteria, query.Field("media_type").Eq(opts.MediaType))
 	}
