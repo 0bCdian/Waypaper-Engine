@@ -1,4 +1,9 @@
-import type { BackendInfo, UnifiedConfig, UserTheme } from "../daemon-go-types";
+import type {
+  ActivateBackendResponse,
+  BackendInfo,
+  UnifiedConfig,
+  UserTheme,
+} from "../daemon-go-types";
 import type { HttpTransport } from "./httpTransport";
 
 /** Config + named backends + activation — mirrors daemon `internal/control` HTTP surface. */
@@ -47,8 +52,8 @@ export class ControlPlaneClient {
     return this.t.request<BackendInfo[]>("GET", "/backends");
   }
 
-  async activateBackend(name: string): Promise<{ status: string; backend: string }> {
-    return this.t.request<{ status: string; backend: string }>(
+  async activateBackend(name: string): Promise<ActivateBackendResponse> {
+    return this.t.request<ActivateBackendResponse>(
       "POST",
       `/backends/${encodeURIComponent(name)}/activate`,
     );

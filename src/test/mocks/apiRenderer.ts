@@ -59,7 +59,7 @@ export function createMockAPI(): Window["API_RENDERER"] {
       }),
       getImage: vi.fn().mockResolvedValue(null),
       ensureBrowserPreview: vi.fn().mockResolvedValue(null),
-      importImages: vi.fn().mockResolvedValue({ status: "processing", total: 0 }),
+      importImages: vi.fn().mockResolvedValue({ status: "processing", total: 0, batch_id: "" }),
       importWebWallpaper: vi.fn().mockResolvedValue(null),
       cancelImport: vi.fn().mockResolvedValue({ status: "cancelled", batch_id: "" }),
       deleteImages: vi.fn().mockResolvedValue({ deleted: 0 }),

@@ -105,6 +105,66 @@ export interface Folder {
   updated_at: string;
 }
 
+export interface ImportImagesRequest {
+  paths: Array<string>;
+  folder_id?: number;
+}
+
+export interface ImportImagesResponse {
+  status: string;
+  total: number;
+  batch_id: string;
+}
+
+export interface ImportWebWallpaperRequest {
+  path: string;
+  folder_id?: number;
+}
+
+export interface CancelImportResponse {
+  status: string;
+  batch_id: string;
+}
+
+export interface DeleteImagesRequest {
+  ids: Array<number>;
+}
+
+export interface DeleteImagesResponse {
+  deleted: number;
+}
+
+export interface TagsResponse {
+  tags: Array<string>;
+}
+
+export interface FolderListResponse {
+  data: Array<Folder>;
+}
+
+export interface FolderPathResponse {
+  data: Array<Folder>;
+}
+
+export interface CreateFolderRequest {
+  name: string;
+  parent_id?: number;
+}
+
+export interface DeleteFolderResponse {
+  deleted: boolean;
+  mode: string;
+}
+
+export interface MoveImagesRequest {
+  image_ids: Array<number>;
+  folder_id: number | null;
+}
+
+export interface MoveImagesResponse {
+  moved: number;
+}
+
 export interface Playlist {
   id: number;
   name: string;
@@ -153,6 +213,11 @@ export interface ActivePlaylistInstance {
   extend: boolean;
 }
 
+export interface StartPlaylistRequest {
+  monitors: Array<string>;
+  extend: boolean;
+}
+
 export interface Monitor {
   name: string;
   description?: string;
@@ -173,6 +238,13 @@ export interface Monitor {
 }
 
 export type MonitorMode = "individual" | "clone" | "extend";
+
+export interface SetWallpaperRequest {
+  image_id: number;
+  monitor: string;
+  monitors?: Array<string>;
+  mode: MonitorMode;
+}
 
 export interface SetWallpaperResponse {
   status: string;
@@ -215,6 +287,15 @@ export interface ImageHistorySource {
   playlist_id?: number;
   playlist_name?: string;
   history_id?: number;
+}
+
+export interface ClearHistoryResponse {
+  status: string;
+}
+
+export interface ActivateBackendResponse {
+  status: string;
+  backend: string;
 }
 
 export interface BackendInfo {

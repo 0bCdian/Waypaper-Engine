@@ -318,13 +318,7 @@ async function downloadAndImportWallpaper(wp: WallhavenWallpaper): Promise<numbe
 
   const tmpPath = await window.API_RENDERER.wallhaven.download(wp.path);
 
-  const importResult = await daemonClient.importImages([tmpPath]);
-  const batchId =
-    importResult && typeof importResult === "object" && "batch_id" in importResult
-      ? (importResult as { batch_id: string }).batch_id
-      : null;
-
-  if (!batchId) throw new Error("Import did not return a batch_id");
+  const { batch_id: batchId } = await daemonClient.importImages([tmpPath]);
 
   const imageId = await new Promise<number>((resolve, reject) => {
     const timeout = setTimeout(() => {

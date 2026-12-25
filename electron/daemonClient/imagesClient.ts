@@ -1,11 +1,16 @@
 import type {
+  CancelImportResponse,
+  ClearHistoryResponse,
   DeleteImagesRequest,
+  DeleteImagesResponse,
   Image,
   ImageHistoryEntry,
   ImageQueryParams,
   ImportImagesRequest,
+  ImportImagesResponse,
   ImportWebWallpaperRequest,
   PaginatedResponse,
+  TagsResponse,
   UpdateImageRequest,
 } from "../daemon-go-types";
 import type { HttpTransport } from "./httpTransport";
@@ -46,15 +51,12 @@ export class ImagesClient {
     return this.t.request<Image>("POST", `/images/${id}/ensure-browser-preview${q}`);
   }
 
-  async importImages(
-    paths: string[],
-    folderID?: number | null,
-  ): Promise<{ status: string; total: number }> {
+  async importImages(paths: string[], folderID?: number | null): Promise<ImportImagesResponse> {
     const body: ImportImagesRequest = { paths };
     if (folderID !== undefined && folderID !== null) {
       body.folder_id = folderID;
     }
-    return this.t.request<{ status: string; total: number }>("POST", "/images", body);
+    return this.t.request<ImportImagesResponse>("POST", "/images", body);
   }
 
   async importWebWallpaper(path: string, folderID?: number | null): Promise<Image> {
@@ -65,23 +67,23 @@ export class ImagesClient {
     return this.t.request<Image>("POST", "/images/import-web", body);
   }
 
-  async cancelImport(batchID: string): Promise<{ status: string; batch_id: string }> {
-    return this.t.request<{ status: string; batch_id: string }>("POST", "/images/cancel-import", {
+  async cancelImport(batchID: string): Promise<CancelImportResponse> {
+    return this.t.request<CancelImportResponse>("POST", "/images/cancel-import", {
       batch_id: batchID,
     });
   }
 
-  async deleteImages(ids: number[]): Promise<{ deleted: number }> {
+  async deleteImages(ids: number[]): Promise<DeleteImagesResponse> {
     const body: DeleteImagesRequest = { ids };
-    return this.t.request<{ deleted: number }>("DELETE", "/images", body);
+    return this.t.request<DeleteImagesResponse>("DELETE", "/images", body);
   }
 
   async updateImage(id: number, update: UpdateImageRequest): Promise<Image> {
     return this.t.request<Image>("PATCH", `/images/${id}`, update);
   }
 
-  async getImageTags(): Promise<{ tags: string[] }> {
-    return this.t.request<{ tags: string[] }>("GET", "/images/tags");
+  async getImageTags(): Promise<TagsResponse> {
+    return this.t.request<TagsResponse>("GET", "/images/tags");
   }
 
   async getImageHistory(limit?: number, monitor?: string): Promise<ImageHistoryEntry[]> {
@@ -93,7 +95,7 @@ export class ImagesClient {
     return this.t.request<ImageHistoryEntry[]>("GET", path);
   }
 
-  async clearImageHistory(): Promise<{ status: string }> {
-    return this.t.request<{ status: string }>("DELETE", "/images/history");
+  async clearImageHistory(): Promise<ClearHistoryResponse> {
+    return this.t.request<ClearHistoryResponse>("DELETE", "/images/history");
   }
 }

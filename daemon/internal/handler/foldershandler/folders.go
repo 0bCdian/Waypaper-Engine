@@ -117,13 +117,13 @@ func (h *FolderHandler) GetPath(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, FolderPathResponse{Data: path})
 }
 
-type createFolderRequest struct {
+type CreateFolderRequest struct {
 	Name     string `json:"name"`
-	ParentID *int   `json:"parent_id"`
+	ParentID *int   `json:"parent_id,omitempty"`
 }
 
 func (h *FolderHandler) Create(w http.ResponseWriter, r *http.Request) {
-	var req createFolderRequest
+	var req CreateFolderRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -356,7 +356,7 @@ func (h *FolderHandler) deleteAllContents(ctx context.Context, folderID int) err
 	return nil
 }
 
-type moveImagesRequest struct {
+type MoveImagesRequest struct {
 	ImageIDs []int `json:"image_ids"`
 	FolderID *int  `json:"folder_id"`
 }
@@ -366,7 +366,7 @@ type MoveImagesResponse struct {
 }
 
 func (h *FolderHandler) MoveImages(w http.ResponseWriter, r *http.Request) {
-	var req moveImagesRequest
+	var req MoveImagesRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return

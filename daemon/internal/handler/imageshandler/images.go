@@ -152,13 +152,13 @@ func (h *ImageHandler) Get(w http.ResponseWriter, r *http.Request) {
 	httpjson.WriteJSON(w, http.StatusOK, image)
 }
 
-// addRequest is the JSON body for POST /images.
-type addRequest struct {
+// AddRequest is the JSON body for POST /images.
+type AddRequest struct {
 	Paths    []string `json:"paths"`
 	FolderID *int     `json:"folder_id,omitempty"`
 }
 
-type importWebRequest struct {
+type ImportWebRequest struct {
 	Path     string `json:"path"`
 	FolderID *int   `json:"folder_id,omitempty"`
 }
@@ -172,7 +172,7 @@ type AddImagesResponse struct {
 
 // Add handles POST /images.
 func (h *ImageHandler) Add(w http.ResponseWriter, r *http.Request) {
-	var req addRequest
+	var req AddRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -198,7 +198,7 @@ func (h *ImageHandler) Add(w http.ResponseWriter, r *http.Request) {
 
 // ImportWeb handles POST /images/import-web.
 func (h *ImageHandler) ImportWeb(w http.ResponseWriter, r *http.Request) {
-	var req importWebRequest
+	var req ImportWebRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -388,8 +388,8 @@ func validateImageName(name string) error {
 	return nil
 }
 
-// deleteRequest is the JSON body for DELETE /images.
-type deleteRequest struct {
+// DeleteRequest is the JSON body for DELETE /images.
+type DeleteRequest struct {
 	IDs []int `json:"ids"`
 }
 
@@ -400,7 +400,7 @@ type DeleteImagesResponse struct {
 
 // Delete handles DELETE /images.
 func (h *ImageHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	var req deleteRequest
+	var req DeleteRequest
 	if err := httpjson.ParseBody(r, &req); err != nil {
 		httpjson.WriteError(w, http.StatusBadRequest, err.Error())
 		return

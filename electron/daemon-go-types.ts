@@ -84,19 +84,9 @@ export interface ImageQueryParams {
   folder_id?: number | "root";
 }
 
-export interface CreateFolderRequest {
-  name: string;
-  parent_id?: number | null;
-}
-
 export interface UpdateFolderRequest {
   name?: string;
   parent_id?: number | null;
-}
-
-export interface MoveImagesRequest {
-  image_ids: number[];
-  folder_id: number | null;
 }
 
 // ============================================================================
@@ -171,18 +161,6 @@ export interface MonitorEventPayload {
 // REQUEST/RESPONSE TYPES
 // ============================================================================
 
-export interface SetWallpaperRequest {
-  image_id: number;
-  monitor?: string;
-  monitors?: string[];
-  mode?: MonitorMode;
-}
-
-export interface StartPlaylistRequest {
-  monitors?: string[];
-  extend?: boolean;
-}
-
 export interface CreatePlaylistRequest {
   name: string;
   configuration: PlaylistConfigurationInput;
@@ -202,18 +180,4 @@ export interface UpdateImageRequest {
   wallpaper_config_overrides?: Record<string, unknown>;
   /** Partial merge into web_meta.capabilities; synced to waypaper.json `capabilities` by the daemon. */
   web_capabilities?: Partial<WebCapabilities>;
-}
-
-export interface ImportImagesRequest {
-  paths: string[];
-  folder_id?: number | null;
-}
-
-export interface ImportWebWallpaperRequest {
-  path: string;
-  folder_id?: number | null;
-}
-
-export interface DeleteImagesRequest {
-  ids: number[];
 }
