@@ -25,10 +25,6 @@ func (p *xrandrProvider) Compositor() CompositorType {
 	return CompositorX11
 }
 
-func (p *xrandrProvider) Priority() int {
-	return 10
-}
-
 func (p *xrandrProvider) Detect(ctx context.Context) ([]Monitor, error) {
 	if _, err := exec.LookPath("xrandr"); err != nil {
 		return nil, fmt.Errorf("%w: xrandr binary not on PATH", ErrProviderNotApplicable)

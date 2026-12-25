@@ -10,10 +10,6 @@ import (
 	"waypaper-engine/daemon/internal/monitor"
 )
 
-// Below the native zwlr_output_management provider; used when that protocol is
-// unavailable or declines, but the wal-qt control plane answers.
-const walqtMonitorProviderPriority = 25
-
 // walqtMonitorProvider lists monitors from GET /wallpaper/status topology on the control socket.
 type walqtMonitorProvider struct {
 	v backend.ConfigReader
@@ -29,10 +25,6 @@ func (p *walqtMonitorProvider) Name() string {
 
 func (p *walqtMonitorProvider) Compositor() monitor.CompositorType {
 	return monitor.CompositorWayland
-}
-
-func (p *walqtMonitorProvider) Priority() int {
-	return walqtMonitorProviderPriority
 }
 
 func (p *walqtMonitorProvider) Detect(ctx context.Context) ([]monitor.Monitor, error) {

@@ -5,11 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
 	"sync"
 )
 
-// monitorManager tries candidates in priority order on first Detect, skipping
+// monitorManager tries candidates in order on first Detect, skipping
 // those returning ErrProviderNotApplicable, then pins the winner for its life.
 type monitorManager struct {
 	compositor CompositorType
@@ -24,9 +23,8 @@ type monitorManager struct {
 //
 // If compositor is empty, DetectCompositor() is called automatically.
 //
-// Providers are filtered to those matching the compositor, then sorted by
-// descending priority. The first call to GetMonitors/Refresh walks them in
-// order and pins the first that doesn't return ErrProviderNotApplicable.
+// The first call to GetMonitors/Refresh walks the providers for that compositor in the
+// given order and pins the first that doesn't return ErrProviderNotApplicable.
 //
 // If providers is nil or empty, a no-op provider is used so the daemon can
 // start in test/headless environments. Returns an error only if no providers
@@ -45,7 +43,7 @@ func NewMonitorManager(providers []MonitorProvider, compositor CompositorType) (
 		}, nil
 	}
 
-	candidates := filterAndSort(providers, compositor)
+	candidates := matchingProviders(providers, compositor)
 	if len(candidates) == 0 {
 		return nil, fmt.Errorf("no monitor providers registered for compositor %q", compositor)
 	}
@@ -64,20 +62,15 @@ type noopProvider struct {
 
 func (n *noopProvider) Name() string                                { return "noop" }
 func (n *noopProvider) Compositor() CompositorType                  { return n.compositor }
-func (n *noopProvider) Priority() int                               { return 0 }
 func (n *noopProvider) Detect(_ context.Context) ([]Monitor, error) { return nil, nil }
 
-// filterAndSort returns providers matching compositor, sorted by descending priority.
-func filterAndSort(providers []MonitorProvider, compositor CompositorType) []MonitorProvider {
+func matchingProviders(providers []MonitorProvider, compositor CompositorType) []MonitorProvider {
 	out := make([]MonitorProvider, 0, len(providers))
 	for _, p := range providers {
 		if p.Compositor() == compositor {
 			out = append(out, p)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].Priority() > out[j].Priority()
-	})
 	return out
 }
 
@@ -119,7 +112,7 @@ func (m *monitorManager) Compositor() CompositorType {
 }
 
 // refresh runs Detect against the chosen provider, or — if none is pinned yet
-// — walks candidates in priority order until one succeeds.
+// — walks candidates in order until one succeeds.
 func (m *monitorManager) refresh(ctx context.Context) ([]Monitor, error) {
 	m.mu.RLock()
 	chosen := m.chosen
@@ -137,7 +130,7 @@ func (m *monitorManager) refresh(ctx context.Context) ([]Monitor, error) {
 	return m.pickAndDetect(ctx)
 }
 
-// pickAndDetect walks the candidates in priority order. ErrProviderNotApplicable
+// pickAndDetect walks the candidates in order. ErrProviderNotApplicable
 // causes the candidate to be skipped; any other error is surfaced immediately
 // (no fall-through), since the provider has claimed it is applicable but
 // something went wrong — masking that behind a fallback would hide a broken

@@ -7,7 +7,7 @@ import "context"
 // It wraps a MonitorProvider with caching and provides a stable interface
 // for the rest of the daemon. The concrete implementation:
 //   - Auto-detects the compositor at construction time
-//   - Selects the highest-priority available provider
+//   - Selects the first applicable provider in the list
 //   - Caches the last known monitor list for fast access
 //   - Supports forced refresh via Refresh()
 type MonitorManager interface {
