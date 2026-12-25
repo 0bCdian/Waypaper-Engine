@@ -118,13 +118,27 @@ func (h *WallpaperHandler) Set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.applyAndRespond(w, r, applyRequest{
+	applied := h.applyAndRespond(w, r, applyRequest{
 		image:       img,
 		monitors:    monitors,
 		mode:        req.Mode,
 		source:      store.HistorySource{Type: "manual"},
 		skipHistory: req.Path != "",
 	})
+	if applied && req.Path != "" {
+		h.moveAfterNewestEntry(r.Context())
+	}
+}
+
+// moveAfterNewestEntry makes the next "previous" return to the newest history entry,
+// because a file from outside the gallery has no entry of its own.
+func (h *WallpaperHandler) moveAfterNewestEntry(ctx context.Context) {
+	h.navMu.Lock()
+	defer h.navMu.Unlock()
+	if entries, err := h.historyStore.GetRecent(ctx, 1); err == nil && len(entries) > 0 {
+		h.navTop = entries[0].ID
+		h.navCur = h.navTop + 1
+	}
 }
 
 // Random handles POST /wallpaper/random.

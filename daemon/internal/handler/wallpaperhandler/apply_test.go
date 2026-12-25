@@ -81,6 +81,8 @@ func TestApplyEndpoints_ApplyOnlyToTheirMonitors(t *testing.T) {
 			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
 		{"set a file", h.Set, fmt.Sprintf(`{"path":%q}`, file), []string{"A", "B"}, nil,
 			SetWallpaperResponse{Status: "set", Mode: monitor.ModeIndividual}},
+		{"previous after a file", h.HistoryPrevious, ``, []string{"A"}, nil,
+			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
 		{"random", h.Random, `{"monitors":["A","B"]}`, []string{"A", "B"}, []string{"random"},
 			SetWallpaperResponse{Status: "set", ImageID: 1, Mode: monitor.ModeIndividual}},
 		{"previous", h.HistoryPrevious, ``, []string{"B"}, nil,
