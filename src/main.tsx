@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { useUserThemesStore } from "./stores/userThemesStore";
-import { daemonClient } from "./client/daemonClient";
+import { daemonClient } from "@/client";
 import { findTheme } from "./themes/themes";
 import { paintTheme } from "./themes/themeCss";
 import "./index.css";
