@@ -24,7 +24,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        playlistType: "manual",
         activePlaylists: [baseActive({})],
         selectedMonitors: ["DP-1"],
         extend: false,
@@ -36,7 +35,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        playlistType: "time_of_day",
         activePlaylists: [baseActive({})],
         selectedMonitors: ["DP-1"],
         extend: false,
@@ -48,7 +46,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 2,
-        playlistType: "timer",
         activePlaylists: [baseActive({ playlist_id: 1 })],
         selectedMonitors: ["DP-1"],
         extend: false,
@@ -60,7 +57,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        playlistType: "timer",
         activePlaylists: [baseActive({ monitors: ["DP-1", "DP-2"], extend: false })],
         selectedMonitors: ["DP-1", "DP-2"],
         extend: true,
@@ -72,7 +68,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        playlistType: "timer",
         activePlaylists: [baseActive({ monitors: ["DP-1", "HDMI-A-1"] })],
         selectedMonitors: ["DP-1"],
         extend: false,
@@ -84,7 +79,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        playlistType: "timer",
         activePlaylists: [baseActive({ monitors: ["HDMI-A-1", "DP-1"] })],
         selectedMonitors: ["DP-1", "HDMI-A-1"],
         extend: false,
@@ -96,7 +90,6 @@ describe("shouldSkipPlaylistStartAfterUpdate", () => {
     expect(
       shouldSkipPlaylistStartAfterUpdate({
         savedId: 1,
-        playlistType: "timer",
         activePlaylists: [baseActive({ monitors: ["DP-1", "DP-2"], applied_to: ["DP-1"] })],
         selectedMonitors: ["DP-1", "DP-2"],
         extend: false,

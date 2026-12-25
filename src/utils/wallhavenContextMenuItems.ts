@@ -37,7 +37,7 @@ export function buildWallhavenCardMenuItems(
     {
       type: "action",
       label: "Add to current playlist",
-      disabled: usePlaylistStore.getState().isEmpty,
+      disabled: usePlaylistStore.getState().playlist.images.length === 0,
       onClick: () => {
         void useWallhavenStore
           .getState()

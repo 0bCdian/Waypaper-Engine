@@ -15,7 +15,7 @@ describe("usePlaylistStore", () => {
     const state = usePlaylistStore.getState();
     expect(state.playlist.images).toEqual([]);
     expect(state.playlist.name).toBe("");
-    expect(state.isEmpty).toBe(true);
+    expect(state.playlist.images).toHaveLength(0);
     expect(state.isDirty).toBe(false);
   });
 
@@ -27,7 +27,6 @@ describe("usePlaylistStore", () => {
     const state = usePlaylistStore.getState();
     expect(state.playlist.images).toHaveLength(3);
     expect(state.playlist.images.map((i) => i.image_id)).toEqual([1, 2, 3]);
-    expect(state.isEmpty).toBe(false);
     expect(state.isDirty).toBe(true);
 
     for (const img of state.playlist.images) {
@@ -107,7 +106,7 @@ describe("usePlaylistStore", () => {
     const state = usePlaylistStore.getState();
     expect(state.playlist.images).toHaveLength(0);
     expect(state.playlist.name).toBe("");
-    expect(state.isEmpty).toBe(true);
+    expect(state.playlist.images).toHaveLength(0);
     expect(state.isDirty).toBe(false);
   });
 
@@ -131,7 +130,6 @@ describe("usePlaylistStore", () => {
     const state = usePlaylistStore.getState();
     expect(state.playlist.name).toBe("Loaded Playlist");
     expect(state.playlist.images).toHaveLength(2);
-    expect(state.isEmpty).toBe(false);
     expect(state.isDirty).toBe(false);
     expect(state.playlistImagesSet.has(10)).toBe(true);
     expect(state.playlistImagesSet.has(20)).toBe(true);

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useImagesStore } from "../stores/images";
 import type { Playlist } from "../../electron/daemon-go-types";
+import { AlertIcon } from "@/components/ui/icons";
 import Modal, { type ModalHandle } from "./Modal";
 import { logger } from "../utils/logger";
 import { daemonClient } from "@/client";
@@ -92,37 +93,13 @@ const AddToPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
     <>
       {error.length > 0 && (
         <div role="alert" className="alert alert-error m-0">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="size-6 shrink-0 stroke-current"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
+          <AlertIcon type="error" className="size-6 shrink-0 stroke-current" keepStroke />
           <span>{error}</span>
         </div>
       )}
       {success.length > 0 && (
         <div role="alert" className="alert alert-success m-0">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="size-6 shrink-0 stroke-current"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
+          <AlertIcon type="success" className="size-6 shrink-0 stroke-current" keepStroke />
           <span>{success}</span>
         </div>
       )}

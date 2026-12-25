@@ -3,10 +3,6 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import type { rendererImage } from "../../types/rendererTypes";
 
 const mockAddImagesToPlaylist = vi.fn();
-const mockReadPlaylist = vi.fn().mockReturnValue({
-  configuration: { type: "interval" },
-  images: [],
-});
 const mockRemoveImagesFromPlaylist = vi.fn();
 const mockAddToSelectedImages = vi.fn();
 const mockRemoveFromSelectedImages = vi.fn();
@@ -18,9 +14,8 @@ const mockBuildImageMenuItems = vi.fn().mockReturnValue([]);
 
 let mockPlaylistState = {
   addImagesToPlaylist: mockAddImagesToPlaylist,
-  readPlaylist: mockReadPlaylist,
   removeImagesFromPlaylist: mockRemoveImagesFromPlaylist,
-  isEmpty: true,
+  playlist: { configuration: { type: "interval" }, images: [] },
   playlistImagesSet: new Set<number>(),
 };
 
@@ -146,9 +141,8 @@ beforeEach(() => {
 
   mockPlaylistState = {
     addImagesToPlaylist: mockAddImagesToPlaylist,
-    readPlaylist: mockReadPlaylist,
     removeImagesFromPlaylist: mockRemoveImagesFromPlaylist,
-    isEmpty: true,
+    playlist: { configuration: { type: "interval" }, images: [] },
     playlistImagesSet: new Set<number>(),
   };
 
@@ -225,7 +219,6 @@ describe("ImageCard", () => {
   });
 
   it("unchecking checkbox calls removeImagesFromPlaylist", () => {
-    mockPlaylistState.isEmpty = false;
     mockPlaylistState.playlistImagesSet = new Set([1]);
 
     const img = sampleRendererImage(1);

@@ -1,5 +1,5 @@
 import { useDraggable } from "@dnd-kit/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PLAYLIST_TYPES_TYPE } from "@/types/playlist";
 import { usePlaylistStore } from "../stores/playlist";
 import { useImagesStore } from "../stores/images";
@@ -33,7 +33,6 @@ function MiniPlaylistCard({
   playlistImage,
   type,
   index,
-  isLast,
   reorderSortingCriteria,
   isCurrentTrack,
   viewportCompact = false,
@@ -44,7 +43,6 @@ function MiniPlaylistCard({
   playlistImage: PlaylistImage;
   type: PLAYLIST_TYPES_TYPE;
   index: number;
-  isLast: boolean;
   reorderSortingCriteria: () => void;
   isCurrentTrack: boolean;
   /** Shorter viewports (e.g. 1080p): narrower strip tiles + less vertical lift */
@@ -70,7 +68,6 @@ function MiniPlaylistCard({
   const [localTime, setLocalTime] = useState(() =>
     playlistImage.time != null ? formatTime(playlistImage.time) : "00:00",
   );
-  const imageRef = useRef<HTMLImageElement>(null);
 
   const imageInfo = imagesMap.get(playlistImage.image_id);
   const imageName = imageInfo?.name || `Image #${playlistImage.image_id}`;
@@ -84,7 +81,6 @@ function MiniPlaylistCard({
   const { ref: dragRef } = useDraggable({ id: `strip-${playlistImage.image_id}`, data: dragData });
 
   const day = daysOfWeek[index] ?? "";
-  const text = isLast === undefined && index < 6 ? `${day}-Sunday` : day;
 
   const onRemove = () => {
     removeImagesFromPlaylist(new Set<number>().add(playlistImage.image_id));
@@ -217,7 +213,6 @@ function MiniPlaylistCard({
         }}
       >
         <Card
-          elevation={0}
           className={cardClass}
           onClick={handleClick}
           onDoubleClick={handleDoubleClick}
@@ -240,7 +235,6 @@ function MiniPlaylistCard({
                 src={imageSrc}
                 alt={imageName}
                 className={imgClass}
-                ref={imageRef}
                 loading="lazy"
                 draggable={false}
               />
@@ -291,7 +285,7 @@ function MiniPlaylistCard({
           {type === "day_of_week" && (
             <div className={captionClass}>
               <span className="w-full truncate text-center text-2xs font-bold uppercase tracking-wide text-base-content">
-                {text}
+                {day}
               </span>
             </div>
           )}

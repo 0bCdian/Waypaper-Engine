@@ -36,7 +36,6 @@ vi.mock("../../stores/playlist", () => ({
     (selector: Function) =>
       selector({
         playlist: mockPlaylist,
-        lastAddedImageID: null,
         isDirty: mockIsDirty,
         stripScrollToImageIdOnce: null,
         clearStripScrollIntent: vi.fn(),

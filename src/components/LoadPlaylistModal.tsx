@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useForm, useStore } from "@tanstack/react-form";
 import { useMonitorStore } from "../stores/monitors";
 import type { Playlist } from "../../electron/daemon-go-types";
+import { AlertIcon } from "@/components/ui/icons";
 import Modal, { type ModalHandle } from "./Modal";
 import { useModalStore } from "../stores/modalStore";
 import { confirmDialog } from "./ConfirmDialog";
@@ -113,20 +114,7 @@ const LoadPlaylistModal = ({ playlistsInDB, onPlaylistChanged }: Props) => {
     <Modal id="LoadPlaylistModal" ref={modalRef} title="Load playlist">
       {error.length > 0 && (
         <div role="alert" className="alert alert-error m-0 shadow-none">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="size-6 shrink-0 stroke-current"
-            fill="none"
-            viewBox="0 0 24 24"
-            aria-hidden
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
+          <AlertIcon type="error" className="size-6 shrink-0 stroke-current" keepStroke />
           <span className="text-sm">{error}</span>
         </div>
       )}

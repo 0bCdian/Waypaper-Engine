@@ -17,9 +17,8 @@ interface Props {
 }
 
 const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) => {
-  const { readPlaylist, setPlaylist, savedId } = usePlaylistStore(
+  const { setPlaylist, savedId } = usePlaylistStore(
     useShallow((s) => ({
-      readPlaylist: s.readPlaylist,
       setPlaylist: s.setPlaylist,
       savedId: s.playlist.id,
     })),
@@ -52,7 +51,7 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
         });
         return;
       }
-      const playlist = readPlaylist();
+      const { playlist } = usePlaylistStore.getState();
       const updatedId = meta.asNew ? undefined : playlist.id;
       if (playlist.configuration.type === "time_of_day") {
         if (checkDuplicateTimes(playlist.images)) {
@@ -68,7 +67,7 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
       const extend = monitorSelection.mode === "extend";
       try {
         let savedId: number;
-        let activeAfterSave: ActivePlaylistInstance[] | undefined;
+        let activeAfterSave: ActivePlaylistInstance[] = [];
 
         if (updatedId) {
           await daemonClient.updatePlaylist(updatedId, {
@@ -93,26 +92,19 @@ const SavePlaylistModal = ({ currentPlaylistName, onPlaylistChanged }: Props) =>
         }
         setPlaylist({ ...playlist, id: savedId, name: value.playlistName });
 
-        if (monitorSelection.selectedMonitors.length > 0) {
-          let skipStart = false;
-          if (updatedId) {
-            if (activeAfterSave === undefined) {
-              activeAfterSave = await daemonClient.getActivePlaylists();
-            }
-            skipStart = shouldSkipPlaylistStartAfterUpdate({
-              savedId,
-              playlistType: playlist.configuration.type,
-              activePlaylists: activeAfterSave ?? [],
-              selectedMonitors: monitorSelection.selectedMonitors,
-              extend,
-            });
-          }
-          if (!skipStart) {
-            try {
-              await daemonClient.startPlaylist(savedId, monitorSelection.selectedMonitors, extend);
-            } catch (startErr) {
-              logger.error("Failed to start playlist:", startErr);
-            }
+        const skipStart =
+          updatedId !== undefined &&
+          shouldSkipPlaylistStartAfterUpdate({
+            savedId,
+            activePlaylists: activeAfterSave,
+            selectedMonitors: monitorSelection.selectedMonitors,
+            extend,
+          });
+        if (!skipStart) {
+          try {
+            await daemonClient.startPlaylist(savedId, monitorSelection.selectedMonitors, extend);
+          } catch (startErr) {
+            logger.error("Failed to start playlist:", startErr);
           }
         }
 
