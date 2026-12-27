@@ -82,7 +82,7 @@
     "react-router-dom": "7.18.8",
     "react-select": "5.10.2",
     "shiki": "4.8.2",
-    "stylelint": "18.2.0",
+    "stylelint": "18.3.0",
     "stylelint-config-recommended": "19.1.0",
     "tailwindcss": "4.3.5",
     "toml": "5.0.1",
